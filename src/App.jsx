@@ -66,6 +66,12 @@ const AcademyProgress = lazy(() => import("./pages/AcademyProgress"));
 const AcademyProjects = lazy(() => import("./pages/AcademyProjects"));
 const AcademyLeaderboard = lazy(() => import("./pages/AcademyLeaderboard"));
 const AcademyNotifications = lazy(() => import("./pages/AcademyNotifications"));
+const AcademyDirectMessages = lazy(
+  () => import("./pages/AcademyDirectMessages"),
+);
+const AcademySchoolAdminMessages = lazy(
+  () => import("./pages/AcademySchoolAdminMessages"),
+);
 const AcademyLiveRoom = lazy(() => import("./pages/AcademyLiveRoom"));
 const AcademyTeacherAnalytics = lazy(
   () => import("./pages/AcademyTeacherAnalytics"),
@@ -332,6 +338,10 @@ function AppShell() {
                               element={<AcademyNotifications />}
                             />
                             <Route
+                              path="/academy/messages"
+                              element={<AcademyDirectMessages />}
+                            />
+                            <Route
                               path="/academy/live"
                               element={<AcademyLiveRoom />}
                             />
@@ -359,6 +369,10 @@ function AppShell() {
                             <Route
                               path="/academy/school-admin"
                               element={<AcademySchoolAdminDashboard />}
+                            />
+                            <Route
+                              path="/academy/school-admin/messages"
+                              element={<AcademySchoolAdminMessages />}
                             />
                           </Route>
                         </Route>
@@ -435,6 +449,10 @@ function AppShell() {
                             <Route
                               path="/academy/admin/notifications"
                               element={<AcademyNotifications />}
+                            />
+                            <Route
+                              path="/academy/admin/messages"
+                              element={<AcademyDirectMessages />}
                             />
                             <Route
                               path="/academy/admin/students/:studentId"

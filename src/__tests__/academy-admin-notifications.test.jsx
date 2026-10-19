@@ -90,4 +90,32 @@ describe("superadmin notifications", () => {
       "Permission denied",
     );
   });
+
+  it("links direct-message notifications to the sender's conversation", async () => {
+    getAcademyNotifications.mockResolvedValue({
+      data: [
+        {
+          id: "message-notice",
+          type: "message",
+          title: "New direct message",
+          message: "A student sent you a message.",
+          related_user_id: "student-2",
+          read_at: null,
+          created_at: "2026-10-19T08:00:00.000Z",
+        },
+      ],
+      error: null,
+      configured: true,
+    });
+
+    render(
+      <MemoryRouter>
+        <AcademyNotifications />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("link", { name: "Open message" }),
+    ).toHaveAttribute("href", "/academy/admin/messages?with=student-2");
+  });
 });

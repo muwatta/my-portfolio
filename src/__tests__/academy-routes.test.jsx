@@ -174,6 +174,7 @@ describe("Academy routes", () => {
     "/academy/notifications",
     "/academy/live",
     "/academy/teacher/analytics",
+    "/academy/messages",
   ])("protects the new Academy route %s", async (route) => {
     render(
       <MemoryRouter initialEntries={[route]}>
@@ -191,6 +192,8 @@ describe("Academy routes", () => {
     "/academy/admin/dashboard",
     "/academy/admin/students",
     "/academy/admin/registrations",
+    "/academy/admin/messages",
+    "/academy/school-admin/messages",
     "/academy/admin/students/student-id",
     "/academy/admin/courses",
     "/academy/admin/assignments",

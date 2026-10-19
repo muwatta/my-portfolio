@@ -9,6 +9,7 @@ import {
   getAcademyTeacherCourses,
   getAcademyTeacherStudents,
 } from "../lib/academy";
+import { supabase } from "../lib/supabase";
 import { getAcademyPasswordProblems } from "../lib/password";
 import { friendlyError } from "../lib/utils";
 
@@ -37,21 +38,50 @@ export default function AcademyAdminStudents() {
   const [courseFilter, setCourseFilter] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const loadingRef = useRef(false);
-  const load = useCallback(async (background = false) => {
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    if (background) setRefreshing(true);
-    try {
-      const result = await getAcademyTeacherStudents();
-      if (result.data) setData(result.data);
-      if (!background || !result.error) {
-        setState(result.error ? "error" : "ready");
+  const refreshAfterLoadRef = useRef(false);
+  const load = useCallback(
+    async function loadStudents(background = false) {
+      if (loadingRef.current) {
+        if (background) refreshAfterLoadRef.current = true;
+        return;
       }
-    } finally {
-      loadingRef.current = false;
-      setRefreshing(false);
-    }
-  }, []);
+      loadingRef.current = true;
+      if (background) setRefreshing(true);
+      try {
+        const result = await getAcademyTeacherStudents();
+        if (result.data) setData(result.data);
+        if (!background || !result.error) {
+          setState(result.error ? "error" : "ready");
+        }
+      } finally {
+        loadingRef.current = false;
+        setRefreshing(false);
+        if (refreshAfterLoadRef.current) {
+          refreshAfterLoadRef.current = false;
+          loadStudents(true);
+        }
+      }
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!supabase) return undefined;
+    const channel = supabase
+      .channel("admin-student-class-membership")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "academy_class_members",
+        },
+        () => load(true),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [load]);
   useAutoRefresh(load, { interval: 30000 });
   useEffect(() => {
     let cancelled = false;
@@ -157,16 +187,22 @@ export default function AcademyAdminStudents() {
     setMessage(friendlyError(error, "Student course updated."));
     if (!error) await load();
   }
-  const students = data.students.filter((student) => {
-    if (!student) return false;
-    const searchText = `${student.display_name || ""} ${student.email || ""} ${student.academy_registration_codes?.registration_number || ""} ${student.academy_schools?.name || ""} ${student.academy_schools?.code || ""}`;
-    return (
-      searchText.toLowerCase().includes(search.toLowerCase()) &&
-      (!stateFilter || student.state === stateFilter) &&
-      (!schoolFilter || student.school_id === schoolFilter) &&
-      (!courseFilter || student.current_course_id === courseFilter)
+  const students = data.students
+    .filter((student) => {
+      if (!student) return false;
+      const searchText = `${student.display_name || ""} ${student.email || ""} ${student.academy_registration_codes?.registration_number || ""} ${student.academy_schools?.name || ""} ${student.academy_schools?.code || ""}`;
+      return (
+        searchText.toLowerCase().includes(search.toLowerCase()) &&
+        (!stateFilter || student.state === stateFilter) &&
+        (!schoolFilter || student.school_id === schoolFilter) &&
+        (!courseFilter || student.current_course_id === courseFilter)
+      );
+    })
+    .sort(
+      (a, b) =>
+        Number(b.awaitingClassAssignment === true) -
+        Number(a.awaitingClassAssignment === true),
     );
-  });
   const states = ["Plateau", "Kwara", "Lagos", "Abuja", "Other"];
   const schools = data.students
     .map((student) => student?.academy_schools)
@@ -461,6 +497,11 @@ export default function AcademyAdminStudents() {
                     <h2 className="font-semibold">
                       {student.display_name || "Unnamed student"}
                     </h2>
+                    {student.awaitingClassAssignment && (
+                      <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">
+                        New member · waiting for a class
+                      </span>
+                    )}
                     <p className="mt-1 break-all text-xs text-slate-500">
                       {student.email || "No email on file"}
                     </p>
@@ -541,6 +582,11 @@ export default function AcademyAdminStudents() {
                       <span className="font-semibold">
                         {student.display_name || "Unnamed student"}
                       </span>
+                      {student.awaitingClassAssignment && (
+                        <span className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">
+                          New member · waiting for a class
+                        </span>
+                      )}
                       <span className="mt-1 block text-xs text-slate-500">
                         {student.email || "No email on file"}
                       </span>

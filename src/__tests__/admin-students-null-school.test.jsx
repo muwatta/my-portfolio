@@ -21,6 +21,8 @@ vi.mock("../hooks/useAcademyAuth", () => ({
   useAcademyAuth: () => authState,
 }));
 
+vi.mock("../lib/supabase", () => ({ supabase: null }));
+
 vi.mock("../lib/utils", () => ({
   friendlyError: (_error, fallback) => fallback,
 }));
@@ -121,6 +123,70 @@ describe("AcademyAdminStudents", () => {
       (option) => option.textContent.includes("Example School"),
     );
     expect(exampleOptions).toHaveLength(1);
+  });
+
+  it("shows unassigned new members first and removes the marker once a class is assigned", async () => {
+    getAcademyTeacherStudents
+      .mockResolvedValueOnce({
+      data: {
+        students: [
+          student({
+            id: "assigned",
+            display_name: "Assigned Student",
+            awaitingClassAssignment: false,
+          }),
+          student({
+            id: "waiting",
+            display_name: "Waiting Student",
+            awaitingClassAssignment: true,
+          }),
+        ],
+        levels: [],
+      },
+      error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          students: [
+            student({
+              id: "assigned",
+              display_name: "Assigned Student",
+              awaitingClassAssignment: false,
+            }),
+            student({
+              id: "waiting",
+              display_name: "Waiting Student",
+              awaitingClassAssignment: false,
+            }),
+          ],
+          levels: [],
+        },
+        error: null,
+      });
+
+    const { container } = render(
+      <MemoryRouter>
+        <AcademyAdminStudents />
+      </MemoryRouter>,
+    );
+
+    await screen.findAllByText("Waiting Student");
+    const studentCards = Array.from(container.querySelectorAll("article"));
+    expect(
+      studentCards.map((card) => card.querySelector("h2")?.textContent),
+    ).toEqual(["Waiting Student", "Assigned Student"]);
+    expect(
+      screen.getAllByText("New member · waiting for a class"),
+    ).toHaveLength(2);
+    expect(
+      studentCards[1].querySelector("span"),
+    ).not.toHaveTextContent("New member");
+    fireEvent.click(screen.getByRole("button", { name: "Refresh students" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText("New member · waiting for a class"),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it("lets the superadmin create an active student and clears the temporary password", async () => {

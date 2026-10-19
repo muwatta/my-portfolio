@@ -253,7 +253,7 @@ export async function getAcademyNotifications(studentId) {
   return withAcademyCache(`notifications:${studentId}`, 15 * 1000, async () => {
     const { data, error } = await supabase
       .from("academy_notifications")
-      .select("id, type, title, message, read_at, created_at")
+      .select("id, type, title, message, related_user_id, read_at, created_at")
       .eq("user_id", studentId)
       .order("created_at", { ascending: false })
       .limit(20);
@@ -427,6 +427,7 @@ export async function getAcademyTeacherStudents() {
     { data: sessions, error: sessionError },
     { data: enrollments, error: enrollmentError },
     { data: progress, error: progressError },
+    { data: classMemberships, error: classMembershipError },
   ] = await Promise.all([
     supabase
       .from("academy_profiles")
@@ -451,7 +452,11 @@ export async function getAcademyTeacherStudents() {
       .from("academy_lesson_progress")
       .select("student_id, completed_at")
       .not("completed_at", "is", null),
+    supabase.from("academy_class_members").select("student_id"),
   ]);
+  const studentsWithClasses = new Set(
+    (classMemberships ?? []).map((membership) => membership.student_id),
+  );
   const enrollmentByStudent = new Map();
   (enrollments  ??  []).forEach((enrollment) => {
     if (!enrollmentByStudent.has(enrollment.student_id)) {
@@ -486,10 +491,18 @@ export async function getAcademyTeacherStudents() {
         },
         enrollment: enrollmentByStudent.get(student.id)  ??  null,
         completedLessons: completedLessonsByStudent.get(student.id)  ??  0,
+        awaitingClassAssignment:
+          !classMembershipError && !studentsWithClasses.has(student.id),
       })),
       levels: levels  ??  [],
     },
-      error: studentError || levelError || sessionError || enrollmentError || progressError,
+      error:
+        studentError ||
+        levelError ||
+        sessionError ||
+        enrollmentError ||
+        progressError ||
+        classMembershipError,
       configured: true,
     };
   });

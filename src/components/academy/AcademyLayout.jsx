@@ -41,6 +41,7 @@ const ADMIN_LINKS = [
   { label: "Students", to: "/academy/admin/students" },
   { label: "Registrations", to: "/academy/admin/registrations" },
   { label: "Notifications", to: "/academy/admin/notifications" },
+  { label: "Messages", to: "/academy/admin/messages" },
   { label: "Classes", to: "/academy/admin/schedule" },
   { label: "Submissions", to: "/academy/admin/submissions" },
   { label: "Analytics", to: "/academy/admin/analytics" },
@@ -50,6 +51,7 @@ const ADMIN_LINKS = [
 
 const SCHOOL_ADMIN_LINKS = [
   { label: "School dashboard", to: "/academy/school-admin" },
+  { label: "Messages", to: "/academy/school-admin/messages" },
 ];
 
 function useSessionHeartbeat(isStudent, userId, pathname) {

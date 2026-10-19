@@ -3,6 +3,7 @@ import {
   FiBookOpen,
   FiClipboard,
   FiHome,
+  FiMessageCircle,
   FiTerminal,
   FiUser,
 } from "react-icons/fi";
@@ -39,5 +40,6 @@ export const STUDENT_NAVIGATION = [
     icon: FiActivity,
     quickAccess: true,
   },
+  { label: "Messages", to: "/academy/messages", icon: FiMessageCircle },
   { label: "Profile", to: "/academy/profile", icon: FiUser },
 ];

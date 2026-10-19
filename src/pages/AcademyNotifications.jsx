@@ -11,7 +11,12 @@ import { enqueueAcademyOperation } from "../lib/academySync";
 import { friendlyError } from "../lib/utils";
 
 export default function AcademyNotifications() {
-  const { user } = useAcademyAuth();
+  const { user, isSchoolAdmin, isStudent } = useAcademyAuth();
+  const messagesPath = isStudent
+    ? "/academy/messages"
+    : isSchoolAdmin
+      ? "/academy/school-admin/messages"
+      : "/academy/admin/messages";
   const [items, setItems] = useState([]);
   const [state, setState] = useState("loading");
   const [offline, setOffline] = useState(false);
@@ -144,6 +149,14 @@ export default function AcademyNotifications() {
                     className="mt-3 inline-flex min-h-11 items-center font-semibold text-cyan-700 underline underline-offset-2 dark:text-cyan-300"
                   >
                     Review registrations
+                  </Link>
+                )}
+                {item.type === "message" && (
+                  <Link
+                    to={`${messagesPath}${item.related_user_id ? `?with=${encodeURIComponent(item.related_user_id)}` : ""}`}
+                    className="mt-3 inline-flex min-h-11 items-center font-semibold text-cyan-700 underline underline-offset-2 dark:text-cyan-300"
+                  >
+                    Open message
                   </Link>
                 )}
               </div>
