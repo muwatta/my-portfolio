@@ -706,7 +706,11 @@ class BeginnerCpp {
     this.runBlock(this.source);
     let result = this.output.join("");
     if (this.outputLength >= MAX_OUTPUT) result += "\n\nOutput limit reached. Only the first 100,000 characters are shown.";
-    return result || "Program finished with no output.";
+    if (result) return result;
+    if (this.stdinIndex > 0) {
+      return "Your program read the input but did not print anything. Add a cout statement to display a result.";
+    }
+    return "Program finished with no output.";
   }
 }
 

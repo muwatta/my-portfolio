@@ -5,6 +5,15 @@ const fn = readFileSync(
   "supabase/functions/academy-admin-manage-user/index.ts",
   "utf8",
 );
+const manualStudentUi = readFileSync(
+  "src/pages/AcademyAdminStudents.jsx",
+  "utf8",
+);
+const manualStudentClient = readFileSync("src/lib/academy.js", "utf8");
+const primaryAdmin = readFileSync(
+  "supabase/migrations/20261417000000_academy_school_scoped_admins.sql",
+  "utf8",
+);
 const deletionAttribution = readFileSync(
   "supabase/migrations/20261402000000_academy_account_deletion_attribution.sql",
   "utf8",
@@ -95,6 +104,46 @@ describe("only an administrator can manage accounts", () => {
 
   it("needs the service role, so the key never reaches the browser", () => {
     expect(fn).toMatch(/Deno\.env\.get\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+  });
+});
+
+describe("manual student accounts are superadmin-only", () => {
+  const createStudent = fn.slice(
+    fn.indexOf('if (action === "create_student")'),
+    fn.indexOf('if (action !== "update" && action !== "delete")'),
+  );
+
+  it("limits the caller check to the pinned primary administrator", () => {
+    expect(primaryAdmin).toMatch(
+      /create or replace function public\.academy_is_admin\(\)[\s\S]*?auth\.uid\(\) = public\.academy_primary_admin_id\(\)/,
+    );
+    expect(fn).toMatch(/callerClient\.rpc\("academy_is_admin"\)/);
+  });
+
+  it("creates a confirmed student only for a valid active school", () => {
+    expect(createStudent).toMatch(/\.eq\("is_active", true\)/);
+    expect(createStudent).toMatch(/email_confirm: true/);
+    expect(createStudent).toMatch(/school_code: school\.code/);
+    expect(createStudent).toMatch(/display_name: displayName/);
+  });
+
+  it("checks an optional course before assigning it", () => {
+    expect(createStudent).toMatch(/\.from\("academy_courses"\)[\s\S]*?\.eq\("is_active", true\)/);
+    expect(createStudent).toMatch(/academy_assign_student_course/);
+  });
+
+  it("verifies and audits the assigned registration number without storing the password", () => {
+    expect(createStudent).toMatch(/registration_number: registration\.registration_number/);
+    expect(createStudent).toMatch(/action: "account_created"/);
+    const audit = createStudent.slice(createStudent.indexOf('.from("academy_registration_audit")'));
+    expect(audit).not.toMatch(/temp_password|password/);
+  });
+
+  it("shows the form only to admins and clears its password after success", () => {
+    expect(manualStudentUi).toMatch(/\{isAdmin && showCreateForm && \(/);
+    expect(manualStudentUi).toMatch(/password: "",\s*confirmPassword: ""/);
+    expect(manualStudentClient).toMatch(/action: "create_student"/);
+    expect(manualStudentUi).toMatch(/Share the temporary password securely/);
   });
 });
 

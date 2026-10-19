@@ -768,7 +768,7 @@ export async function getAcademyTeacherCourses() {
     const { data, error } = await supabase
       .from("academy_courses")
       .select(
-        "id, slug, title, description, duration_weeks, published, subject_id, academy_subjects(name), course_family, is_programming_course",
+        "id, slug, title, description, duration_weeks, published, is_active, subject_id, academy_subjects(name), course_family, is_programming_course",
       )
       .order("title");
     return { data: data ?? [], error, configured: true };
@@ -2056,12 +2056,22 @@ export async function getAcademyExercises(studentId, practiceSessionId = null) {
   };
 }
 
-export async function generateAcademyPracticeSession(lessonId, sessionId) {
+export async function generateAcademyPracticeSession(
+  lessonId,
+  sessionId,
+  difficulty,
+) {
   if (!supabase)
     return { data: null, error: new Error("Academy is not configured.") };
   const { data, error } = await supabase.functions.invoke(
     "academy-generate-practice",
-    { body: { lesson_id: lessonId, session_id: sessionId } },
+    {
+      body: {
+        lesson_id: lessonId,
+        session_id: sessionId,
+        difficulty,
+      },
+    },
   );
   if (error) return { data: null, error: await friendlyFunctionError(error) };
   if (!data || data.session_id !== sessionId) {
@@ -2786,6 +2796,33 @@ export async function recordAcademyMaterialDownload(materialId) {
 // Administrator account management. Deleting or editing an account needs the
 // service role, which must never reach the browser, so it goes through the
 // academy-admin-manage-user Edge Function rather than a direct write.
+
+export async function adminCreateAcademyStudent({
+  displayName,
+  email,
+  password,
+  schoolId,
+  courseId,
+}) {
+  if (!supabase)
+    return { data: null, error: new Error("Academy is not configured.") };
+  const { data, error } = await supabase.functions.invoke(
+    "academy-admin-manage-user",
+    {
+      body: {
+        action: "create_student",
+        display_name: String(displayName ?? "").trim(),
+        email: String(email ?? "").trim().toLowerCase(),
+        temp_password: String(password ?? ""),
+        school_id: schoolId || null,
+        course_id: courseId || null,
+      },
+    },
+  );
+  if (error) return { data: null, error: await friendlyFunctionError(error) };
+  invalidateAcademyCache("teacher-students", "admin:students");
+  return { data, error: null };
+}
 
 export async function adminUpdateAcademyUser(targetUserId, changes) {
   if (!supabase)

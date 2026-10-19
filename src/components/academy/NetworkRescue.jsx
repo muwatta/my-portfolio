@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import ContactAdmin from "./ContactAdmin";
 import { getOfflineRecords, OFFLINE_STORES } from "../../lib/offlineStore";
 import { useAcademyAuth } from "../../hooks/useAcademyAuth";
+import { shuffleChoices } from "../../lib/shuffleChoices";
 
 // Shown when a student loses the network or a request fails for connectivity
 // reasons. A dead end with "network error" on it teaches nothing and worries a
@@ -186,15 +187,6 @@ function useOfflineQuiz() {
   return { questions, source };
 }
 
-function shuffle(list) {
-  const copy = [...list];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 function OfflineQuiz({ questions, source }) {
   const [round, setRound] = useState(null);
   const [picked, setPicked] = useState(null);
@@ -203,7 +195,14 @@ function OfflineQuiz({ questions, source }) {
 
   const start = useCallback(() => {
     if (!questions.length) return;
-    setRound(shuffle(questions).slice(0, 5));
+    setRound(
+      shuffleChoices(questions)
+        .slice(0, 5)
+        .map((question) => ({
+          ...question,
+          choices: shuffleChoices(question.choices),
+        })),
+    );
     setPicked(null);
     setScore(0);
     setAsked(0);

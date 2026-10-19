@@ -1,17 +1,37 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import {
+  adminCreateAcademyStudent,
   assignAcademyStudentLevel,
+  getAcademySchools,
+  getAcademyTeacherCourses,
   getAcademyTeacherStudents,
 } from "../lib/academy";
+import { getAcademyPasswordProblems } from "../lib/password";
 import { friendlyError } from "../lib/utils";
 
 export default function AcademyAdminStudents() {
+  const { isAdmin } = useAcademyAuth();
   const [data, setData] = useState({ students: [], levels: [] });
+  const [schoolOptions, setSchoolOptions] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [state, setState] = useState("loading");
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [optionsError, setOptionsError] = useState("");
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [creatingStudent, setCreatingStudent] = useState(false);
+  const [newStudent, setNewStudent] = useState({
+    displayName: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    schoolId: "",
+    courseId: "",
+  });
   const [stateFilter, setStateFilter] = useState("");
   const [schoolFilter, setSchoolFilter] = useState("");
   const [courseFilter, setCourseFilter] = useState("");
@@ -33,6 +53,105 @@ export default function AcademyAdminStudents() {
     }
   }, []);
   useAutoRefresh(load, { interval: 30000 });
+  useEffect(() => {
+    let cancelled = false;
+    async function loadOptions() {
+      try {
+        const [schoolResult, courseResult] = await Promise.all([
+          getAcademySchools(),
+          getAcademyTeacherCourses(),
+        ]);
+        if (cancelled) return;
+        setSchoolOptions(schoolResult.data ?? []);
+        setCourses(
+          (courseResult.data ?? []).filter(
+            (course) => course.is_active !== false,
+          ),
+        );
+        if (schoolResult.error || courseResult.error) {
+          setOptionsError(
+            friendlyError(
+              schoolResult.error || courseResult.error,
+              "Schools and courses could not be loaded.",
+            ),
+          );
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setOptionsError(
+            friendlyError(error, "Schools and courses could not be loaded."),
+          );
+        }
+      }
+    }
+    loadOptions();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function updateNewStudent(field, value) {
+    setNewStudent((current) => ({ ...current, [field]: value }));
+  }
+
+  async function createStudent(event) {
+    event.preventDefault();
+    setCreateError("");
+    setMessage("");
+    if (newStudent.password !== newStudent.confirmPassword) {
+      setCreateError("The temporary passwords do not match.");
+      return;
+    }
+    const passwordProblems = getAcademyPasswordProblems(newStudent.password);
+    if (passwordProblems.length) {
+      setCreateError(
+        `The temporary password needs ${passwordProblems.join(", ").toLowerCase()}.`,
+      );
+      return;
+    }
+    setCreatingStudent(true);
+    let result;
+    try {
+      result = await adminCreateAcademyStudent({
+        displayName: newStudent.displayName,
+        email: newStudent.email,
+        password: newStudent.password,
+        schoolId: newStudent.schoolId,
+        courseId: newStudent.courseId,
+      });
+    } catch (error) {
+      setCreateError(
+        friendlyError(error, "The student account could not be created."),
+      );
+      return;
+    } finally {
+      setCreatingStudent(false);
+    }
+    if (result.error) {
+      setCreateError(
+        friendlyError(result.error, "The student account could not be created."),
+      );
+      return;
+    }
+    if (!result.data) {
+      setCreateError("The account was created, but no confirmation was returned.");
+      return;
+    }
+    setMessage(
+      `${result.data.display_name} was added. Registration number: ${result.data.registration_number}. Share the temporary password securely; it is not shown again.`,
+    );
+    setNewStudent({
+      displayName: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+      schoolId: "",
+      courseId: "",
+    });
+    setShowCreateForm(false);
+    await load();
+  }
+
   async function changeCourse(studentId, courseId) {
     const { error } = await assignAcademyStudentLevel(studentId, courseId);
     setMessage(friendlyError(error, "Student course updated."));
@@ -80,6 +199,30 @@ export default function AcademyAdminStudents() {
           >
             {refreshing ? "Refreshing..." : "Refresh students"}
           </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className="button-primary w-full sm:w-auto"
+              onClick={() => {
+                setCreateError("");
+                if (showCreateForm) {
+                  setNewStudent({
+                    displayName: "",
+                    email: "",
+                    password: "",
+                    confirmPassword: "",
+                    schoolId: "",
+                    courseId: "",
+                  });
+                }
+                setShowCreateForm(!showCreateForm);
+              }}
+              aria-expanded={showCreateForm}
+              aria-controls="manual-student-form"
+            >
+              {showCreateForm ? "Cancel manual add" : "Add student manually"}
+            </button>
+          )}
         </div>
       </header>
       {message && (
@@ -89,6 +232,161 @@ export default function AcademyAdminStudents() {
         >
           {message}
         </p>
+      )}
+      {isAdmin && showCreateForm && (
+        <form
+          id="manual-student-form"
+          className="space-y-4 rounded-2xl border border-cyan-200 bg-white p-4 shadow-sm dark:border-cyan-900 dark:bg-slate-900 sm:p-6"
+          onSubmit={createStudent}
+        >
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-cyan-700 dark:text-cyan-300">
+              Superadmin only
+            </p>
+            <h2 className="mt-1 text-xl font-bold">Add a student account</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              This bypasses public signup and email confirmation. The student
+              account is activated immediately, receives a registration number,
+              and can be assigned a course. Give the temporary password to the
+              student through a secure channel.
+            </p>
+          </div>
+          {createError && (
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200"
+            >
+              {createError}
+            </p>
+          )}
+          {optionsError && (
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200"
+            >
+              {optionsError}
+            </p>
+          )}
+          {!optionsError && schoolOptions.length === 0 && (
+            <p
+              role="status"
+              className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              No active schools are available. Add or activate a school before
+              creating a student.
+            </p>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="label">
+              Student full name
+              <input
+                className="field mt-1"
+                autoComplete="name"
+                maxLength={120}
+                required
+                value={newStudent.displayName}
+                onChange={(event) =>
+                  updateNewStudent("displayName", event.target.value)
+                }
+              />
+            </label>
+            <label className="label">
+              Student email
+              <input
+                className="field mt-1"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                required
+                value={newStudent.email}
+                onChange={(event) => updateNewStudent("email", event.target.value)}
+              />
+            </label>
+            <label className="label">
+              School
+              <select
+                className="field mt-1"
+                required
+                value={newStudent.schoolId}
+                onChange={(event) =>
+                  updateNewStudent("schoolId", event.target.value)
+                }
+              >
+                <option value="">Select a school</option>
+                {schoolOptions.map((school) => (
+                  <option key={school.id} value={school.id}>
+                    {school.name}
+                    {school.city ? ` · ${school.city}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="label">
+              Course
+              <select
+                className="field mt-1"
+                value={newStudent.courseId}
+                onChange={(event) =>
+                  updateNewStudent("courseId", event.target.value)
+                }
+              >
+                <option value="">No course assignment yet</option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="label">
+              Temporary password
+              <input
+                className="field mt-1"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={newStudent.password}
+                onChange={(event) =>
+                  updateNewStudent("password", event.target.value)
+                }
+                aria-describedby="manual-student-password-hint"
+              />
+            </label>
+            <label className="label">
+              Confirm temporary password
+              <input
+                className="field mt-1"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={newStudent.confirmPassword}
+                onChange={(event) =>
+                  updateNewStudent("confirmPassword", event.target.value)
+                }
+              />
+            </label>
+          </div>
+          <p
+            id="manual-student-password-hint"
+            className="text-xs leading-5 text-slate-500"
+          >
+            Use at least 8 characters with uppercase and lowercase letters, a
+            number, and a symbol.
+          </p>
+          <button
+            className="button-primary w-full sm:w-auto"
+            type="submit"
+            disabled={
+              creatingStudent ||
+              schoolOptions.length === 0 ||
+              Boolean(optionsError)
+            }
+          >
+            {creatingStudent ? "Creating student..." : "Create student account"}
+          </button>
+        </form>
       )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <input

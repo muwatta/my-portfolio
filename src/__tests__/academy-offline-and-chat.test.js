@@ -108,6 +108,11 @@ describe("losing the network gives a student something to do", () => {
     expect(rescue).toMatch(/isAnswer/);
   });
 
+  it("shuffles answer choices in offline quiz rounds as well as questions", () => {
+    const quiz = rescue.slice(rescue.indexOf("function OfflineQuiz"));
+    expect(quiz).toMatch(/choices:\s*shuffleChoices\(question\.choices\)/);
+  });
+
   it("offers a retry, and the FAQ, and a human", () => {
     const flat = rescue.replace(/\s+/g, " ");
     expect(flat).toMatch(/Try again/);

@@ -167,6 +167,10 @@ export default function CppEditor({
           <span className="block text-xs text-slate-400">
             Used by statements such as <code>cin &gt;&gt; distance;</code>.
           </span>
+          <span className="block text-xs text-slate-400">
+            This value is sent when you run the program. It only appears in the
+            output if your code prints a result with <code>cout</code>.
+          </span>
         </label>
       )}
       <div className="flex flex-wrap gap-2 border-t border-slate-800 p-3">

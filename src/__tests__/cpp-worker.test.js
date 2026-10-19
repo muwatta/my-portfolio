@@ -192,6 +192,19 @@ describe("honest failures", () => {
     ).toBe("7\n");
   });
 
+  it("confirms input was read when the program has not printed a result", () => {
+    expect(
+      run(
+        main(
+          "  int millivolts = 0;\n  cin >> millivolts;",
+        ),
+        "3000",
+      ),
+    ).toBe(
+      "Your program read the input but did not print anything. Add a cout statement to display a result.",
+    );
+  });
+
   it("reads a letter command as text for a switch statement", () => {
     const code = main(
       "  char command = 0;\n  cin >> command;\n  switch (command) {\n    case 'F':\n      cout << \"forward\" << endl;\n      break;\n    default:\n      cout << \"unknown\" << endl;\n  }",

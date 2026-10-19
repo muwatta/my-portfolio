@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   getAcademyLesson,
@@ -21,6 +21,7 @@ import { enqueueAcademyOperation } from "../lib/academySync";
 import AcademyConnectionState from "../components/academy/AcademyConnectionState";
 import ProtectedContent from "../components/academy/ProtectedContent";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
+import { shuffleChoices } from "../lib/shuffleChoices";
 
 const makeOperationId = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -31,6 +32,16 @@ const makeSessionId = () =>
     const value = Math.floor(Math.random() * 16);
     return (character === "x" ? value : (value & 0x3) | 0x8).toString(16);
   });
+const DIFFICULTY_LABELS = {
+  easy: "Easy",
+  beginner: "Easy",
+  intermediate: "Intermediate",
+  developing: "Intermediate",
+  medium: "Intermediate",
+  hard: "Hard",
+  challenge: "Hard",
+  advanced: "Hard",
+};
 
 export default function AcademyPractice() {
   const { user } = useAcademyAuth();
@@ -38,6 +49,14 @@ export default function AcademyPractice() {
   const navigate = useNavigate();
   const selectedLessonId = searchParams.get("lesson");
   const practiceSessionId = searchParams.get("session");
+  const requestedDifficulty = searchParams.get("level");
+  const selectedDifficulty = ["easy", "intermediate", "hard"].includes(
+    requestedDifficulty,
+  )
+    ? requestedDifficulty
+    : practiceSessionId
+      ? null
+      : "easy";
   const [exercises, setExercises] = useState([]);
   const [state, setState] = useState("loading");
   const [loadError, setLoadError] = useState(null);
@@ -59,6 +78,27 @@ export default function AcademyPractice() {
   const visibleExercises = selectedLessonId
     ? exercises.filter((exercise) => exercise.lesson_id === selectedLessonId)
     : exercises;
+  const choicesByExercise = useMemo(
+    () =>
+      new Map(
+        exercises
+          .filter((exercise) =>
+            !selectedLessonId || exercise.lesson_id === selectedLessonId,
+          )
+          .filter((exercise) =>
+            ["multiple_choice", "true_false"].includes(exercise.question_type),
+          )
+          .map((exercise) => [
+            exercise.id,
+            shuffleChoices(
+              exercise.question_type === "true_false"
+                ? ["true", "false"]
+                : exercise.choices || [],
+            ),
+          ]),
+      ),
+    [exercises, selectedLessonId],
+  );
   const practiceLanguage = visibleExercises[0]?.language || "python";
   const practiceLanguageLabel =
     practiceLanguage === "cpp"
@@ -69,7 +109,22 @@ export default function AcademyPractice() {
 
   useEffect(() => {
     if (!selectedLessonId) return;
+    const hasDifficulty = ["easy", "intermediate", "hard"].includes(
+      searchParams.get("level"),
+    );
+    if (!hasDifficulty && !practiceSessionId) {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.set("level", "easy");
+          return next;
+        },
+        { replace: true },
+      );
+      return;
+    }
     if (!practiceSessionId) {
+      if (!hasDifficulty) return;
       setSearchParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -80,7 +135,7 @@ export default function AcademyPractice() {
       );
       return;
     }
-  }, [practiceSessionId, selectedLessonId, setSearchParams]);
+  }, [practiceSessionId, searchParams, selectedLessonId, setSearchParams]);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,6 +167,7 @@ export default function AcademyPractice() {
             const session = await generateAcademyPracticeSession(
               selectedLessonId,
               practiceSessionId,
+              selectedDifficulty ?? undefined,
             );
             if (session.error) {
               return { data: null, error: session.error, configured: true };
@@ -174,9 +230,20 @@ export default function AcademyPractice() {
     draftKey,
     practiceSessionId,
     reloadToken,
+    selectedDifficulty,
     selectedLessonId,
     user.id,
   ]);
+
+  function changeDifficulty(difficulty) {
+    if (difficulty === selectedDifficulty) return;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("level", difficulty);
+      next.set("session", makeSessionId());
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (!selectedLessonId || loadedDraftKey !== draftKey) return undefined;
@@ -368,6 +435,58 @@ export default function AcademyPractice() {
             : "Choose a lesson to start with its prepared question set."}
         </p>
       </header>
+      {selectedLessonId && (
+        <fieldset className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <legend className="px-2 text-sm font-bold">Choose your practice level</legend>
+          <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
+            {selectedDifficulty
+              ? "Every level stays within this lesson. Harder questions apply ideas you have already learned; they do not add new concepts."
+              : "This is a saved practice session. Choose a level to start a new set; every level stays within the lesson."}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              {
+                value: "easy",
+                label: "Easy",
+                description: "Recognise and explain a concept from the lesson.",
+              },
+              {
+                value: "intermediate",
+                label: "Intermediate",
+                description: "Apply a taught concept to a familiar example.",
+              },
+              {
+                value: "hard",
+                label: "Hard",
+                description: "Reason through or combine taught ideas only.",
+              },
+            ].map((level) => (
+              <label
+                key={level.value}
+                className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${
+                  selectedDifficulty === level.value
+                    ? "border-blue-500 bg-blue-50 dark:bg-blue-950/40"
+                    : "border-slate-200 dark:border-slate-700"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="practice-level"
+                  value={level.value}
+                  checked={selectedDifficulty === level.value}
+                  onChange={() => changeDifficulty(level.value)}
+                />
+                <span>
+                  <span className="block font-semibold">{level.label}</span>
+                  <span className="mt-1 block text-sm text-slate-600 dark:text-slate-300">
+                    {level.description}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {offline && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           Offline practice mode. Code runs on this device. Official practice results are checked after reconnecting.
@@ -475,7 +594,8 @@ export default function AcademyPractice() {
         >
           <ProtectedContent>
             <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
-              {exercise.academy_lessons?.title} · {exercise.difficulty}
+              {exercise.academy_lessons?.title} ·{" "}
+              {DIFFICULTY_LABELS[exercise.difficulty] || exercise.difficulty}
             </p>
             <h2 className="mt-2 text-xl font-bold">{exercise.title}</h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
@@ -520,10 +640,7 @@ export default function AcademyPractice() {
                 />
               ) : (
                 <div className="grid gap-2">
-                  {(exercise.question_type === "true_false"
-                    ? ["true", "false"]
-                    : exercise.choices || []
-                  ).map((choice) => {
+                  {(choicesByExercise.get(exercise.id) || []).map((choice) => {
                     const value =
                       typeof choice === "string" ? choice : choice.value;
                     const label =

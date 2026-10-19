@@ -94,5 +94,8 @@ describe("C++ practice terminal", () => {
     expect(
       screen.getByRole("textbox", { name: "Program input" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/This value is sent when you run the program/),
+    ).toBeInTheDocument();
   });
 });

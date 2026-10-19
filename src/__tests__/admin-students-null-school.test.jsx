@@ -1,13 +1,24 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getAcademyTeacherStudents = vi.fn();
 const assignAcademyStudentLevel = vi.fn();
+const adminCreateAcademyStudent = vi.fn();
+const getAcademySchools = vi.fn();
+const getAcademyTeacherCourses = vi.fn();
+const authState = vi.hoisted(() => ({ isAdmin: true }));
 
 vi.mock("../lib/academy", () => ({
   getAcademyTeacherStudents: (...args) => getAcademyTeacherStudents(...args),
   assignAcademyStudentLevel: (...args) => assignAcademyStudentLevel(...args),
+  adminCreateAcademyStudent: (...args) => adminCreateAcademyStudent(...args),
+  getAcademySchools: (...args) => getAcademySchools(...args),
+  getAcademyTeacherCourses: (...args) => getAcademyTeacherCourses(...args),
+}));
+
+vi.mock("../hooks/useAcademyAuth", () => ({
+  useAcademyAuth: () => authState,
 }));
 
 vi.mock("../lib/utils", () => ({
@@ -41,6 +52,13 @@ describe("AcademyAdminStudents", () => {
   beforeEach(() => {
     getAcademyTeacherStudents.mockReset();
     assignAcademyStudentLevel.mockReset();
+    adminCreateAcademyStudent.mockReset();
+    authState.isAdmin = true;
+    getAcademySchools.mockResolvedValue({ data: [school], error: null });
+    getAcademyTeacherCourses.mockResolvedValue({
+      data: [{ id: "course-1", title: "C++", is_active: true }],
+      error: null,
+    });
   });
 
   it("renders students that have no school and does not crash", async () => {
@@ -103,5 +121,126 @@ describe("AcademyAdminStudents", () => {
       (option) => option.textContent.includes("Example School"),
     );
     expect(exampleOptions).toHaveLength(1);
+  });
+
+  it("lets the superadmin create an active student and clears the temporary password", async () => {
+    getAcademyTeacherStudents.mockResolvedValue({
+      data: { students: [], levels: [] },
+      error: null,
+    });
+    adminCreateAcademyStudent.mockResolvedValue({
+      data: {
+        display_name: "New Student",
+        registration_number: "2026-0001",
+      },
+      error: null,
+    });
+
+    render(
+      <MemoryRouter>
+        <AcademyAdminStudents />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add student manually" }),
+    );
+    fireEvent.change(screen.getByLabelText("Student full name"), {
+      target: { value: "New Student" },
+    });
+    fireEvent.change(screen.getByLabelText("Student email"), {
+      target: { value: "new@example.com" },
+    });
+    await screen.findByRole("option", { name: /Example School/ });
+    fireEvent.change(screen.getByLabelText("School"), {
+      target: { value: school.id },
+    });
+    fireEvent.change(screen.getByLabelText("Temporary password"), {
+      target: { value: "StrongPass1!" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm temporary password"), {
+      target: { value: "StrongPass1!" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create student account" }),
+    );
+
+    await waitFor(() =>
+      expect(adminCreateAcademyStudent).toHaveBeenCalledWith({
+        displayName: "New Student",
+        email: "new@example.com",
+        password: "StrongPass1!",
+        schoolId: school.id,
+        courseId: "",
+      }),
+    );
+    expect(
+      await screen.findByText(/Registration number: 2026-0001/),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Temporary password")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Confirm temporary password"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not show manual account creation to non-superadmins", async () => {
+    authState.isAdmin = false;
+    getAcademyTeacherStudents.mockResolvedValue({
+      data: { students: [], levels: [] },
+      error: null,
+    });
+
+    render(
+      <MemoryRouter>
+        <AcademyAdminStudents />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Registered students" })).toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Add student manually" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("rejects mismatched temporary passwords before making a request", async () => {
+    getAcademyTeacherStudents.mockResolvedValue({
+      data: { students: [], levels: [] },
+      error: null,
+    });
+
+    render(
+      <MemoryRouter>
+        <AcademyAdminStudents />
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add student manually" }),
+    );
+    fireEvent.change(screen.getByLabelText("Student full name"), {
+      target: { value: "New Student" },
+    });
+    fireEvent.change(screen.getByLabelText("Student email"), {
+      target: { value: "new@example.com" },
+    });
+    await screen.findByRole("option", { name: /Example School/ });
+    fireEvent.change(screen.getByLabelText("School"), {
+      target: { value: school.id },
+    });
+    fireEvent.change(screen.getByLabelText("Temporary password"), {
+      target: { value: "StrongPass1!" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm temporary password"), {
+      target: { value: "DifferentPass1!" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create student account" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The temporary passwords do not match.",
+    );
+    expect(adminCreateAcademyStudent).not.toHaveBeenCalled();
   });
 });

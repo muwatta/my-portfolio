@@ -41,6 +41,21 @@ describe("prepared practice session generation", () => {
     expect(generator).not.toContain("input_file");
   });
 
+  it("keeps each selected practice level within the lesson's published difficulty and learning content", () => {
+    expect(generator).toContain('const PRACTICE_DIFFICULTIES = ["easy", "intermediate", "hard"]');
+    expect(generator).toContain("difficultyMatches(question.difficulty, difficulty)");
+    expect(generator).toContain(
+      "questionsMatchDifficulty(existingQuestions.data, requestedDifficulty)",
+    );
+    expect(generator).toContain("STORED_DIFFICULTY[difficulty]");
+    expect(generator).toContain(
+      "Never introduce concepts, vocabulary, syntax, tools, or multi-step reasoning that are not explicitly taught in this lesson.",
+    );
+    expect(generator).toContain(
+      "If only one idea is taught, make the question a deeper application of that idea instead of introducing anything new.",
+    );
+  });
+
   it("creates sessions with the function's own authenticated user check", () => {
     expect(supabaseConfig).toMatch(
       /\[functions\.academy-generate-practice\]\s+verify_jwt = false/,

@@ -33,7 +33,7 @@ const json = (body: Record<string, unknown>, status = 200) =>
     },
   });
 
-type Action = "update" | "delete";
+type Action = "check_email" | "update" | "delete" | "create_student";
 const MAX_REQUEST_BYTES = 16_384;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -73,6 +73,8 @@ Deno.serve(async (request) => {
     city?: string | null;
     student_level?: string | null;
     reason?: string;
+    temp_password?: string;
+    course_id?: string | null;
   };
   try {
     input = JSON.parse(await readTextBodyLimited(request, MAX_REQUEST_BYTES));
@@ -125,6 +127,173 @@ Deno.serve(async (request) => {
       email_confirmed: confirmed,
       display_name: adminRow?.display_name ?? null,
       role: adminRow?.role ?? null,
+    });
+  }
+
+  if (action === "create_student") {
+    const displayName = String(input.display_name ?? "").trim();
+    const email = String(input.email ?? "").trim().toLowerCase();
+    const password = String(input.temp_password ?? "");
+    const schoolId = String(input.school_id ?? "");
+    const courseId = input.course_id ? String(input.course_id) : null;
+
+    if (!displayName || displayName.length > 120)
+      return json({ error: "A name between 1 and 120 characters is required." }, 400);
+    if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+      return json({ error: "A valid email address is required." }, 400);
+    if (
+      password.length < 8 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    )
+      return json(
+        { error: "The temporary password must have at least 8 characters, including uppercase, lowercase, a number, and a symbol." },
+        400,
+      );
+    if (!UUID_PATTERN.test(schoolId))
+      return json({ error: "Select an active school." }, 400);
+    if (courseId && !UUID_PATTERN.test(courseId))
+      return json({ error: "Select a valid course or leave it unassigned." }, 400);
+
+    const { data: school, error: schoolError } = await service
+      .from("academy_schools")
+      .select("id, code, name, state, city")
+      .eq("id", schoolId)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (schoolError)
+      return json({ error: `School could not be verified: ${schoolError.message}` }, 500);
+    if (!school)
+      return json({ error: "That school is unavailable. Choose an active school." }, 400);
+
+    if (courseId) {
+      const { data: course, error: courseError } = await service
+        .from("academy_courses")
+        .select("id")
+        .eq("id", courseId)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (courseError)
+        return json({ error: `Course could not be verified: ${courseError.message}` }, 500);
+      if (!course)
+        return json({ error: "That course is unavailable. Choose an active course." }, 400);
+    }
+
+    const { data: created, error: createError } =
+      await service.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          display_name: displayName,
+          school_code: school.code,
+        },
+      });
+    const createdUser = created.user;
+    if (createError || !createdUser)
+      return json(
+        { error: `Student account could not be created: ${createError?.message ?? "No account was returned."}` },
+        400,
+      );
+
+    const cleanupCreatedUser = async () => {
+      const { error: cleanupError } = await service.auth.admin.deleteUser(
+        createdUser.id,
+      );
+      return cleanupError;
+    };
+
+    if (courseId) {
+      const { error: assignmentError } = await callerClient.rpc(
+        "academy_assign_student_course",
+        {
+          target_student_id: createdUser.id,
+          target_course_id: courseId,
+        },
+      );
+      if (assignmentError) {
+        const cleanupError = await cleanupCreatedUser();
+        return json(
+          {
+            error: cleanupError
+              ? `The student was created but course assignment failed, and automatic cleanup also failed: ${assignmentError.message}; ${cleanupError.message}`
+              : `The course could not be assigned, so the new account was removed: ${assignmentError.message}`,
+          },
+          500,
+        );
+      }
+    }
+
+    const { data: profile, error: profileError } = await service
+      .from("academy_profiles")
+      .select("registration_code_id")
+      .eq("id", createdUser.id)
+      .maybeSingle();
+    if (profileError || !profile?.registration_code_id) {
+      const cleanupError = await cleanupCreatedUser();
+      return json(
+        {
+          error: cleanupError
+            ? `The account was created but its registration number could not be verified, and automatic cleanup failed: ${profileError?.message ?? "Registration number not assigned."}; ${cleanupError.message}`
+            : `The registration number could not be verified, so the new account was removed: ${profileError?.message ?? "Registration number not assigned."}`,
+        },
+        500,
+      );
+    }
+
+    const { data: registration, error: registrationError } = await service
+      .from("academy_registration_codes")
+      .select("registration_number")
+      .eq("id", profile.registration_code_id)
+      .maybeSingle();
+    if (registrationError || !registration?.registration_number) {
+      const cleanupError = await cleanupCreatedUser();
+      return json(
+        {
+          error: cleanupError
+            ? `The account was created but its registration number could not be retrieved, and automatic cleanup failed: ${registrationError?.message ?? "Registration number unavailable."}; ${cleanupError.message}`
+            : `The registration number could not be retrieved, so the new account was removed: ${registrationError?.message ?? "Registration number unavailable."}`,
+        },
+        500,
+      );
+    }
+
+    const { error: auditError } = await service
+      .from("academy_registration_audit")
+      .insert({
+        actor_id: userResult.user.id,
+        student_id: createdUser.id,
+        registration_code_id: profile.registration_code_id,
+        registration_number: registration.registration_number,
+        action: "account_created",
+        metadata: {
+          source: "superadmin_manual_create",
+          course_id: courseId,
+          school_id: school.id,
+        },
+      });
+    if (auditError) {
+      const cleanupError = await cleanupCreatedUser();
+      return json(
+        {
+          error: cleanupError
+            ? `The account was created but the audit record failed, and automatic cleanup also failed: ${auditError.message}; ${cleanupError.message}`
+            : `The account could not be audited, so the new account was removed: ${auditError.message}`,
+        },
+        500,
+      );
+    }
+
+    return json({
+      created: true,
+      user_id: createdUser.id,
+      display_name: displayName,
+      email,
+      registration_number: registration.registration_number,
+      school: school.name,
+      course_id: courseId,
     });
   }
 

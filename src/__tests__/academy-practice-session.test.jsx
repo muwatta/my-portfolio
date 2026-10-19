@@ -105,7 +105,7 @@ const EXERCISES = [
 ];
 
 function renderPractice(
-  entry = `/academy/practice?lesson=lesson-1&session=${SESSION_ID}`,
+  entry = `/academy/practice?lesson=lesson-1&session=${SESSION_ID}&level=easy`,
 ) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
@@ -200,8 +200,44 @@ describe("AcademyPractice saved session", () => {
     expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
       "lesson-1",
       expect.any(String),
+      "easy",
     );
     expect(api.getAcademyExercises).not.toHaveBeenCalled();
+  });
+
+  it("lets students choose a harder level while keeping the practice tied to the lesson", async () => {
+    renderPractice();
+    await screen.findByRole("radio", { name: "true" });
+
+    const easySession = api.generateAcademyPracticeSession.mock.calls[0][1];
+    fireEvent.click(screen.getByRole("radio", { name: /^Hard/ }));
+
+    await waitFor(() => {
+      expect(api.generateAcademyPracticeSession).toHaveBeenLastCalledWith(
+        "lesson-1",
+        expect.any(String),
+        "hard",
+      );
+    });
+    expect(api.generateAcademyPracticeSession.mock.calls.at(-1)[1]).not.toBe(
+      easySession,
+    );
+    expect(screen.getByRole("radio", { name: /^Hard/ })).toBeChecked();
+    expect(
+      screen.getByText(/Every level stays within this lesson/),
+    ).toBeInTheDocument();
+  });
+
+  it("continues loading saved sessions from links created before difficulty levels existed", async () => {
+    renderPractice(`/academy/practice?lesson=lesson-1&session=${SESSION_ID}`);
+
+    await screen.findByRole("radio", { name: "true" });
+    expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
+      "lesson-1",
+      SESSION_ID,
+      undefined,
+    );
+    expect(screen.getByText(/Choose a level to start a new set/)).toBeInTheDocument();
   });
 
   it("shows the generation error instead of reporting an empty question bank", async () => {
@@ -232,6 +268,7 @@ describe("AcademyPractice saved session", () => {
     expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
       "lesson-1",
       SESSION_ID,
+      "easy",
     );
   });
 
@@ -257,7 +294,74 @@ describe("AcademyPractice saved session", () => {
     expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
       "lesson-1",
       SESSION_ID,
+      "easy",
     );
+  });
+
+  it("shuffles C++ practice answers and still grades the selected correct answer", async () => {
+    const correctAnswer = "A physical sensor";
+    api.generateAcademyPracticeSession.mockResolvedValueOnce({
+      data: {
+        session_id: SESSION_ID,
+        questions: [
+          {
+            ...EXERCISES[0],
+            id: "cpp-quiz",
+            title: "Identify robot hardware",
+            question_type: "multiple_choice",
+            language: "cpp",
+            choices: [
+              correctAnswer,
+              "A flowchart",
+              "A variable name",
+              "Written instructions",
+            ],
+            correct_answer: correctAnswer,
+          },
+        ],
+      },
+      error: null,
+    });
+    api.submitObjectiveAnswer.mockResolvedValueOnce({
+      data: { score: 1, max_score: 1 },
+      error: null,
+    });
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+
+    try {
+      renderPractice();
+      await screen.findByRole("radio", { name: correctAnswer });
+      const choices = screen
+        .getAllByRole("radio")
+        .filter((choice) =>
+          [
+            correctAnswer,
+            "A flowchart",
+            "A variable name",
+            "Written instructions",
+          ].includes(choice.value),
+        );
+      expect(choices.map((choice) => choice.value)).toEqual([
+        "A flowchart",
+        "A variable name",
+        "Written instructions",
+        correctAnswer,
+      ]);
+
+      fireEvent.click(choices[3]);
+      fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+
+      expect(await screen.findByText("Task phase")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(api.submitObjectiveAnswer).toHaveBeenCalledWith(
+          "cpp-quiz",
+          correctAnswer,
+          expect.any(String),
+        ),
+      );
+    } finally {
+      random.mockRestore();
+    }
   });
 
   it("requires a lesson instead of showing the repeated generic question list", async () => {
