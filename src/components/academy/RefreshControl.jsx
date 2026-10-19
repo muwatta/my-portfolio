@@ -38,7 +38,7 @@ export default function RefreshControl({
         type="button"
         className={
           onDark
-            ? "button-secondary border-white/50 text-white hover:bg-white/10 dark:border-white/50 dark:text-white"
+            ? "button-secondary border-white/50 !text-white hover:bg-white/10 dark:border-white/50 dark:!text-white"
             : "button-secondary"
         }
         onClick={onRefresh}

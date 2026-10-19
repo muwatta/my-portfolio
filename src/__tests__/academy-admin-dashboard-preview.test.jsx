@@ -51,7 +51,7 @@ describe("admin course preview shortcuts", () => {
     ).toHaveClass("text-slate-300");
     expect(screen.getByText(/Updated/)).toHaveClass("text-slate-300");
     expect(screen.getByRole("button", { name: "Refresh now" })).toHaveClass(
-      "text-white",
+      "!text-white",
     );
   });
 
