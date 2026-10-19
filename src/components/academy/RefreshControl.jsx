@@ -14,7 +14,12 @@ function relativeTime(then) {
 // Auto refresh should never yank the page out from under someone mid sentence.
 // This is the deliberate alternative: say how old the data is, and let the
 // reader decide when to pull fresh.
-export default function RefreshControl({ onRefresh, busy, updatedAt }) {
+export default function RefreshControl({
+  onRefresh,
+  busy,
+  updatedAt,
+  onDark = false,
+}) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -24,12 +29,18 @@ export default function RefreshControl({ onRefresh, busy, updatedAt }) {
 
   return (
     <div className="flex items-center gap-3">
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p
+        className={`text-xs ${onDark ? "text-slate-300 dark:text-slate-400" : "text-slate-500 dark:text-slate-400"}`}
+      >
         Updated {relativeTime(updatedAt)}
       </p>
       <button
         type="button"
-        className="button-secondary"
+        className={
+          onDark
+            ? "button-secondary border-white/50 text-white hover:bg-white/10 dark:border-white/50 dark:text-white"
+            : "button-secondary"
+        }
         onClick={onRefresh}
         disabled={busy}
         aria-label="Refresh now"

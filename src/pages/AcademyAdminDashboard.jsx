@@ -61,7 +61,7 @@ export default function AcademyAdminDashboard() {
   ];
   return (
     <div className="space-y-8">
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-6 text-white shadow-xl sm:p-8">
+      <header className="always-dark relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-6 text-white shadow-xl sm:p-8">
         <div className="pointer-events-none absolute -right-14 -top-24 h-72 w-72 rounded-full border-[32px] border-cyan-200/10" />
         <div className="relative">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -69,7 +69,12 @@ export default function AcademyAdminDashboard() {
               <FiShield aria-hidden="true" />
               Academy control room
             </p>
-            <RefreshControl onRefresh={() => load(false)} busy={busy} updatedAt={updatedAt} />
+            <RefreshControl
+              onRefresh={() => load(false)}
+              busy={busy}
+              updatedAt={updatedAt}
+              onDark
+            />
           </div>
           <h1 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-4xl">
             Admin overview

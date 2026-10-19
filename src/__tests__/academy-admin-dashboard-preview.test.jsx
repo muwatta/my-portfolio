@@ -34,6 +34,27 @@ afterEach(() => {
 });
 
 describe("admin course preview shortcuts", () => {
+  it("keeps the dark dashboard header text and refresh controls readable in light mode", async () => {
+    render(
+      <MemoryRouter>
+        <AcademyAdminDashboard />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Students");
+    const header = screen.getByRole("banner");
+    expect(header).toHaveClass("always-dark");
+    expect(
+      screen.getByText(
+        "Follow learner activity, keep submissions moving, and guide the Academy from one place.",
+      ),
+    ).toHaveClass("text-slate-300");
+    expect(screen.getByText(/Updated/)).toHaveClass("text-slate-300");
+    expect(screen.getByRole("button", { name: "Refresh now" })).toHaveClass(
+      "text-white",
+    );
+  });
+
   it("links directly to both learner-style course previews", async () => {
     render(
       <MemoryRouter>
