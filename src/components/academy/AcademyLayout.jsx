@@ -54,6 +54,8 @@ const SCHOOL_ADMIN_LINKS = [
   { label: "Messages", to: "/academy/school-admin/messages" },
 ];
 
+const LEARNING_ACTIVITY_WINDOW_MS = 180000;
+
 function useSessionHeartbeat(isStudent, userId, pathname) {
   const learningSession = useRef(null);
   const heartbeatInFlight = useRef(false);
@@ -106,7 +108,8 @@ function useSessionHeartbeat(isStudent, userId, pathname) {
     );
 
     const heartbeat = window.setInterval(() => {
-      const activeRecently = Date.now() - lastActivity.current <= 60000;
+      const activeRecently =
+        Date.now() - lastActivity.current <= LEARNING_ACTIVITY_WINDOW_MS;
       if (
         document.visibilityState === "visible" &&
         activeRecently &&

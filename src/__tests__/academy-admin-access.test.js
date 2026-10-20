@@ -70,7 +70,7 @@ describe("school administrators have a separate, scoped role", () => {
     expect(accessPage).toContain('">School viewer</th>');
     expect(accessPage).toContain('"No school viewer access"');
     expect(accessPage).toContain('"Appoint grading editor"');
-    expect(accessPage).toMatch(/across all schools/);
+    expect(accessPage).toMatch(/across schools/);
   });
 
   it("is executable only by a signed in user, and still requires an administrator", () => {

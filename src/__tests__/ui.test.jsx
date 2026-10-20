@@ -14,6 +14,7 @@ const renderApp = (initialEntries = ["/"]) =>
 describe("Portfolio UI (browser rendering)", () => {
   beforeAll(async () => {
     await Promise.all([
+      import("../components/layout/Navbar"),
       import("../pages/Home"),
       import("../pages/Portfolio"),
       import("../pages/ProjectDetail"),

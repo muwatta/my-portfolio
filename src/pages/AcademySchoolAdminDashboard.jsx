@@ -13,6 +13,17 @@ const formatActivity = (value) => {
   return Number.isNaN(date.getTime()) ? "No activity recorded" : date.toLocaleString();
 };
 
+const formatLearningTime = (seconds) => {
+  const value = Number(seconds);
+  const totalMinutes = Math.floor(
+    (Number.isFinite(value) ? Math.max(value, 0) : 0) / 60,
+  );
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (!hours) return `${minutes}m`;
+  return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+};
+
 export default function AcademySchoolAdminDashboard() {
   const [data, setData] = useState(null);
   const [state, setState] = useState("loading");
@@ -51,11 +62,9 @@ export default function AcademySchoolAdminDashboard() {
     (total, student) => total + Number(student.completed_lessons ?? 0),
     0,
   );
-  const totalLearningHours = Math.round(
-    students.reduce(
-      (total, student) => total + Number(student.learning_seconds ?? 0),
-      0,
-    ) / 3600,
+  const totalLearningSeconds = students.reduce(
+    (total, student) => total + Number(student.learning_seconds ?? 0),
+    0,
   );
   const totalPoints = students.reduce(
     (total, student) => total + Number(student.verified_points ?? 0),
@@ -63,9 +72,9 @@ export default function AcademySchoolAdminDashboard() {
   );
   const stats = [
     { label: "Students", value: students.length, Icon: FiUsers },
-    { label: "Active learners", value: activeLearners, Icon: FiActivity },
+    { label: "Active in last 15 min", value: activeLearners, Icon: FiActivity },
     { label: "Lessons completed", value: totalLessons, Icon: FiBookOpen },
-    { label: "Learning time", value: `${totalLearningHours}h`, Icon: FiClock },
+    { label: "Learning time", value: formatLearningTime(totalLearningSeconds), Icon: FiClock },
     { label: "Verified points", value: totalPoints, Icon: FiAward },
   ];
 
@@ -127,6 +136,12 @@ export default function AcademySchoolAdminDashboard() {
                 </article>
               ))}
             </section>
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+              Learning time counts visible, recently active study time and is
+              shown to the minute. Verified points are awarded separately for
+              completed work, so points do not necessarily match recorded time.
+              “Active in last 15 min” reflects recent session activity.
+            </p>
 
             <section aria-labelledby="school-students-heading" className="space-y-4">
               <div>
@@ -172,7 +187,7 @@ export default function AcademySchoolAdminDashboard() {
                           <td className="whitespace-nowrap px-4 py-4">
                             <p>{Number(student.completed_lessons ?? 0)} lessons</p>
                             <p className="mt-1 text-xs text-slate-500">
-                              {Math.round(Number(student.learning_seconds ?? 0) / 3600)}h learning
+                              {formatLearningTime(student.learning_seconds)} learning
                             </p>
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 font-semibold">

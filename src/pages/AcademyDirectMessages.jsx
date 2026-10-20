@@ -231,7 +231,7 @@ export default function AcademyDirectMessages() {
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           {isStudent
             ? "Contact the superadmin or an administrator assigned to your school. Your messages are private to you and that administrator."
-            : "Reply to students who have contacted you. School administrators only see conversations with students in their own school."}
+            : "Choose a student to start or continue a private conversation. School administrators only see students in their own school."}
         </p>
       </header>
 
@@ -253,7 +253,9 @@ export default function AcademyDirectMessages() {
             <p className="p-2 text-sm leading-6 text-slate-500">
               {isStudent
                 ? "No administrator contacts are available yet. You can message the superadmin once the account is set up."
-                : "No student conversations yet. New messages will appear here."}
+                : isSchoolAdmin
+                  ? "No students are available in your assigned school."
+                  : "No Academy students are available."}
             </p>
           ) : (
             <ul className="space-y-1">
@@ -357,7 +359,9 @@ export default function AcademyDirectMessages() {
             <p className="m-auto p-6 text-center text-sm text-slate-500">
               {state === "error"
                 ? "Contacts could not be loaded."
-                : "Choose an administrator to begin a private conversation."}
+                : isStudent
+                  ? "Choose an administrator to begin a private conversation."
+                  : "Choose a student to begin a private conversation."}
             </p>
           )}
         </section>

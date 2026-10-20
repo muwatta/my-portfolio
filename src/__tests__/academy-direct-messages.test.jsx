@@ -8,15 +8,16 @@ const directMessageMocks = vi.hoisted(() => ({
   getMessages: vi.fn(),
   markRead: vi.fn(),
   send: vi.fn(),
-}));
-
-vi.mock("../hooks/useAcademyAuth", () => ({
-  useAcademyAuth: () => ({
+  auth: {
     user: { id: "student-1" },
     isStudent: true,
     isAdmin: false,
     isSchoolAdmin: false,
-  }),
+  },
+}));
+
+vi.mock("../hooks/useAcademyAuth", () => ({
+  useAcademyAuth: () => directMessageMocks.auth,
 }));
 
 vi.mock("../lib/academyDirectMessages", () => ({
@@ -45,6 +46,12 @@ const superadmin = {
 describe("student direct messages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    directMessageMocks.auth = {
+      user: { id: "student-1" },
+      isStudent: true,
+      isAdmin: false,
+      isSchoolAdmin: false,
+    };
     directMessageMocks.getContacts.mockResolvedValue({
       data: [superadmin],
       error: null,
@@ -61,6 +68,46 @@ describe("student direct messages", () => {
       },
       error: null,
     });
+  });
+
+  it("lets a school administrator start a conversation with an assigned-school student", async () => {
+    directMessageMocks.auth = {
+      user: { id: "school-admin-1" },
+      isStudent: false,
+      isAdmin: false,
+      isSchoolAdmin: true,
+    };
+    directMessageMocks.getContacts.mockResolvedValue({
+      data: [
+        {
+          contact_id: "student-1",
+          display_name: "A student with no prior conversation",
+          school_name: "My School",
+          is_superadmin: false,
+          unread_count: 0,
+        },
+      ],
+      error: null,
+    });
+    directMessageMocks.getMessages.mockResolvedValue({ data: [], error: null });
+
+    render(
+      <MemoryRouter initialEntries={["/academy/school-admin/messages"]}>
+        <AcademyDirectMessages />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("button", {
+        name: /A student with no prior conversation/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("No messages yet. Start the conversation."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/only see students in their own school/i),
+    ).toBeInTheDocument();
   });
 
   it("shows only contacts returned for the student's own school", async () => {
@@ -136,6 +183,10 @@ describe("direct message database policy", () => {
     "utf8",
   );
   const profileLoader = readFileSync("src/lib/academy.js", "utf8");
+  const contactsMigration = readFileSync(
+    "supabase/migrations/20261430000000_academy_direct_message_contacts.sql",
+    "utf8",
+  );
 
   it("checks student/admin school relationships inside RLS authorization", () => {
     expect(migration).toMatch(
@@ -160,6 +211,18 @@ describe("direct message database policy", () => {
     expect(migration).toMatch(/message, related_user_id[\s\S]*new\.sender_id/);
     expect(migration).toMatch(/new\.recipient_id[\s\S]*new\.sender_id/);
     expect(profileLoader).toMatch(/related_user_id, read_at, created_at/);
+  });
+
+  it("lists authorized students even before a conversation exists", () => {
+    expect(contactsMigration).toMatch(
+      /from public\.academy_profiles student[\s\S]*student\.role = 'student'[\s\S]*academy_can_direct_message\(student\.id\)/,
+    );
+    expect(contactsMigration).toMatch(
+      /left join public\.academy_direct_messages message/,
+    );
+    expect(contactsMigration).toMatch(
+      /create or replace function public\.academy_direct_message_contacts/,
+    );
   });
 
   it("marks a student as awaiting a class only when membership data loaded and no class exists", () => {

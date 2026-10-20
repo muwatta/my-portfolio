@@ -99,6 +99,6 @@ describe("admin controls", () => {
     const accessPage = readFileSync("src/pages/AcademyAdminAccess.jsx", "utf8");
     expect(accessPage).toMatch(/setAcademySchoolAdmin/);
     expect(accessPage).toMatch(/No school viewer access/);
-    expect(accessPage).toMatch(/Only you can appoint either role or\s+access the all-school dashboard/i);
+    expect(accessPage).toMatch(/Only you can change these permissions or\s+access the all-school dashboard/i);
   });
 });

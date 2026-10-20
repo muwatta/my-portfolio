@@ -136,11 +136,18 @@ export default function AcademyAssignments() {
                   Waiting for the previous week to be marked
                 </span>
               )}
-              {assignment.latest_submission_mark != null && (
+              {assignment.completed_mark != null &&
+                assignment.latest_submission_mark != null && (
                 <span className="text-emerald-700 dark:text-emerald-300">
-                  Marked · Latest mark {assignment.latest_submission_mark}/100
+                  Marked · Best mark {assignment.completed_mark}/100
                 </span>
               )}
+              {assignment.latest_submission_mark != null &&
+                assignment.latest_submission_mark !== assignment.completed_mark && (
+                  <span className="text-slate-600 dark:text-slate-300">
+                    Latest mark {assignment.latest_submission_mark}/100
+                  </span>
+                )}
             </p>
             <h2 className="mt-2 text-lg font-bold">{assignment.title}</h2>
             {assignment.latest_submission_mark != null && (

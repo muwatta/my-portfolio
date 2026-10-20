@@ -37,7 +37,7 @@ describe("weekly assignment retakes", () => {
     }));
   });
 
-  it("keeps marked previous weeks visible with the latest mark and retake link", async () => {
+  it("keeps marked previous weeks visible with the best mark and retake link", async () => {
     getAcademyAssignments.mockResolvedValue({
       data: [
         {
@@ -72,7 +72,7 @@ describe("weekly assignment retakes", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Marked · Latest mark 80/100")).toBeInTheDocument();
+      expect(screen.getByText("Marked · Best mark 80/100")).toBeInTheDocument();
     });
     expect(
       screen.getByText(/submit again/i),

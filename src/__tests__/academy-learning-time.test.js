@@ -7,6 +7,10 @@ const migrations = readdirSync("supabase/migrations")
   .map((name) => readFileSync(`supabase/migrations/${name}`, "utf8"))
   .join("\n");
 const academy = readFileSync("src/lib/academy.js", "utf8");
+const academyLayout = readFileSync(
+  "src/components/academy/AcademyLayout.jsx",
+  "utf8",
+);
 const roleFix = readFileSync(
   "supabase/migrations/20261346000000_academy_role_rpc_and_learning_time.sql",
   "utf8",
@@ -20,6 +24,13 @@ describe("cumulative learning time", () => {
 
     expect(overview).toBeTruthy();
     expect(overview).not.toMatch(/academy_learning_sessions[\s\S]*?\.limit\(/);
+  });
+
+  it("keeps visible reading active through the database inactivity window", () => {
+    expect(academyLayout).toMatch(/LEARNING_ACTIVITY_WINDOW_MS = 180000/);
+    expect(academyLayout).toMatch(
+      /Date\.now\(\) - lastActivity\.current <= LEARNING_ACTIVITY_WINDOW_MS/,
+    );
   });
 
   it("does not delete session totals when cleaning up old heartbeat events", () => {
