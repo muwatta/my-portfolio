@@ -1,6 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { getAcademyTeacherAnalytics } from "../lib/academy";
 
+const getMetric = (value) => {
+  const metric = Number(value);
+  return Number.isFinite(metric) ? Math.max(metric, 0) : 0;
+};
+
+const formatLearningTime = (seconds) => {
+  const value = getMetric(seconds);
+  if (value === 0) return "Not recorded";
+  if (value < 60) return "Under 1 min";
+
+  const totalMinutes = Math.floor(value / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}h ${minutes}m`;
+};
+
 export default function AcademyTeacherAnalytics() {
   const [data, setData] = useState({ students: [], submissions: 0 });
   const [state, setState] = useState("loading");
@@ -19,14 +35,16 @@ export default function AcademyTeacherAnalytics() {
         const byName = leftName.localeCompare(rightName, undefined, {
           sensitivity: "base",
         });
+        const byLessons =
+          getMetric(left.completedLessons) -
+          getMetric(right.completedLessons);
+        const byLearningTime =
+          getMetric(left.activity?.seconds) -
+          getMetric(right.activity?.seconds);
+
         if (sortBy === "name") return byName;
-        if (sortBy === "learningTime") {
-          return (
-            Number(left.activity?.seconds ?? 0) -
-              Number(right.activity?.seconds ?? 0) ||
-            byName
-          );
-        }
+        if (sortBy === "learningTime")
+          return byLearningTime || byLessons || byName;
         if (sortBy === "lastActive") {
           const leftTime = left.activity?.lastActive
             ? new Date(left.activity.lastActive).getTime()
@@ -34,16 +52,21 @@ export default function AcademyTeacherAnalytics() {
           const rightTime = right.activity?.lastActive
             ? new Date(right.activity.lastActive).getTime()
             : Number.NEGATIVE_INFINITY;
-          return leftTime - rightTime || byName;
+          return leftTime - rightTime || byLessons || byLearningTime || byName;
         }
-        return (
-          Number(left.completedLessons ?? 0) -
-            Number(right.completedLessons ?? 0) ||
-          byName
-        );
+        return byLessons || byLearningTime || byName;
       }),
     [data.students, sortBy],
   );
+  const sortDescription = {
+    completedLessons:
+      "Fewest completed lessons first; ties use recorded learning time, then name.",
+    learningTime:
+      "Least recorded learning time first; ties use completed lessons, then name.",
+    lastActive:
+      "Oldest activity first; students with no recorded activity appear first.",
+    name: "Student name, A–Z.",
+  }[sortBy];
   const activeRecently = data.students.filter((student) => {
     const lastActive = student.activity?.lastActive;
     return (
@@ -60,9 +83,8 @@ export default function AcademyTeacherAnalytics() {
         </p>
         <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Student analytics</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-          Compare lesson progress, learning time, and recent activity. The list
-          starts with students who have completed the fewest lessons so support
-          needs are easy to spot.
+          Compare lessons completed across courses, recorded learning time, and
+          recent activity. Choose an order below to prioritize the list.
         </p>
       </header>
       {state === "loading" && <p>Loading analytics...</p>}
@@ -95,7 +117,12 @@ export default function AcademyTeacherAnalytics() {
               <div>
                 <h2 className="text-lg font-bold">Students to review</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Lowest value first; ties are sorted by name.
+                  {sortDescription}
+                </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Lesson totals cover all courses. Learning time includes
+                  recorded sessions only, so completed lessons may have no
+                  recorded time.
                 </p>
               </div>
               <label className="label w-full sm:max-w-xs">
@@ -109,7 +136,7 @@ export default function AcademyTeacherAnalytics() {
                     Lessons completed (lowest first)
                   </option>
                   <option value="learningTime">
-                    Learning time (lowest first)
+                    Recorded learning time (lowest first)
                   </option>
                   <option value="lastActive">Last active (oldest first)</option>
                   <option value="name">Student name (A–Z)</option>
@@ -133,19 +160,19 @@ export default function AcademyTeacherAnalytics() {
                   </p>
                   <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
                     <div>
-                      <dt className="text-xs text-slate-500">Lessons complete</dt>
+                      <dt className="text-xs text-slate-500">
+                        Lessons complete (all courses)
+                      </dt>
                       <dd className="mt-1 font-semibold">
-                        {student.completedLessons ?? 0}
+                        {getMetric(student.completedLessons)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-slate-500">Learning time</dt>
+                      <dt className="text-xs text-slate-500">
+                        Recorded learning time
+                      </dt>
                       <dd className="mt-1 font-semibold">
-                        {Math.floor(Number(student.activity?.seconds ?? 0) / 3600)}h{" "}
-                        {Math.floor(
-                          (Number(student.activity?.seconds ?? 0) % 3600) / 60,
-                        )}
-                        m
+                        {formatLearningTime(student.activity?.seconds)}
                       </dd>
                     </div>
                     <div className="col-span-2">
@@ -172,8 +199,8 @@ export default function AcademyTeacherAnalytics() {
                   <th className="px-5 py-4">Student</th>
                   <th className="px-5 py-4">School</th>
                   <th className="px-5 py-4">Current course</th>
-                  <th className="px-5 py-4">Learning time</th>
-                  <th className="px-5 py-4">Lessons complete</th>
+                  <th className="px-5 py-4">Recorded learning time</th>
+                  <th className="px-5 py-4">Lessons complete (all courses)</th>
                   <th className="px-5 py-4">Last active</th>
                 </tr>
               </thead>
@@ -190,13 +217,11 @@ export default function AcademyTeacherAnalytics() {
                       {student.academy_courses?.title || "Unassigned"}
                     </td>
                     <td className="px-5 py-4">
-                      {Math.floor(Number(student.activity?.seconds ?? 0) / 3600)}h{" "}
-                      {Math.floor(
-                        (Number(student.activity?.seconds ?? 0) % 3600) / 60,
-                      )}
-                      m
+                      {formatLearningTime(student.activity?.seconds)}
                     </td>
-                    <td className="px-5 py-4">{student.completedLessons}</td>
+                    <td className="px-5 py-4">
+                      {getMetric(student.completedLessons)}
+                    </td>
                     <td className="px-5 py-4">
                       {student.activity?.lastActive
                         ? new Date(student.activity.lastActive).toLocaleString()

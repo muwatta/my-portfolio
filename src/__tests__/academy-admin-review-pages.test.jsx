@@ -40,7 +40,7 @@ const analyticsData = {
       current_course_id: "course-1",
       academy_courses: { title: "Python" },
       academy_schools: { name: "MMS" },
-      activity: { seconds: 100, lastActive: null },
+      activity: { seconds: 0, lastActive: null },
       completedLessons: 0,
     },
     {
@@ -94,16 +94,22 @@ describe("superadmin review pages", () => {
     });
   });
 
-  it("starts analytics with least-completed learners and sorts metrics ascending", async () => {
+  it("keeps the review explanation aligned with the selected sort order", async () => {
     const { container } = render(<AcademyTeacherAnalytics />);
 
     await waitFor(() => {
       const names = [...container.querySelectorAll("tbody tr")].map(
         (row) => row.cells[0].textContent.trim(),
       );
-      expect(names).toEqual(["Musa", "Zainab", "Amanda"]);
+      expect(names).toEqual(["Zainab", "Musa", "Amanda"]);
     });
 
+    expect(screen.getAllByText("Not recorded")).toHaveLength(2);
+    expect(
+      screen.getByText(
+        "Fewest completed lessons first; ties use recorded learning time, then name.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getAllByText("DGHIA").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Order by"), {
       target: { value: "learningTime" },
@@ -113,6 +119,20 @@ describe("superadmin review pages", () => {
       (row) => row.cells[0].textContent.trim(),
     );
     expect(names).toEqual(["Zainab", "Musa", "Amanda"]);
+    expect(
+      screen.getByText(
+        "Least recorded learning time first; ties use completed lessons, then name.",
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Order by"), {
+      target: { value: "lastActive" },
+    });
+    expect(
+      screen.getByText(
+        "Oldest activity first; students with no recorded activity appear first.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("shows the course, creator, and actual active class roster", async () => {
