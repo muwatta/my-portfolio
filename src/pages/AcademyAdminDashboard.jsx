@@ -56,54 +56,63 @@ export default function AcademyAdminDashboard() {
       label: "Students",
       value: overview?.students ?? 0,
       detail: "Registered learner accounts",
+      to: "/academy/admin/students",
       Icon: FiUsers,
     },
     {
       label: "Teachers",
       value: overview?.teachers ?? 0,
       detail: "Accounts with teaching access",
+      to: "/academy/admin/access",
       Icon: FiShield,
     },
     {
       label: "Published courses",
       value: overview?.publishedCourses ?? overview?.courses ?? 0,
       detail: "Learning paths available to learners",
+      to: "/academy/admin/content",
       Icon: FiBookOpen,
     },
     {
       label: "Active learners",
       value: overview?.activeLearners ?? 0,
       detail: "Students active in the last 15 minutes",
+      to: "/academy/admin/analytics",
       Icon: FiActivity,
     },
     {
       label: "Pending submissions",
       value: overview?.pendingSubmissions ?? 0,
       detail: "Awaiting grading",
+      to: "/academy/admin/submissions",
       Icon: FiInbox,
     },
     {
       label: "Graded submissions",
       value: overview?.gradedSubmissions ?? 0,
       detail: "Grading completed",
+      to: "/academy/admin/submissions",
       Icon: FiAward,
     },
     {
       label: "Past-due assignments",
       value: overview?.overdueAssignments ?? 0,
       detail: "Published deadlines have passed",
+      to: "/academy/admin/assignments",
       Icon: FiClock,
     },
     {
       label: "Verified points",
       value: overview?.verifiedPoints ?? 0,
       detail: "Learner achievements confirmed",
+      to: "/academy/admin/leaderboard",
       Icon: FiAward,
     },
     {
       label: "Learning time",
       value: `${learningHours}h`,
       detail: "Server-recorded Academy activity",
+      to: "/academy/admin/analytics",
       Icon: FiClock,
     },
   ];
@@ -214,10 +223,12 @@ export default function AcademyAdminDashboard() {
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {cards.map(({ label, value, detail, Icon }) => (
-                <div
+              {cards.map(({ label, value, detail, to, Icon }) => (
+                <Link
                   key={label}
-                  className="group flex min-h-36 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-cyan-800"
+                  to={to}
+                  aria-label={`${label}: ${value}. ${detail}`}
+                  className="group flex min-h-36 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-cyan-800"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
@@ -233,7 +244,7 @@ export default function AcademyAdminDashboard() {
                   <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
                     {detail}
                   </p>
-                </div>
+                </Link>
               ))}
             </div>
           </section>

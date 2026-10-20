@@ -113,6 +113,34 @@ describe("admin course preview shortcuts", () => {
     ).toBeInTheDocument();
   });
 
+  it("links each statistic to its relevant admin workspace", async () => {
+    render(
+      <MemoryRouter>
+        <AcademyAdminDashboard />
+      </MemoryRouter>,
+    );
+
+    const destinations = {
+      Students: "/academy/admin/students",
+      Teachers: "/academy/admin/access",
+      "Published courses": "/academy/admin/content",
+      "Active learners": "/academy/admin/analytics",
+      "Pending submissions": "/academy/admin/submissions",
+      "Graded submissions": "/academy/admin/submissions",
+      "Past-due assignments": "/academy/admin/assignments",
+      "Verified points": "/academy/admin/leaderboard",
+      "Learning time": "/academy/admin/analytics",
+    };
+
+    for (const [label, destination] of Object.entries(destinations)) {
+      expect(
+        await screen.findByRole("link", {
+          name: new RegExp(`^${label}:`),
+        }),
+      ).toHaveAttribute("href", destination);
+    }
+  });
+
   it("keeps course previews available if the admin metrics fail", async () => {
     getAcademyAdminOverview.mockResolvedValueOnce({
       data: null,
