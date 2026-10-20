@@ -8,11 +8,14 @@ vi.mock("../lib/academy", () => ({
   getAcademyAdminOverview: vi.fn().mockResolvedValue({
     data: {
       students: 8,
+      teachers: 2,
       courses: 2,
+      publishedCourses: 2,
       activeLearners: 3,
       verifiedPoints: 120,
       learningSeconds: 3600,
       pendingSubmissions: 1,
+      gradedSubmissions: 7,
       overdueAssignments: 0,
     },
     error: null,
@@ -67,6 +70,7 @@ describe("admin course preview shortcuts", () => {
         screen.getByRole("heading", { name: /see what students see/i }),
       ).toBeInTheDocument();
     });
+
     expect(
       screen.getByRole("link", { name: /python for young innovators/i }),
     ).toHaveAttribute(
@@ -79,6 +83,34 @@ describe("admin course preview shortcuts", () => {
       "href",
       "/academy/admin/previews/cpp-embedded-robotics",
     );
+  });
+
+  it("shows learner, staff, course and assessment statistics", async () => {
+    render(
+      <MemoryRouter>
+        <AcademyAdminDashboard />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Academy statistics" }))
+      .toBeInTheDocument();
+    for (const label of [
+      "Students",
+      "Teachers",
+      "Published courses",
+      "Active learners",
+      "Pending submissions",
+      "Graded submissions",
+      "Past-due assignments",
+      "Verified points",
+      "Learning time",
+    ]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(
+      screen.getByText("Students active in the last 15 minutes"),
+    ).toBeInTheDocument();
   });
 
   it("keeps course previews available if the admin metrics fail", async () => {

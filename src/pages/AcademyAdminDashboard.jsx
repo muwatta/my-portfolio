@@ -52,12 +52,60 @@ export default function AcademyAdminDashboard() {
   useAutoRefresh(load, { interval: 120000 });
   const learningHours = Math.round((overview?.learningSeconds ?? 0) / 3600);
   const cards = [
-    { label: "Students", value: overview?.students ?? 0, Icon: FiUsers },
-    { label: "Courses", value: overview?.courses ?? 0, Icon: FiBookOpen },
-    { label: "Active learners", value: overview?.activeLearners ?? 0, Icon: FiActivity },
-    { label: "Verified points", value: overview?.verifiedPoints ?? 0, Icon: FiAward },
-    { label: "Learning time", value: `${learningHours}h`, Icon: FiClock },
-    { label: "Pending submissions", value: overview?.pendingSubmissions ?? 0, Icon: FiInbox },
+    {
+      label: "Students",
+      value: overview?.students ?? 0,
+      detail: "Registered learner accounts",
+      Icon: FiUsers,
+    },
+    {
+      label: "Teachers",
+      value: overview?.teachers ?? 0,
+      detail: "Accounts with teaching access",
+      Icon: FiShield,
+    },
+    {
+      label: "Published courses",
+      value: overview?.publishedCourses ?? overview?.courses ?? 0,
+      detail: "Learning paths available to learners",
+      Icon: FiBookOpen,
+    },
+    {
+      label: "Active learners",
+      value: overview?.activeLearners ?? 0,
+      detail: "Students active in the last 15 minutes",
+      Icon: FiActivity,
+    },
+    {
+      label: "Pending submissions",
+      value: overview?.pendingSubmissions ?? 0,
+      detail: "Awaiting grading",
+      Icon: FiInbox,
+    },
+    {
+      label: "Graded submissions",
+      value: overview?.gradedSubmissions ?? 0,
+      detail: "Grading completed",
+      Icon: FiAward,
+    },
+    {
+      label: "Past-due assignments",
+      value: overview?.overdueAssignments ?? 0,
+      detail: "Published deadlines have passed",
+      Icon: FiClock,
+    },
+    {
+      label: "Verified points",
+      value: overview?.verifiedPoints ?? 0,
+      detail: "Learner achievements confirmed",
+      Icon: FiAward,
+    },
+    {
+      label: "Learning time",
+      value: `${learningHours}h`,
+      detail: "Server-recorded Academy activity",
+      Icon: FiClock,
+    },
   ];
   return (
     <div className="space-y-8">
@@ -129,7 +177,7 @@ export default function AcademyAdminDashboard() {
       </section>
       {state === "loading" && (
         <div className="space-y-6">
-          <SkeletonStatCards count={6} />
+          <SkeletonStatCards count={9} />
           <div className="grid gap-4 lg:grid-cols-2">
             <SkeletonPanel />
             <SkeletonPanel />
@@ -152,26 +200,43 @@ export default function AcademyAdminDashboard() {
           transition={{ duration: 0.3, ease: "easeOut" }}
           className="space-y-8"
         >
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {cards.map(({ label, value, Icon }) => (
-              <div
-                key={label}
-                className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-cyan-800"
+          <section aria-labelledby="admin-statistics-heading">
+            <div className="mb-4">
+              <h2
+                id="admin-statistics-heading"
+                className="text-xl font-extrabold tracking-tight"
               >
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
-                    {label}
+                Academy statistics
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                Learner activity, teaching capacity, course availability, and
+                assessment workload at a glance.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {cards.map(({ label, value, detail, Icon }) => (
+                <div
+                  key={label}
+                  className="group flex min-h-36 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-cyan-800"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                      {label}
+                    </p>
+                    <span className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300">
+                      <Icon aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="mt-4 text-3xl font-extrabold tracking-tight tabular-nums">
+                    {value}
                   </p>
-                  <span className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300">
-                    <Icon aria-hidden="true" />
-                  </span>
+                  <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                    {detail}
+                  </p>
                 </div>
-                <p className="mt-4 text-3xl font-extrabold tracking-tight tabular-nums">
-                  {value}
-                </p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </section>
           <section aria-label="Admin shortcuts" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { label: "Course content", to: "/academy/admin/content", Icon: FiBookOpen },

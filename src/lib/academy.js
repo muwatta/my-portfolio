@@ -599,6 +599,9 @@ export async function getAcademyAdminOverview() {
   const pendingSubmissions = (submissions  ??  []).filter(
     (submission) => submission.status !== "graded",
   ).length;
+  const gradedSubmissions = (submissions  ??  []).filter(
+    (submission) => submission.status === "graded",
+  ).length;
   const overdueAssignments = (assignments  ??  []).filter(
     (assignment) =>
       assignment.due_at && new Date(assignment.due_at).getTime() < Date.now(),
@@ -610,23 +613,32 @@ export async function getAcademyAdminOverview() {
   const verifiedPoints = (points  ??  [])
     .filter((point) => point.verification_status === "verified")
     .reduce((total, point) => total + Number(point.points ?? 0), 0);
+  const studentIds = new Set(
+    (profiles  ??  [])
+      .filter((profile) => profile.role === "student")
+      .map((profile) => profile.id),
+  );
   return {
     data: {
-      students: (profiles  ??  []).filter((profile) => profile.role === "student")
-        .length,
+      students: studentIds.size,
       teachers: (profiles  ??  []).filter((profile) => profile.role === "teacher")
         .length,
       courses: courses ?.length  ??  0,
+      publishedCourses: (courses  ??  []).filter((course) => course.published)
+        .length,
       activeLearners: new Set(
         (sessions  ??  [])
           .filter(
             (session) =>
+              studentIds.has(session.student_id) &&
+              session.last_heartbeat_at &&
               Date.now() - new Date(session.last_heartbeat_at).getTime() <
               15 * 60 * 1000,
           )
           .map((session) => session.student_id),
       ).size,
       pendingSubmissions,
+      gradedSubmissions,
       overdueAssignments,
       learningSeconds,
       verifiedPoints,
