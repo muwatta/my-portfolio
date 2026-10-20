@@ -93,6 +93,7 @@ describe("student navigation", () => {
       "Practice",
       "Assignments",
       "Progress",
+      "Messages",
       "Profile",
     ]);
     expect(links[2].getAttribute("href")).toBe("/academy/practice");
