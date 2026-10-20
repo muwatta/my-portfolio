@@ -66,7 +66,7 @@ export default function AcademyProgress() {
     };
   }, [user.id]);
 
-  useAutoRefresh(load, { interval: 120000 });
+  useAutoRefresh(load);
 
 
 

@@ -91,7 +91,7 @@ export default function AcademyLessons() {
   }, [user.id]);
 
   // Poll while visible without disrupting students who briefly switch apps.
-  useAutoRefresh(load, { interval: 120000 });
+  useAutoRefresh(load);
 
   const totalLessons = weeks.reduce(
     (sum, week) => sum + week.lessons.length,

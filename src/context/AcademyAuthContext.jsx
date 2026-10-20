@@ -261,7 +261,7 @@ export function AcademyAuthProvider({ children }) {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/academy/dashboard`,
+        emailRedirectTo: `${window.location.origin}/academy/courses`,
         ...(captchaToken ? { captchaToken } : {}),
         data: {
           display_name: displayName,
@@ -288,7 +288,7 @@ export function AcademyAuthProvider({ children }) {
       type: "signup",
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/academy/dashboard`,
+        emailRedirectTo: `${window.location.origin}/academy/courses`,
         ...(captchaToken ? { captchaToken } : {}),
       },
     });

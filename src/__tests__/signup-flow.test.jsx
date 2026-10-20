@@ -108,6 +108,9 @@ describe("Academy signup submission", () => {
     await waitFor(() =>
       expect(screen.getByText("Welcome to Algorise Tech Explorers!")).toBeInTheDocument(),
     );
+    expect(
+      screen.getByText(/After confirmation, choose one learning path/),
+    ).toBeInTheDocument();
   });
 
   it("lets a student request another confirmation email", async () => {

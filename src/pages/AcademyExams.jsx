@@ -84,7 +84,7 @@ export default function AcademyExams() {
   }, [searchParams, setSearchParams]);
 
   // Poll while visible; a brief app switch should not reset the student's view.
-  useAutoRefresh(load, { interval: 120000 });
+  useAutoRefresh(load);
 
   if (active) {
     return (

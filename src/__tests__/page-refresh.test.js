@@ -16,12 +16,13 @@ const POLLING_PAGES = [
   "AcademyAdminAccess",
   "AcademyAdminDashboard",
   "AcademyAdminStudents",
+  "AcademySchoolAdminDashboard",
 ];
 
-describe("Academy pages do not reload just because the app regains focus", () => {
-  it.each(POLLING_PAGES)("%s polls without a focus-triggered reload", (name) => {
-    expect(page(name)).not.toMatch(/refreshOnFocus:\s*true/);
-    expect(page(name)).toMatch(/useAutoRefresh|interval: 30000/);
+describe("Academy pages do not poll in the background", () => {
+  it.each(POLLING_PAGES)("%s loads on entry and refreshes on return", (name) => {
+    expect(page(name)).toMatch(/useAutoRefresh\(load\)/);
+    expect(page(name)).not.toMatch(/interval:\s*\d+/);
   });
 
   it("the lesson list can be reloaded, because a completion changes it", () => {
@@ -39,10 +40,12 @@ describe("Academy pages do not reload just because the app regains focus", () =>
 });
 
 describe("the refresh stays out of the reader's way", () => {
-  // These are the hook's existing guarantees. They are asserted here because
-  // turning the option on for six more pages puts them on the critical path for
-  // the first time, and a background refetch that moves the page under someone
-  // is worse than showing stale data.
+  it("disables periodic refreshes by default but refreshes when returning", () => {
+    expect(hook).toMatch(/DEFAULT_REFRESH_INTERVAL = 0/);
+    expect(hook).toMatch(/refreshOnFocus: true/);
+    expect(hook).toMatch(/if \(interval <= 0\) return;/);
+  });
+
   it("does not refresh a hidden tab", () => {
     expect(hook).toMatch(/if \(document\.visibilityState === "hidden"\) return;/);
   });

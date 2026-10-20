@@ -137,6 +137,11 @@ export default function AcademySignup() {
           );
       const { error: signUpError } = signupResult;
       if (signUpError) throw signUpError;
+      if (signupResult?.data?.session) {
+        completed = true;
+        navigate("/academy/courses", { replace: true });
+        return;
+      }
       setCreated(true);
       completed = true;
     } catch (signUpError) {
@@ -270,8 +275,9 @@ export default function AcademySignup() {
                   {email.trim().toLowerCase()}
                 </span>
                 . Confirm your email to activate your account and access the
-                dashboard. If you do not see it shortly, check your spam folder
-                or request another email below.
+                course library. After confirmation, choose one learning path to
+                get started. If you do not see the email shortly, check your
+                spam folder or request another email below.
               </p>
               {confirmationMessage && (
                 <p
@@ -291,8 +297,9 @@ export default function AcademySignup() {
                 resetSignal={captchaReset}
               />
               <p className="mt-4 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Your registration number is issued for you automatically once you
-                confirm your email, and you will see it on your dashboard.
+                Your registration number is issued automatically after email
+                confirmation. You can choose one course at a time; ask your
+                teacher if you need to change your learning path later.
               </p>
               <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
                 <button

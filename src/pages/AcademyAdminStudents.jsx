@@ -90,7 +90,7 @@ export default function AcademyAdminStudents() {
       supabase.removeChannel(channel);
     };
   }, [load]);
-  useAutoRefresh(load, { interval: 30000 });
+  useAutoRefresh(load);
   const loadStudentRequests = useCallback(async () => {
     if (!isAdmin) return;
     const result = await adminGetAcademyStudentRequests();
@@ -106,7 +106,7 @@ export default function AcademyAdminStudents() {
   useEffect(() => {
     loadStudentRequests();
   }, [loadStudentRequests]);
-  useAutoRefresh(loadStudentRequests, { interval: 30000 });
+  useAutoRefresh(loadStudentRequests);
   useEffect(() => {
     let cancelled = false;
     async function loadOptions() {

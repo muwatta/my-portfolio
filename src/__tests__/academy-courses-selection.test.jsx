@@ -50,11 +50,15 @@ describe("course selection guidance", () => {
           id: "python-course",
           title: "Python for AI and ML",
           duration_weeks: 11,
+          language: "Python",
+          academy_subjects: { name: "Artificial Intelligence" },
         },
         {
           id: "cpp-course",
           title: "C++ for Embedded Systems",
           duration_weeks: 24,
+          language: "C++",
+          academy_subjects: { name: "Embedded Systems" },
         },
       ],
       configured: true,
@@ -105,6 +109,65 @@ describe("course selection guidance", () => {
       }),
     ).toBeDisabled();
     expect(selectAcademyCourse).not.toHaveBeenCalled();
+  });
+
+  it("filters the course library by subject without allowing a second course", async () => {
+    getAcademyCourses.mockResolvedValue({
+      data: [
+        {
+          id: "python-course",
+          title: "Python for AI and ML",
+          duration_weeks: 11,
+          language: "Python",
+          academy_subjects: { name: "Artificial Intelligence" },
+        },
+        {
+          id: "cpp-course",
+          title: "C++ for Embedded Systems",
+          duration_weeks: 24,
+          language: "C++",
+          academy_subjects: { name: "Embedded Systems" },
+        },
+      ],
+      configured: true,
+    });
+    getActiveCourseForStudent.mockResolvedValue({ data: null });
+
+    render(
+      <MemoryRouter>
+        <AcademyCourses />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Choose your learning path" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Select course: Python for AI and ML" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Select course: C++ for Embedded Systems",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/You can follow one course at a time/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Embedded Systems" }),
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Select course: C++ for Embedded Systems",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Select course: Python for AI and ML",
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it("disables both selection controls immediately after a course is selected", async () => {

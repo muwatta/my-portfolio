@@ -217,7 +217,7 @@ export async function getAcademyCourses() {
     const { data, error } = await supabase
       .from("academy_courses")
       .select(
-        "id, slug, title, description, duration_weeks, sort_order, academy_subjects(name, slug), course_family, is_programming_course",
+        "id, slug, title, description, duration_weeks, language, sort_order, academy_subjects(name, slug), course_family, is_programming_course",
       )
       .eq("published", true)
       // By sort_order, then by id so the order is total and two courses can
@@ -420,8 +420,7 @@ export async function markProjectMilestoneComplete(
 
 export async function getAcademyTeacherStudents() {
   if (!supabase) return unavailable([]);
-  return withAcademyCache("teacher-students", 10 * 1000, async () => {
-    const [
+  const [
     { data: students, error: studentError },
     { data: levels, error: levelError },
     { data: sessions, error: sessionError },
@@ -452,7 +451,10 @@ export async function getAcademyTeacherStudents() {
       .from("academy_lesson_progress")
       .select("student_id, completed_at")
       .not("completed_at", "is", null),
-    supabase.from("academy_class_members").select("student_id"),
+    supabase
+      .from("academy_class_members")
+      .select("student_id")
+      .eq("status", "active"),
   ]);
   const studentsWithClasses = new Set(
     (classMemberships ?? []).map((membership) => membership.student_id),
@@ -504,8 +506,7 @@ export async function getAcademyTeacherStudents() {
         progressError ||
         classMembershipError,
       configured: true,
-    };
-  });
+  };
 }
 
 export async function getAcademyTeacherAnalytics() {

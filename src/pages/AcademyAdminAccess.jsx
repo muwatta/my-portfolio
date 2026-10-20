@@ -37,7 +37,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
   }, []);
 
   // Poll while visible; returning from a brief app switch should not reload it.
-  useAutoRefresh(load, { interval: 120000 });
+  useAutoRefresh(load);
 
   async function changeSchoolAdmin(userId, schoolId) {
     const { error } = await setAcademySchoolAdmin(userId, schoolId);

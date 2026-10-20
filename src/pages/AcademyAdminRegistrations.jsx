@@ -86,8 +86,6 @@ export default function AcademyAdminRegistrations() {
   const counts = useMemo(
     () => ({
       all: rows.filter((row) => row.status !== "available").length,
-      provisional: rows.filter((row) => row.status === "provisional").length,
-      voided: rows.filter((row) => row.status === "voided").length,
       claimed: rows.filter((row) => row.status === "claimed").length,
       suspended: rows.filter((row) => row.status === "suspended").length,
     }),
@@ -218,10 +216,9 @@ export default function AcademyAdminRegistrations() {
         </p>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[
           ["Total", counts.all],
-          ["Awaiting acceptance", counts.provisional],
           ["Claimed", counts.claimed],
           ["Suspended", counts.suspended],
         ].map(([label, value]) => (

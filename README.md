@@ -69,6 +69,11 @@ you want to run locally. The portfolio's Firebase configuration uses the
 `VITE_SUPABASE_PUBLISHABLE_KEY` or the backward-compatible
 `VITE_SUPABASE_ANON_KEY`. Production Academy authentication also requires a
 Turnstile site key and matching Supabase CAPTCHA configuration.
+Allow the deployed `/academy/courses` URL and its local development equivalent
+in Supabase Auth's redirect URL allowlist; email confirmation sends new learners
+to the signed-in course library. Hosted Supabase confirmation email templates
+are configured separately from `supabase/templates/confirmation.html`, so update
+the hosted template when its wording needs to match.
 
 ```bash
 npm run dev

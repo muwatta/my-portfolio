@@ -54,9 +54,10 @@ describe("an administrator can accept and withdraw from the page", () => {
     expect(page).toMatch(/row\.status === "voided" && "Withdrawn"/);
   });
 
-  it("counts what is awaiting acceptance, so it cannot be overlooked", () => {
-    expect(page).toMatch(/Awaiting acceptance/);
-    expect(page).toMatch(/provisional: rows\.filter/);
+  it("does not show an awaiting-acceptance count", () => {
+    expect(page).not.toMatch(/\["Awaiting acceptance",/);
+    expect(page).not.toMatch(/provisional: rows\.filter/);
+    expect(page).toMatch(/<option value="provisional">Awaiting acceptance<\/option>/);
   });
 });
 

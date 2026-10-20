@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
@@ -46,6 +47,21 @@ describe("Academy data-layer embeds", () => {
     inFn.mockResolvedValue({ data: [], error: null });
     select.mockReturnValue(orderChain);
     from.mockReturnValue({ select });
+  });
+
+  describe("student class assignment status", () => {
+    it("checks active memberships from a fresh query", () => {
+      const source = readFileSync("src/lib/academy.js", "utf8");
+      const studentLoader = source.slice(
+        source.indexOf("export async function getAcademyTeacherStudents"),
+        source.indexOf("export async function getAcademyTeacherAnalytics"),
+      );
+
+      expect(studentLoader).toMatch(
+        /from\("academy_class_members"\)[\s\S]*?select\("student_id"\)[\s\S]*?eq\("status", "active"\)/,
+      );
+      expect(studentLoader).not.toMatch(/withAcademyCache/);
+    });
   });
 
   it("class list no longer embeds academy_profiles through class members", async () => {

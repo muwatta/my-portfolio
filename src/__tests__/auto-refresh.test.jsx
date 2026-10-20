@@ -3,8 +3,8 @@ import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
-function Harness({ load, refreshOnFocus }) {
-  useAutoRefresh(load, { interval: 1000, refreshOnFocus, preserveScroll: false });
+function Harness({ load, refreshOnFocus, interval = 1000 }) {
+  useAutoRefresh(load, { interval, refreshOnFocus, preserveScroll: false });
   return null;
 }
 
@@ -33,6 +33,23 @@ describe("useAutoRefresh", () => {
       vi.advanceTimersByTime(3000);
     });
     expect(load).toHaveBeenCalledTimes(4);
+    expect(load).toHaveBeenLastCalledWith(true);
+  });
+
+  it("does not poll by default and refreshes once when the app returns", () => {
+    const load = vi.fn();
+    render(<Harness load={load} interval={0} refreshOnFocus />);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(load).toHaveBeenCalledTimes(2);
     expect(load).toHaveBeenLastCalledWith(true);
   });
 
@@ -211,7 +228,7 @@ describe("useAutoRefresh", () => {
 });
 
 describe("refresh controls on the dashboards", () => {
-  it("offer a manual refresh instead of relying on tab focus", () => {
+  it("offer manual refresh without starting a periodic refresh", () => {
     const dashboards = [
       "src/pages/AcademyAdminDashboard.jsx",
       "src/pages/AcademyTeacherDashboard.jsx",
@@ -219,9 +236,8 @@ describe("refresh controls on the dashboards", () => {
     dashboards.forEach((file) => {
       const source = readFileSync(file, "utf8");
       expect(source).toMatch(/RefreshControl/);
-      // Two minutes, not the old one minute, and never on return.
-      expect(source).toMatch(/interval: 120000/);
-      expect(source).not.toMatch(/useAutoRefresh\(load\)/);
+      expect(source).toMatch(/useAutoRefresh\(load\)/);
+      expect(source).not.toMatch(/interval:\s*\d+/);
     });
   });
 });

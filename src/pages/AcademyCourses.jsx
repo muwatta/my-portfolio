@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   getAcademyCourses,
@@ -20,8 +20,25 @@ export default function AcademyCourses() {
   const [offline, setOffline] = useState(false);
   const [notice, setNotice] = useState("");
   const [selecting, setSelecting] = useState("");
+  const [selectedSubject, setSelectedSubject] = useState("all");
   const { user, isAdmin, isTeacher, isSchoolAdmin } = useAcademyAuth();
   const isStaffLearner = isAdmin || isTeacher || isSchoolAdmin;
+  const subjects = useMemo(
+    () => [
+      ...new Set(
+        courses
+          .map((course) => course.academy_subjects?.name)
+          .filter(Boolean),
+      ),
+    ],
+    [courses],
+  );
+  const visibleCourses =
+    selectedSubject === "all"
+      ? courses
+      : courses.filter(
+          (course) => course.academy_subjects?.name === selectedSubject,
+        );
 
   useEffect(() => {
     let mounted = true;
@@ -81,11 +98,16 @@ export default function AcademyCourses() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight">Courses</h1>
+        <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
+          Course library
+        </p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">
+          Choose your learning path
+        </h1>
         <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">
           {isStaffLearner
             ? "Choose a learning path for your own staff account. Your course activity and progress remain separate from the students you support."
-            : "Choose the learning path you want to follow. Your lessons and progress are organized around one course at a time."}
+            : "Explore the published courses and choose the one that fits your interests. You can follow one course at a time; ask your teacher if you need to switch later."}
         </p>
       </header>
 
@@ -145,15 +167,41 @@ export default function AcademyCourses() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {courses.map((course) => {
+      {courses.length > 0 && (
+        <nav
+          aria-label="Filter courses by subject"
+          className="flex flex-wrap gap-2"
+        >
+          {["all", ...subjects].map((subject) => {
+            const selected = selectedSubject === subject;
+            return (
+              <button
+                key={subject}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setSelectedSubject(subject)}
+                className={`min-h-10 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                  selected
+                    ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950"
+                    : "border-slate-300 bg-white text-slate-700 hover:border-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-500"
+                }`}
+              >
+                {subject === "all" ? "All courses" : subject}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      <div className="grid gap-5 md:grid-cols-2">
+        {visibleCourses.map((course) => {
           const subjectName = course.academy_subjects?.name ?? null;
           const isActive = activeCourse?.id === course.id;
           const isLocked = Boolean(activeCourse) && !isActive;
           return (
             <article
               key={course.id}
-              className={`rounded-2xl border border-l-4 bg-white p-6 shadow-sm dark:bg-slate-900 ${
+              className={`rounded-2xl border border-l-4 bg-white p-6 shadow-sm transition-shadow hover:shadow-md dark:bg-slate-900 ${
                 isActive
                   ? "border-emerald-300 border-l-emerald-500 ring-1 ring-emerald-200 dark:border-emerald-900 dark:border-l-emerald-500 dark:ring-emerald-950"
                   : isLocked
@@ -177,20 +225,31 @@ export default function AcademyCourses() {
                   </span>
                 )}
               </div>
-              <h2 className="mt-3 text-xl font-bold">{course.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              <h2 className="mt-3 text-2xl font-bold tracking-tight">
+                {course.title}
+              </h2>
+              <p className="mt-2 min-h-12 text-sm leading-6 text-slate-600 dark:text-slate-300">
                 {course.description || "A structured Academy learning path."}
               </p>
-              <div className="mt-5 flex items-center justify-between gap-4 text-sm">
-                <span className="text-slate-500 dark:text-slate-400">
-                  {course.duration_weeks} weeks
-                </span>
-                <Link
-                  className="font-semibold text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300"
-                  to="/academy/lessons"
-                >
-                  View lessons
-                </Link>
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-4 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                {course.duration_weeks && (
+                  <span>{course.duration_weeks} weeks</span>
+                )}
+                {course.language && <span>{course.language}</span>}
+                {isActive ? (
+                  <Link
+                    className="font-semibold text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300"
+                    to="/academy/lessons"
+                  >
+                    View lessons
+                  </Link>
+                ) : (
+                  <span>
+                    {isLocked
+                      ? "Lessons locked to your current course"
+                      : "Choose this course to unlock lessons"}
+                  </span>
+                )}
               </div>
               {isLocked && (
                 <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">

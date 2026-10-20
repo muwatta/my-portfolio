@@ -1,13 +1,12 @@
 import { useEffect, useRef } from "react";
 
-export const DEFAULT_REFRESH_INTERVAL = 60000;
+export const DEFAULT_REFRESH_INTERVAL = 0;
 
 // A background refresh must not fight the reader. Two things follow from that.
 //
 // Returning to the tab used to refresh twice, because visibilitychange and
-// focus both fire, and each refetch replaced the page state and threw away
-// wherever the reader had scrolled to. That is off by default now, and a page
-// that genuinely wants it has to say so and still only refreshes once.
+// focus both fire. Polling is now opt-in; return and reconnect refreshes are
+// debounced so views stay current without routine background requests.
 //
 // A refresh that does happen restores the scroll position, unless the reader
 // scrolled while it was in flight, because then they meant to move and putting
@@ -27,7 +26,7 @@ export function useAutoRefresh(load, options = {}) {
       ? { interval: options }
       : {
           interval: DEFAULT_REFRESH_INTERVAL,
-          refreshOnFocus: false,
+          refreshOnFocus: true,
           preserveScroll: true,
           ...options,
         };
@@ -77,6 +76,7 @@ export function useAutoRefresh(load, options = {}) {
 
     const startTimer = () => {
       stopTimer();
+      if (interval <= 0) return;
       if (document.visibilityState === "hidden") return;
       if (windowBlurred) return;
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
@@ -104,11 +104,16 @@ export function useAutoRefresh(load, options = {}) {
       stopTimer();
     };
 
+    const onOnline = () => {
+      startTimer();
+      void run(true);
+    };
+
     void run(false);
     startTimer();
     window.addEventListener("focus", onReturn);
     window.addEventListener("blur", onBlur);
-    window.addEventListener("online", startTimer);
+    window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onReturn);
 
     return () => {
@@ -116,7 +121,7 @@ export function useAutoRefresh(load, options = {}) {
       stopTimer();
       window.removeEventListener("focus", onReturn);
       window.removeEventListener("blur", onBlur);
-      window.removeEventListener("online", startTimer);
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onReturn);
     };
   }, [interval, refreshOnFocus, preserveScroll]);

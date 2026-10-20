@@ -65,7 +65,7 @@ export default function AcademySchoolAdminDashboard() {
       setRequestError("");
     }
   }, []);
-  useAutoRefresh(load, { interval: 60000 });
+  useAutoRefresh(load);
 
   async function submitStudentRequest(event) {
     event.preventDefault();

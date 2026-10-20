@@ -5,12 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const getAcademyTeacherStudents = vi.fn();
 const assignAcademyStudentLevel = vi.fn();
 const adminCreateAcademyStudent = vi.fn();
+const adminGetAcademyStudentRequests = vi.fn();
 const getAcademySchools = vi.fn();
 const getAcademyTeacherCourses = vi.fn();
 const authState = vi.hoisted(() => ({ isAdmin: true }));
 
 vi.mock("../lib/academy", () => ({
   getAcademyTeacherStudents: (...args) => getAcademyTeacherStudents(...args),
+  adminGetAcademyStudentRequests: (...args) =>
+    adminGetAcademyStudentRequests(...args),
   assignAcademyStudentLevel: (...args) => assignAcademyStudentLevel(...args),
   adminCreateAcademyStudent: (...args) => adminCreateAcademyStudent(...args),
   getAcademySchools: (...args) => getAcademySchools(...args),
@@ -55,6 +58,10 @@ describe("AcademyAdminStudents", () => {
     getAcademyTeacherStudents.mockReset();
     assignAcademyStudentLevel.mockReset();
     adminCreateAcademyStudent.mockReset();
+    adminGetAcademyStudentRequests.mockResolvedValue({
+      data: [],
+      error: null,
+    });
     authState.isAdmin = true;
     getAcademySchools.mockResolvedValue({ data: [school], error: null });
     getAcademyTeacherCourses.mockResolvedValue({
