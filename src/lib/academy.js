@@ -700,6 +700,29 @@ export async function getAcademySchoolAdminDashboard() {
   return { data, error, configured: true };
 }
 
+export async function getAcademySchoolAdminStudentRequests() {
+  if (!supabase) return unavailable([]);
+  const { data, error } = await supabase.rpc(
+    "academy_school_admin_student_requests",
+  );
+  return { data: data ?? [], error, configured: true };
+}
+
+export async function requestAcademySchoolStudent({
+  displayName,
+  email,
+  courseId,
+}) {
+  if (!supabase)
+    return { data: null, error: new Error("Academy is not configured.") };
+  const { data, error } = await supabase.rpc("academy_request_school_student", {
+    target_display_name: String(displayName ?? "").trim(),
+    target_email: String(email ?? "").trim().toLowerCase(),
+    target_course_id: courseId || null,
+  });
+  return { data, error };
+}
+
 export async function setAcademyAdmin(userId, enabled) {
   if (!supabase)
     return { data: null, error: new Error("Academy is not configured.") };
@@ -2829,6 +2852,41 @@ export async function adminCreateAcademyStudent({
         temp_password: String(password ?? ""),
         school_id: schoolId || null,
         course_id: courseId || null,
+      },
+    },
+  );
+  if (error) return { data: null, error: await friendlyFunctionError(error) };
+  invalidateAcademyCache("teacher-students", "admin:students");
+  return { data, error: null };
+}
+
+export async function adminGetAcademyStudentRequests() {
+  if (!supabase) return { data: [], error: new Error("Academy is not configured.") };
+  const { data, error } = await supabase.functions.invoke(
+    "academy-admin-manage-user",
+    { body: { action: "list_student_requests" } },
+  );
+  if (error) return { data: [], error: await friendlyFunctionError(error) };
+  return { data: data?.requests ?? [], error: null };
+}
+
+export async function adminReviewAcademyStudentRequest({
+  requestId,
+  password,
+  reviewNote,
+  approve,
+}) {
+  if (!supabase)
+    return { data: null, error: new Error("Academy is not configured.") };
+  const { data, error } = await supabase.functions.invoke(
+    "academy-admin-manage-user",
+    {
+      body: {
+        action: approve ? "approve_student_request" : "reject_student_request",
+        request_id: requestId,
+        ...(approve
+          ? { temp_password: String(password ?? "") }
+          : { review_note: String(reviewNote ?? "").trim() }),
       },
     },
   );

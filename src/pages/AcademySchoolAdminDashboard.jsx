@@ -1,9 +1,18 @@
 import { useCallback, useState } from "react";
-import { FiActivity, FiAward, FiBookOpen, FiClock, FiUsers } from "react-icons/fi";
+import {
+  FiActivity,
+  FiAward,
+  FiBookOpen,
+  FiClock,
+  FiUserPlus,
+  FiUsers,
+} from "react-icons/fi";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
   assignAcademyStudentLevel,
   getAcademySchoolAdminDashboard,
+  getAcademySchoolAdminStudentRequests,
+  requestAcademySchoolStudent,
 } from "../lib/academy";
 import { friendlyError } from "../lib/utils";
 
@@ -29,14 +38,61 @@ export default function AcademySchoolAdminDashboard() {
   const [state, setState] = useState("loading");
   const [message, setMessage] = useState("");
   const [busyStudent, setBusyStudent] = useState(null);
+  const [requests, setRequests] = useState([]);
+  const [requestError, setRequestError] = useState("");
+  const [requestMessage, setRequestMessage] = useState("");
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [newStudent, setNewStudent] = useState({
+    displayName: "",
+    email: "",
+    courseId: "",
+  });
 
   const load = useCallback(async (background = false) => {
-    const result = await getAcademySchoolAdminDashboard();
+    const [result, requestResult] = await Promise.all([
+      getAcademySchoolAdminDashboard(),
+      getAcademySchoolAdminStudentRequests(),
+    ]);
     if (background && result.error) return;
     setData(result.data);
     setState(result.error ? "error" : "ready");
+    if (requestResult.error) {
+      setRequestError(
+        friendlyError(requestResult.error, "Your student requests could not be loaded."),
+      );
+    } else {
+      setRequests(requestResult.data ?? []);
+      setRequestError("");
+    }
   }, []);
   useAutoRefresh(load, { interval: 60000 });
+
+  async function submitStudentRequest(event) {
+    event.preventDefault();
+    setSubmittingRequest(true);
+    setRequestError("");
+    setRequestMessage("");
+    try {
+      const { error } = await requestAcademySchoolStudent(newStudent);
+      if (error) {
+        setRequestError(
+          friendlyError(error, "The student request could not be submitted."),
+        );
+        return;
+      }
+      setRequestMessage(
+        "Request sent for superadmin approval. No account is created until it is approved.",
+      );
+      setNewStudent({ displayName: "", email: "", courseId: "" });
+      await load(true);
+    } catch (error) {
+      setRequestError(
+        friendlyError(error, "The student request could not be submitted."),
+      );
+    } finally {
+      setSubmittingRequest(false);
+    }
+  }
 
   async function changeCourse(studentId, courseId) {
     setBusyStudent(studentId);
@@ -71,33 +127,90 @@ export default function AcademySchoolAdminDashboard() {
     0,
   );
   const stats = [
-    { label: "Students", value: students.length, Icon: FiUsers },
-    { label: "Active in last 15 min", value: activeLearners, Icon: FiActivity },
-    { label: "Lessons completed", value: totalLessons, Icon: FiBookOpen },
-    { label: "Learning time", value: formatLearningTime(totalLearningSeconds), Icon: FiClock },
-    { label: "Verified points", value: totalPoints, Icon: FiAward },
+    {
+      label: "Students",
+      value: students.length,
+      Icon: FiUsers,
+      tone: "cyan",
+    },
+    {
+      label: "Active learners",
+      detail: "In the last 15 minutes",
+      value: activeLearners,
+      Icon: FiActivity,
+      tone: "emerald",
+    },
+    {
+      label: "Lessons completed",
+      value: totalLessons,
+      Icon: FiBookOpen,
+      tone: "violet",
+    },
+    {
+      label: "Learning time",
+      value: formatLearningTime(totalLearningSeconds),
+      Icon: FiClock,
+      tone: "amber",
+    },
+    {
+      label: "Verified points",
+      value: totalPoints,
+      Icon: FiAward,
+      tone: "blue",
+    },
   ];
+  const statToneClasses = {
+    cyan: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200",
+    emerald:
+      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+    violet:
+      "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
+    amber:
+      "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
+    blue: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200",
+  };
+  const requestStatusClasses = {
+    pending:
+      "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+    processing:
+      "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200",
+    approved:
+      "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+    rejected:
+      "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
+  };
 
   return (
     <div className="space-y-8">
-        <header className="rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-6 text-white shadow-xl sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-200">
+      <header className="always-dark relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-5 text-white shadow-xl sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border-[28px] border-cyan-100/10 sm:-right-10 sm:-top-28 sm:h-80 sm:w-80 sm:border-[36px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-28 right-1/4 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl"
+        />
+        <div className="relative max-w-3xl">
+          <p className="inline-flex items-center rounded-full border border-cyan-100/20 bg-white/10 px-3 py-1.5 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-cyan-100 sm:text-xs sm:tracking-[0.16em]">
             School administrator dashboard
           </p>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight">
+          <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-white sm:mt-5 sm:text-4xl">
             {data?.school?.name || "Your school"}
           </h1>
           {data?.school && (
-            <p className="mt-2 text-slate-300">
-              {data.school.city}, {data.school.state}
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm font-medium text-slate-200 sm:text-base">
+              <span>{data.school.city}</span>
+              <span aria-hidden="true" className="text-cyan-300">·</span>
+              <span>{data.school.state}</span>
             </p>
           )}
-          <p className="mt-3 max-w-2xl text-sm text-slate-300">
-            Student records and progress shown here are limited to your assigned
-            school. You can change a student’s course without removing their
-            achievements.
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-200 sm:mt-5 sm:text-base sm:leading-7">
+            Your view is limited to students at your assigned school. Update a
+            student’s course at any time; their achievements stay with them.
           </p>
-        </header>
+        </div>
+      </header>
 
         {message && (
           <p role="status" className="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-950">
@@ -118,21 +231,176 @@ export default function AcademySchoolAdminDashboard() {
         {state === "ready" && (
           <>
             <section
-              aria-label="School progress summary"
-              className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+              aria-labelledby="request-student-heading"
+              className="grid gap-6 rounded-2xl border border-cyan-200 bg-white p-5 shadow-sm dark:border-cyan-900 dark:bg-slate-900 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.85fr)]"
             >
-              {stats.map(({ label, value, Icon }) => (
+              <div>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-xl bg-cyan-100 p-3 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200">
+                    <FiUserPlus aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2 id="request-student-heading" className="text-xl font-bold">
+                      Request a student account
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                      The superadmin reviews every request before an account is created.
+                    </p>
+                  </div>
+                </div>
+                <form className="mt-5 space-y-4" onSubmit={submitStudentRequest}>
+                  <label className="label block">
+                    Student full name
+                    <input
+                      className="field mt-1"
+                      autoComplete="name"
+                      maxLength={120}
+                      required
+                      value={newStudent.displayName}
+                      onChange={(event) =>
+                        setNewStudent((current) => ({
+                          ...current,
+                          displayName: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="label block">
+                    Student email
+                    <input
+                      className="field mt-1"
+                      type="email"
+                      autoComplete="email"
+                      maxLength={254}
+                      required
+                      value={newStudent.email}
+                      onChange={(event) =>
+                        setNewStudent((current) => ({
+                          ...current,
+                          email: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="label block">
+                    Initial course (optional)
+                    <select
+                      className="field mt-1"
+                      value={newStudent.courseId}
+                      onChange={(event) =>
+                        setNewStudent((current) => ({
+                          ...current,
+                          courseId: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Assign a course later</option>
+                      {courses.map((course) => (
+                        <option key={course.id} value={course.id}>
+                          {course.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {requestError && (
+                    <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">
+                      {requestError}
+                    </p>
+                  )}
+                  {requestMessage && (
+                    <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                      {requestMessage}
+                    </p>
+                  )}
+                  <button
+                    className="button-primary w-full sm:w-auto"
+                    type="submit"
+                    disabled={submittingRequest}
+                  >
+                    {submittingRequest ? "Sending request..." : "Send for approval"}
+                  </button>
+                </form>
+              </div>
+              <div className="border-t border-slate-200 pt-5 dark:border-slate-700 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                <h3 className="font-semibold">Your submitted requests</h3>
+                {!requests.length ? (
+                  <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                    Requests you submit will appear here with their review status.
+                  </p>
+                ) : (
+                  <ul className="mt-3 max-h-80 space-y-3 overflow-y-auto">
+                    {requests.map((request) => (
+                      <li
+                        key={request.request_id}
+                        className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold">{request.display_name}</p>
+                            <p className="break-all text-xs text-slate-500 dark:text-slate-400">
+                              {request.email}
+                            </p>
+                            {request.course_title && (
+                              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                {request.course_title}
+                              </p>
+                            )}
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
+                              requestStatusClasses[request.status] ??
+                              "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                            }`}
+                          >
+                            {request.status}
+                          </span>
+                        </div>
+                        {request.review_note && (
+                          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                            {request.review_note}
+                          </p>
+                        )}
+                        {request.reviewed_at && (
+                          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                            Reviewed {formatActivity(request.reviewed_at)}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+            <section
+              aria-label="School progress summary"
+              className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-5"
+            >
+              {stats.map(({ label, detail, value, Icon, tone }) => (
                 <article
                   key={label}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                  className="group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50 p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 sm:rounded-3xl sm:p-5"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
-                      {label}
-                    </p>
-                    <Icon aria-hidden="true" className="text-cyan-700 dark:text-cyan-300" />
+                  <div className="flex items-start justify-between gap-2 sm:gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold leading-5 text-slate-600 dark:text-slate-300 sm:text-sm">
+                        {label}
+                      </p>
+                      {detail && (
+                        <p className="mt-0.5 hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
+                          {detail}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10 ${statToneClasses[tone]}`}
+                    >
+                      <Icon aria-hidden="true" className="text-lg sm:text-xl" />
+                    </span>
                   </div>
-                  <p className="mt-3 text-2xl font-extrabold tabular-nums">{value}</p>
+                  <p className="mt-4 truncate text-2xl font-extrabold leading-none tabular-nums tracking-tight text-slate-950 dark:text-white sm:mt-5 sm:text-3xl">
+                    {value}
+                  </p>
+                  <div className="mt-4 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 opacity-80 transition-all group-hover:w-16" />
                 </article>
               ))}
             </section>

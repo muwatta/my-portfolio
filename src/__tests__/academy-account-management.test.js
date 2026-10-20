@@ -147,6 +147,51 @@ describe("manual student accounts are superadmin-only", () => {
   });
 });
 
+describe("school-submitted student requests require primary-admin review", () => {
+  const requestReview = fn.slice(
+    fn.indexOf('if (action === "list_student_requests")'),
+    fn.indexOf('// Lets an administrator see'),
+  );
+
+  it("restricts listing, approval, and rejection to the pinned primary administrator", () => {
+    expect(fn).toMatch(
+      /\["list_student_requests", "approve_student_request", "reject_student_request"\][\s\S]*?userResult\.user\.id !== primaryAdminId/,
+    );
+  });
+
+  it("claims a pending request before creating an account and records approval", () => {
+    expect(requestReview).toMatch(/\.update\(\{ status: "processing" \}\)[\s\S]*?\.eq\("status", "pending"\)/);
+    expect(fn).toMatch(/status: "approved"[\s\S]*?student_id: createdUser\.id/);
+    expect(fn).toMatch(/reviewed_by: userResult\.user\.id/);
+    expect(fn).toMatch(/status: "rejected"[\s\S]*?review_note: reviewNote \|\| null/);
+  });
+
+  it("returns a failed approval to pending or reports cleanup failure explicitly", () => {
+    expect(fn).toMatch(/status: "pending"[\s\S]*?\.eq\("status", "processing"\)/);
+    expect(fn).toMatch(/request could not be returned to the review queue/);
+    expect(fn).toMatch(/Automatic account cleanup also failed/);
+  });
+
+  it("does not store or return the temporary password", () => {
+    const approval = fn.slice(
+      fn.indexOf('if (action === "approve_student_request")'),
+      fn.indexOf('// Lets an administrator see'),
+    );
+    expect(approval).toMatch(/input\.temp_password = password/);
+    expect(approval).not.toMatch(/\.from\("academy_student_requests"\)[\s\S]{0,500}password/);
+    expect(approval).not.toMatch(/return json\([\s\S]{0,300}temp_password/);
+  });
+
+  it("provides an approval queue and password entry only in the admin student workspace", () => {
+    expect(manualStudentUi).toMatch(/adminGetAcademyStudentRequests/);
+    expect(manualStudentUi).toMatch(/Approve and create account/);
+    expect(manualStudentUi).toMatch(/Reject request/);
+    expect(manualStudentUi).toMatch(/autoComplete="new-password"/);
+    expect(manualStudentClient).toMatch(/academy_request_school_student/);
+    expect(manualStudentClient).toMatch(/approve_student_request/);
+  });
+});
+
 describe("account management cannot lock the Academy out", () => {
   it("pins the owner by id rather than comparing an address", () => {
     // The migration resolves the requested address once; the edge function

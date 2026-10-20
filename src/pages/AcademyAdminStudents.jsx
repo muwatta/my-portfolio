@@ -4,6 +4,8 @@ import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import {
   adminCreateAcademyStudent,
+  adminGetAcademyStudentRequests,
+  adminReviewAcademyStudentRequest,
   assignAcademyStudentLevel,
   getAcademySchools,
   getAcademyTeacherCourses,
@@ -23,6 +25,12 @@ export default function AcademyAdminStudents() {
   const [message, setMessage] = useState("");
   const [createError, setCreateError] = useState("");
   const [optionsError, setOptionsError] = useState("");
+  const [studentRequests, setStudentRequests] = useState([]);
+  const [requestsError, setRequestsError] = useState("");
+  const [requestMessage, setRequestMessage] = useState("");
+  const [requestPasswords, setRequestPasswords] = useState({});
+  const [requestNotes, setRequestNotes] = useState({});
+  const [reviewingRequest, setReviewingRequest] = useState(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [creatingStudent, setCreatingStudent] = useState(false);
   const [newStudent, setNewStudent] = useState({
@@ -83,6 +91,22 @@ export default function AcademyAdminStudents() {
     };
   }, [load]);
   useAutoRefresh(load, { interval: 30000 });
+  const loadStudentRequests = useCallback(async () => {
+    if (!isAdmin) return;
+    const result = await adminGetAcademyStudentRequests();
+    if (result.error) {
+      setRequestsError(
+        friendlyError(result.error, "Pending student requests could not be loaded."),
+      );
+      return;
+    }
+    setStudentRequests(result.data ?? []);
+    setRequestsError("");
+  }, [isAdmin]);
+  useEffect(() => {
+    loadStudentRequests();
+  }, [loadStudentRequests]);
+  useAutoRefresh(loadStudentRequests, { interval: 30000 });
   useEffect(() => {
     let cancelled = false;
     async function loadOptions() {
@@ -187,6 +211,52 @@ export default function AcademyAdminStudents() {
     setMessage(friendlyError(error, "Student course updated."));
     if (!error) await load();
   }
+  async function reviewStudentRequest(request, approve) {
+    const password = requestPasswords[request.id] ?? "";
+    if (approve && getAcademyPasswordProblems(password).length) {
+      setRequestsError(
+        "Set a temporary password with at least 8 characters, including uppercase, lowercase, a number, and a symbol.",
+      );
+      return;
+    }
+    if (
+      !approve &&
+      !window.confirm(`Reject the account request for ${request.display_name}?`)
+    ) return;
+    setReviewingRequest(request.id);
+    setRequestsError("");
+    setRequestMessage("");
+    try {
+      const result = await adminReviewAcademyStudentRequest({
+        requestId: request.id,
+        password,
+        reviewNote: requestNotes[request.id],
+        approve,
+      });
+      if (result.error) {
+        setRequestsError(
+          friendlyError(result.error, "The student request could not be reviewed."),
+        );
+        return;
+      }
+      if (approve) {
+        setRequestMessage(
+          `${result.data.display_name} was approved. Registration number: ${result.data.registration_number}. Share the temporary password securely; it is not shown again.`,
+        );
+      } else {
+        setRequestMessage(`${request.display_name}'s request was rejected.`);
+      }
+      setRequestPasswords((current) => ({ ...current, [request.id]: "" }));
+      setRequestNotes((current) => ({ ...current, [request.id]: "" }));
+      await Promise.all([loadStudentRequests(), load(true)]);
+    } catch (error) {
+      setRequestsError(
+        friendlyError(error, "The student request could not be reviewed."),
+      );
+    } finally {
+      setReviewingRequest(null);
+    }
+  }
   const students = data.students
     .filter((student) => {
       if (!student) return false;
@@ -268,6 +338,135 @@ export default function AcademyAdminStudents() {
         >
           {message}
         </p>
+      )}
+      {isAdmin && (
+        <section
+          aria-labelledby="pending-student-requests-heading"
+          className="space-y-4 rounded-2xl border border-amber-200 bg-white p-4 shadow-sm dark:border-amber-900 dark:bg-slate-900 sm:p-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                Superadmin review
+              </p>
+              <h2 id="pending-student-requests-heading" className="mt-1 text-xl font-bold">
+                Student account requests
+                <span className="ml-2 rounded-full bg-amber-100 px-2.5 py-1 align-middle text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                  {studentRequests.length}
+                </span>
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                Approving creates a confirmed account. Choose a temporary password and share it privately.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={loadStudentRequests}
+            >
+              Refresh requests
+            </button>
+          </div>
+          {requestsError && (
+            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">
+              {requestsError}
+            </p>
+          )}
+          {requestMessage && (
+            <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+              {requestMessage}
+            </p>
+          )}
+          {!requestsError && studentRequests.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+              No student requests are waiting for approval.
+            </p>
+          ) : (
+            <ul className="grid gap-3 lg:grid-cols-2">
+              {studentRequests.map((request) => {
+                const school = Array.isArray(request.academy_schools)
+                  ? request.academy_schools[0]
+                  : request.academy_schools;
+                const course = Array.isArray(request.academy_courses)
+                  ? request.academy_courses[0]
+                  : request.academy_courses;
+                const busy = reviewingRequest === request.id;
+                return (
+                  <li
+                    key={request.id}
+                    className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-bold">{request.display_name}</h3>
+                        <p className="break-all text-sm text-slate-600 dark:text-slate-300">
+                          {request.email}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {school?.name || "School"}{course?.title ? ` · ${course.title}` : " · No course selected"}
+                        </p>
+                      </div>
+                      <time className="text-xs text-slate-500 dark:text-slate-400">
+                        {new Date(request.created_at).toLocaleDateString()}
+                      </time>
+                    </div>
+                    <label className="label block">
+                      Temporary password for approval
+                      <input
+                        className="field mt-1"
+                        type="password"
+                        autoComplete="new-password"
+                        minLength={8}
+                        value={requestPasswords[request.id] ?? ""}
+                        onChange={(event) =>
+                          setRequestPasswords((current) => ({
+                            ...current,
+                            [request.id]: event.target.value,
+                          }))
+                        }
+                        disabled={busy}
+                      />
+                    </label>
+                    <label className="label block">
+                      Rejection note (optional)
+                      <textarea
+                        className="field mt-1"
+                        maxLength={500}
+                        rows={2}
+                        value={requestNotes[request.id] ?? ""}
+                        onChange={(event) =>
+                          setRequestNotes((current) => ({
+                            ...current,
+                            [request.id]: event.target.value,
+                          }))
+                        }
+                        disabled={busy}
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="button-primary"
+                        onClick={() => reviewStudentRequest(request, true)}
+                        disabled={busy}
+                      >
+                        {busy ? "Reviewing..." : "Approve and create account"}
+                      </button>
+                      <button
+                        type="button"
+                        className="button-secondary"
+                        onClick={() => reviewStudentRequest(request, false)}
+                        disabled={busy}
+                      >
+                        Reject request
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       )}
       {isAdmin && showCreateForm && (
         <form

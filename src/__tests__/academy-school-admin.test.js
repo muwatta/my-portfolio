@@ -5,6 +5,10 @@ const migration = readFileSync(
   "supabase/migrations/20261417000000_academy_school_scoped_admins.sql",
   "utf8",
 );
+const studentRequestsMigration = readFileSync(
+  "supabase/migrations/20261431000000_academy_school_student_requests.sql",
+  "utf8",
+);
 const accessPage = readFileSync("src/pages/AcademyAdminAccess.jsx", "utf8");
 const schoolDashboard = readFileSync(
   "src/pages/AcademySchoolAdminDashboard.jsx",
@@ -85,5 +89,34 @@ describe("school administrator privacy boundary", () => {
       'element={<AcademyDirectMessages />}',
     );
     expect(schoolDashboard).not.toMatch(/<AcademyLayout/);
+  });
+
+  it("lets a school admin submit a request only for their assigned school", () => {
+    expect(studentRequestsMigration).toMatch(
+      /auth\.uid\(\) is null or not public\.academy_is_school_admin\(\)/,
+    );
+    expect(studentRequestsMigration).toMatch(
+      /school_admin\.user_id = auth\.uid\(\)/,
+    );
+    expect(studentRequestsMigration).toMatch(
+      /submitted_by, school_id, display_name, email, course_id[\s\S]*?auth\.uid\(\), assigned_school_id/,
+    );
+    expect(studentRequestsMigration).toMatch(
+      /request\.school_id = assigned_school_id[\s\S]*?request\.submitted_by = auth\.uid\(\)/,
+    );
+    expect(schoolDashboard).toMatch(/requestAcademySchoolStudent/);
+    expect(schoolDashboard).toMatch(/The superadmin reviews every request/);
+    expect(schoolDashboard).toMatch(/getAcademySchoolAdminStudentRequests/);
+  });
+
+  it("keeps the school hero readable in light mode and lays out metric cards responsively", () => {
+    expect(schoolDashboard).toMatch(
+      /<header className="always-dark[^"]*bg-gradient-to-br/,
+    );
+    expect(schoolDashboard).toMatch(/text-slate-200/);
+    expect(schoolDashboard).toMatch(
+      /grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-5/,
+    );
+    expect(schoolDashboard).toMatch(/hover:-translate-y-0\.5 hover:shadow-md/);
   });
 });

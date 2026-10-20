@@ -33,7 +33,14 @@ const json = (body: Record<string, unknown>, status = 200) =>
     },
   });
 
-type Action = "check_email" | "update" | "delete" | "create_student";
+type Action =
+  | "check_email"
+  | "update"
+  | "delete"
+  | "create_student"
+  | "list_student_requests"
+  | "approve_student_request"
+  | "reject_student_request";
 const MAX_REQUEST_BYTES = 16_384;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -75,6 +82,8 @@ Deno.serve(async (request) => {
     reason?: string;
     temp_password?: string;
     course_id?: string | null;
+    request_id?: string;
+    review_note?: string;
   };
   try {
     input = JSON.parse(await readTextBodyLimited(request, MAX_REQUEST_BYTES));
@@ -87,8 +96,9 @@ Deno.serve(async (request) => {
   if (!input || typeof input !== "object" || Array.isArray(input))
     return json({ error: "A JSON object is required." }, 400);
 
-  const action = input.action;
+  let action = input.action;
   const target = input.target_user_id;
+  let requestId: string | null = null;
 
   const service = createClient(supabaseUrl, serviceKey);
   const { data: primaryAdminId, error: primaryAdminError } = await service.rpc(
@@ -96,6 +106,116 @@ Deno.serve(async (request) => {
   );
   if (primaryAdminError || !primaryAdminId)
     return json({ error: "Primary administrator identity could not be verified." }, 500);
+  if (
+    ["list_student_requests", "approve_student_request", "reject_student_request"].includes(
+      action ?? "",
+    ) &&
+    userResult.user.id !== primaryAdminId
+  )
+    return json({ error: "Only the primary administrator can review student requests." }, 403);
+
+  const restoreStudentRequest = async () => {
+    if (!requestId) return null;
+    const { error } = await service
+      .from("academy_student_requests")
+      .update({
+        status: "pending",
+        student_id: null,
+        reviewed_by: null,
+        reviewed_at: null,
+      })
+      .eq("id", requestId)
+      .eq("status", "processing");
+    return error;
+  };
+
+  if (action === "list_student_requests") {
+    const { data, error } = await service
+      .from("academy_student_requests")
+      .select(
+        "id, display_name, email, course_id, status, created_at, academy_schools(name), academy_courses(title)",
+      )
+      .eq("status", "pending")
+      .order("created_at", { ascending: true });
+    if (error)
+      return json({ error: `Student requests could not be loaded: ${error.message}` }, 500);
+    return json({ requests: data ?? [] });
+  }
+
+  if (action === "reject_student_request") {
+    const id = String(input.request_id ?? "");
+    const reviewNote = String(input.review_note ?? "").trim();
+    if (!UUID_PATTERN.test(id))
+      return json({ error: "A valid student request is required." }, 400);
+    if (reviewNote.length > 500)
+      return json({ error: "Keep the review note under 500 characters." }, 400);
+
+    const { data, error } = await service
+      .from("academy_student_requests")
+      .update({
+        status: "rejected",
+        reviewed_by: userResult.user.id,
+        reviewed_at: new Date().toISOString(),
+        review_note: reviewNote || null,
+      })
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (error)
+      return json({ error: `The student request could not be rejected: ${error.message}` }, 500);
+    if (!data)
+      return json({ error: "This request has already been reviewed." }, 409);
+    return json({ rejected: true, request_id: id });
+  }
+
+  if (action === "approve_student_request") {
+    requestId = String(input.request_id ?? "");
+    const password = String(input.temp_password ?? "");
+    if (!UUID_PATTERN.test(requestId))
+      return json({ error: "A valid student request is required." }, 400);
+    if (
+      password.length < 8 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    )
+      return json(
+        { error: "Set a temporary password with at least 8 characters, including uppercase, lowercase, a number, and a symbol." },
+        400,
+      );
+
+    const { data: pendingRequest, error: requestError } = await service
+      .from("academy_student_requests")
+      .select("id, display_name, email, school_id, course_id")
+      .eq("id", requestId)
+      .eq("status", "pending")
+      .maybeSingle();
+    if (requestError)
+      return json({ error: `The student request could not be loaded: ${requestError.message}` }, 500);
+    if (!pendingRequest)
+      return json({ error: "This request has already been reviewed." }, 409);
+
+    const { data: claimedRequest, error: claimError } = await service
+      .from("academy_student_requests")
+      .update({ status: "processing" })
+      .eq("id", requestId)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (claimError)
+      return json({ error: `The request could not be reserved for approval: ${claimError.message}` }, 500);
+    if (!claimedRequest)
+      return json({ error: "Another administrator action is already reviewing this request." }, 409);
+
+    input.display_name = pendingRequest.display_name;
+    input.email = pendingRequest.email;
+    input.school_id = pendingRequest.school_id;
+    input.course_id = pendingRequest.course_id;
+    input.temp_password = password;
+    action = "create_student";
+  }
 
   // Lets an administrator see that an address is already taken before trying,
   // which is the duplicate case the signup form cannot report honestly without
@@ -136,11 +256,22 @@ Deno.serve(async (request) => {
     const password = String(input.temp_password ?? "");
     const schoolId = String(input.school_id ?? "");
     const courseId = input.course_id ? String(input.course_id) : null;
+    const requestAwareError = async (message: string, status: number) => {
+      const restoreError = await restoreStudentRequest();
+      return json(
+        {
+          error: restoreError
+            ? `${message} The request could not be returned to the review queue: ${restoreError.message}`
+            : message,
+        },
+        restoreError ? 500 : status,
+      );
+    };
 
     if (!displayName || displayName.length > 120)
-      return json({ error: "A name between 1 and 120 characters is required." }, 400);
+      return requestAwareError("A name between 1 and 120 characters is required.", 400);
     if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
-      return json({ error: "A valid email address is required." }, 400);
+      return requestAwareError("A valid email address is required.", 400);
     if (
       password.length < 8 ||
       !/[a-z]/.test(password) ||
@@ -148,14 +279,14 @@ Deno.serve(async (request) => {
       !/[0-9]/.test(password) ||
       !/[^A-Za-z0-9]/.test(password)
     )
-      return json(
-        { error: "The temporary password must have at least 8 characters, including uppercase, lowercase, a number, and a symbol." },
+      return requestAwareError(
+        "The temporary password must have at least 8 characters, including uppercase, lowercase, a number, and a symbol.",
         400,
       );
     if (!UUID_PATTERN.test(schoolId))
-      return json({ error: "Select an active school." }, 400);
+      return requestAwareError("Select an active school.", 400);
     if (courseId && !UUID_PATTERN.test(courseId))
-      return json({ error: "Select a valid course or leave it unassigned." }, 400);
+      return requestAwareError("Select a valid course or leave it unassigned.", 400);
 
     const { data: school, error: schoolError } = await service
       .from("academy_schools")
@@ -164,9 +295,9 @@ Deno.serve(async (request) => {
       .eq("is_active", true)
       .maybeSingle();
     if (schoolError)
-      return json({ error: `School could not be verified: ${schoolError.message}` }, 500);
+      return requestAwareError(`School could not be verified: ${schoolError.message}`, 500);
     if (!school)
-      return json({ error: "That school is unavailable. Choose an active school." }, 400);
+      return requestAwareError("That school is unavailable. Choose an active school.", 400);
 
     if (courseId) {
       const { data: course, error: courseError } = await service
@@ -176,9 +307,9 @@ Deno.serve(async (request) => {
         .eq("is_active", true)
         .maybeSingle();
       if (courseError)
-        return json({ error: `Course could not be verified: ${courseError.message}` }, 500);
+        return requestAwareError(`Course could not be verified: ${courseError.message}`, 500);
       if (!course)
-        return json({ error: "That course is unavailable. Choose an active course." }, 400);
+        return requestAwareError("That course is unavailable. Choose an active course.", 400);
     }
 
     const { data: created, error: createError } =
@@ -193,8 +324,8 @@ Deno.serve(async (request) => {
       });
     const createdUser = created.user;
     if (createError || !createdUser)
-      return json(
-        { error: `Student account could not be created: ${createError?.message ?? "No account was returned."}` },
+      return requestAwareError(
+        `Student account could not be created: ${createError?.message ?? "No account was returned."}`,
         400,
       );
 
@@ -202,7 +333,21 @@ Deno.serve(async (request) => {
       const { error: cleanupError } = await service.auth.admin.deleteUser(
         createdUser.id,
       );
-      return cleanupError;
+      const restoreError = cleanupError ? null : await restoreStudentRequest();
+      return { cleanupError, restoreError };
+    };
+    const rollbackCreatedUser = async (message: string) => {
+      const { cleanupError, restoreError } = await cleanupCreatedUser();
+      return json(
+        {
+          error: cleanupError
+            ? `${message} Automatic account cleanup also failed: ${cleanupError.message}`
+            : restoreError
+              ? `${message} The account was removed, but the request could not be returned to the review queue: ${restoreError.message}`
+              : message,
+        },
+        500,
+      );
     };
 
     if (courseId) {
@@ -214,14 +359,8 @@ Deno.serve(async (request) => {
         },
       );
       if (assignmentError) {
-        const cleanupError = await cleanupCreatedUser();
-        return json(
-          {
-            error: cleanupError
-              ? `The student was created but course assignment failed, and automatic cleanup also failed: ${assignmentError.message}; ${cleanupError.message}`
-              : `The course could not be assigned, so the new account was removed: ${assignmentError.message}`,
-          },
-          500,
+        return rollbackCreatedUser(
+          `The course could not be assigned, so the new account was removed: ${assignmentError.message}`,
         );
       }
     }
@@ -232,14 +371,8 @@ Deno.serve(async (request) => {
       .eq("id", createdUser.id)
       .maybeSingle();
     if (profileError || !profile?.registration_code_id) {
-      const cleanupError = await cleanupCreatedUser();
-      return json(
-        {
-          error: cleanupError
-            ? `The account was created but its registration number could not be verified, and automatic cleanup failed: ${profileError?.message ?? "Registration number not assigned."}; ${cleanupError.message}`
-            : `The registration number could not be verified, so the new account was removed: ${profileError?.message ?? "Registration number not assigned."}`,
-        },
-        500,
+      return rollbackCreatedUser(
+        `The registration number could not be verified, so the new account was removed: ${profileError?.message ?? "Registration number not assigned."}`,
       );
     }
 
@@ -249,14 +382,8 @@ Deno.serve(async (request) => {
       .eq("id", profile.registration_code_id)
       .maybeSingle();
     if (registrationError || !registration?.registration_number) {
-      const cleanupError = await cleanupCreatedUser();
-      return json(
-        {
-          error: cleanupError
-            ? `The account was created but its registration number could not be retrieved, and automatic cleanup failed: ${registrationError?.message ?? "Registration number unavailable."}; ${cleanupError.message}`
-            : `The registration number could not be retrieved, so the new account was removed: ${registrationError?.message ?? "Registration number unavailable."}`,
-        },
-        500,
+      return rollbackCreatedUser(
+        `The registration number could not be retrieved, so the new account was removed: ${registrationError?.message ?? "Registration number unavailable."}`,
       );
     }
 
@@ -269,21 +396,38 @@ Deno.serve(async (request) => {
         registration_number: registration.registration_number,
         action: "account_created",
         metadata: {
-          source: "superadmin_manual_create",
+          source: requestId
+            ? "school_admin_request_approval"
+            : "superadmin_manual_create",
           course_id: courseId,
           school_id: school.id,
+          request_id: requestId,
         },
       });
     if (auditError) {
-      const cleanupError = await cleanupCreatedUser();
-      return json(
-        {
-          error: cleanupError
-            ? `The account was created but the audit record failed, and automatic cleanup also failed: ${auditError.message}; ${cleanupError.message}`
-            : `The account could not be audited, so the new account was removed: ${auditError.message}`,
-        },
-        500,
+      return rollbackCreatedUser(
+        `The account could not be audited, so the new account was removed: ${auditError.message}`,
       );
+    }
+
+    if (requestId) {
+      const { data: approvedRequest, error: approvalError } = await service
+        .from("academy_student_requests")
+        .update({
+          status: "approved",
+          student_id: createdUser.id,
+          reviewed_by: userResult.user.id,
+          reviewed_at: new Date().toISOString(),
+          review_note: null,
+        })
+        .eq("id", requestId)
+        .eq("status", "processing")
+        .select("id")
+        .maybeSingle();
+      if (approvalError || !approvedRequest)
+        return rollbackCreatedUser(
+          `Approval could not be finalized, so the new account was removed: ${approvalError?.message ?? "The request is no longer processing."}`,
+        );
     }
 
     return json({
