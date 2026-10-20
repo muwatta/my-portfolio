@@ -883,6 +883,18 @@ the all-school administrator dashboard or curriculum-management access. Assign
 this role only to trusted graders. Only the primary administrator can appoint
 or remove school viewers and grading editors.
 
+Direct messages follow the same boundary: students can contact the primary
+administrator or an administrator assigned to their school. School viewers can
+start a conversation with any student in their assigned school; the database
+filters that contact list and checks every message against the school
+assignment, including conversations that have not received a first message yet.
+
+Dashboard learning time is recorded from visible sessions with recent activity
+and is capped at the database's 180-second inactivity threshold. Verified points
+are awarded separately for completed learning work, so points and time are
+independent measures. School dashboards display recorded learning time to the
+minute; past time that was never recorded cannot be reconstructed.
+
 Server side enforcement does not rely on the client. Every read and write is
 guarded four ways: `SECURITY DEFINER` predicate helpers, permissive RLS
 policies, column level `GRANT` and `REVOKE`, and triggers that re-check. Client
