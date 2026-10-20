@@ -18,6 +18,10 @@ const deletionAttribution = readFileSync(
   "supabase/migrations/20261402000000_academy_account_deletion_attribution.sql",
   "utf8",
 );
+const userDeletionReferences = readFileSync(
+  "supabase/migrations/20261432000000_academy_user_deletion_references.sql",
+  "utf8",
+);
 const emailSql = readFileSync(
   "supabase/migrations/20261203000000_academy_profile_email.sql",
   "utf8",
@@ -78,6 +82,23 @@ describe("one account per email address", () => {
       expect(deletionAttribution).toMatch(
         new RegExp(
           `alter table public\\.${table}[\\s\\S]*?add constraint ${table}_${column}_fkey[\\s\\S]*?foreign key \\(${column}\\) references auth\\.users\\(id\\) on delete set null`,
+        ),
+      );
+    }
+  });
+
+  it("clears all known restrictive account-attribution references on deletion", () => {
+    const attributionFields = [
+      ["academy_graders", "appointed_by"],
+      ["academy_school_admins", "created_by"],
+      ["academy_exam_questions", "created_by"],
+      ["academy_exams", "created_by"],
+    ];
+
+    for (const [table, column] of attributionFields) {
+      expect(userDeletionReferences).toMatch(
+        new RegExp(
+          `alter table public\\.${table}[\\s\\S]*?alter column ${column} drop not null[\\s\\S]*?add constraint ${table}_${column}_fkey[\\s\\S]*?foreign key \\(${column}\\) references auth\\.users\\(id\\) on delete set null`,
         ),
       );
     }
