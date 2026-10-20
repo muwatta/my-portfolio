@@ -12,6 +12,10 @@ const homeMigration = readFileSync(
   `${MIGRATIONS}/20261050000000_academy_student_home_and_notifications.sql`,
   "utf8",
 );
+const staffLearningMigration = readFileSync(
+  `${MIGRATIONS}/20261433000000_academy_staff_learning.sql`,
+  "utf8",
+);
 
 function latestDefinition(name) {
   const matches = [
@@ -38,11 +42,29 @@ describe("academy_student_home", () => {
     expect(home).not.toMatch(/p_student/);
   });
 
-  it("returns real state for a student, and only the empty payload for staff", () => {
-    // The check must be positive. Inverted, every student received the blank
-    // object because a student is not a teacher.
-    expect(home).toMatch(/if public\.academy_is_teacher\(\) then/);
-    expect(home).not.toMatch(/if not public\.academy_is_teacher\(\) then/);
+  it("returns the signed-in user's own learning state for staff and students", () => {
+    expect(home).not.toMatch(/if public\.academy_is_teacher\(\) then/);
+    expect(home).toMatch(/e\.student_id = current_student/);
+    expect(home).toMatch(/p\.student_id = current_student/);
+  });
+
+  it("allows eligible staff to self-enroll without changing account roles", () => {
+    const selection = staffLearningMigration.slice(
+      staffLearningMigration.indexOf(
+        "create or replace function public.academy_select_course",
+      ),
+      staffLearningMigration.indexOf(
+        "revoke execute on function public.academy_select_course",
+      ),
+    );
+    expect(selection).toMatch(/auth\.uid\(\) <> target_student_id/);
+    expect(selection).toMatch(/role = 'student'/);
+    expect(selection).toMatch(/public\.academy_is_teacher\(\)/);
+    expect(selection).toMatch(/public\.academy_is_school_admin\(\)/);
+    expect(selection).toMatch(/published\s+and\s+is_active/);
+    expect(selection).toMatch(/student_id = target_student_id/);
+    expect(selection).not.toMatch(/update public\.academy_profiles/i);
+    expect(selection).not.toMatch(/on conflict \(student_id, course_id\) do update/i);
   });
 
   it("requires a signed in user", () => {

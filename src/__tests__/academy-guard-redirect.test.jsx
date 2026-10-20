@@ -76,7 +76,7 @@ describe("Academy route guards", () => {
     expect(screen.queryByText("Admin overview")).toBeNull();
   });
 
-  it("sends a teacher to the teacher area instead of looping through admin", async () => {
+  it("allows a teacher to open their own learning space", async () => {
     authState.current = {
       initializing: false,
       isAdmin: false,
@@ -102,11 +102,13 @@ describe("Academy route guards", () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByText("Teacher home")).toBeInTheDocument());
-    expect(screen.queryByText("Admin overview")).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByText("Student dashboard")).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Teacher home")).toBeNull();
   });
 
-  it("sends a school administrator away from the student dashboard", async () => {
+  it("allows a school administrator to open their own learning space", async () => {
     authState.current = {
       initializing: false,
       isAdmin: false,
@@ -133,8 +135,40 @@ describe("Academy route guards", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText("School admin home")).toBeInTheDocument(),
+      expect(screen.getByText("Student dashboard")).toBeInTheDocument(),
     );
-    expect(screen.queryByText("Student dashboard")).toBeNull();
+    expect(screen.queryByText("School admin home")).toBeNull();
+  });
+
+  it("allows the superadmin to open their own learning space", async () => {
+    authState.current = {
+      initializing: false,
+      isAdmin: true,
+      isSchoolAdmin: false,
+      isTeacher: false,
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/academy/dashboard"]}>
+        <Routes>
+          <Route
+            path="/academy/dashboard"
+            element={
+              <AcademyStudentGuard>
+                <Outlet />
+              </AcademyStudentGuard>
+            }
+          >
+            <Route path="/academy/dashboard" element={<StudentPage />} />
+          </Route>
+          <Route path="/academy/admin" element={<AdminOverview />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Student dashboard")).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Admin overview")).toBeNull();
   });
 });

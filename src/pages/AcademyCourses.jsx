@@ -20,7 +20,8 @@ export default function AcademyCourses() {
   const [offline, setOffline] = useState(false);
   const [notice, setNotice] = useState("");
   const [selecting, setSelecting] = useState("");
-  const { user } = useAcademyAuth();
+  const { user, isAdmin, isTeacher, isSchoolAdmin } = useAcademyAuth();
+  const isStaffLearner = isAdmin || isTeacher || isSchoolAdmin;
 
   useEffect(() => {
     let mounted = true;
@@ -82,8 +83,9 @@ export default function AcademyCourses() {
       <header>
         <h1 className="text-3xl font-bold tracking-tight">Courses</h1>
         <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">
-          Choose the learning path you want to follow. Your lessons and progress
-          are organized around one course at a time.
+          {isStaffLearner
+            ? "Choose a learning path for your own staff account. Your course activity and progress remain separate from the students you support."
+            : "Choose the learning path you want to follow. Your lessons and progress are organized around one course at a time."}
         </p>
       </header>
 

@@ -22,6 +22,7 @@ import {
 
 const TEACHER_LINKS = [
   { label: "Teacher dashboard", to: "/academy/teacher" },
+  { label: "Learning space", to: "/academy/dashboard" },
   { label: "Students", to: "/academy/teacher/students" },
   { label: "Courses", to: "/academy/teacher/courses" },
   { label: "Lessons", to: "/academy/teacher/lessons" },
@@ -37,6 +38,7 @@ const GRADER_LINKS = [
 
 const ADMIN_LINKS = [
   { label: "Dashboard", to: "/academy/admin" },
+  { label: "Learning space", to: "/academy/dashboard" },
   { label: "Content", to: "/academy/admin/content" },
   { label: "Students", to: "/academy/admin/students" },
   { label: "Registrations", to: "/academy/admin/registrations" },
@@ -51,6 +53,7 @@ const ADMIN_LINKS = [
 
 const SCHOOL_ADMIN_LINKS = [
   { label: "School dashboard", to: "/academy/school-admin" },
+  { label: "Learning space", to: "/academy/dashboard" },
   { label: "Messages", to: "/academy/school-admin/messages" },
 ];
 
@@ -153,7 +156,8 @@ export default function AcademyLayout({
   const { pathname } = useLocation();
   const [navigationOpen, setNavigationOpen] = useState(false);
 
-  useSessionHeartbeat(isStudent && workspace === "student", user.id, pathname);
+  const canLearn = isStudent || isAdmin || isSchoolAdmin || isTeacher;
+  useSessionHeartbeat(canLearn && workspace === "student", user?.id, pathname);
 
   useEffect(() => {
     setNavigationOpen(false);
@@ -200,6 +204,13 @@ export default function AcademyLayout({
     admin: "/academy/admin",
     "school-admin": "/academy/school-admin",
   }[workspace];
+  const staffDashboardPath = isAdmin
+    ? "/academy/admin"
+    : isSchoolAdmin
+      ? "/academy/school-admin"
+      : isTeacher
+        ? "/academy/teacher"
+        : null;
 
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -403,6 +414,20 @@ export default function AcademyLayout({
         >
           {workspace === "student" && (
             <>
+              {staffDashboardPath && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm dark:border-cyan-900 dark:bg-cyan-950/40">
+                  <span className="text-slate-700 dark:text-slate-200">
+                    You are learning with your staff account. Your progress is
+                    saved to this account only.
+                  </span>
+                  <Link
+                    to={staffDashboardPath}
+                    className="font-bold text-cyan-800 underline underline-offset-2 hover:text-cyan-950 dark:text-cyan-300 dark:hover:text-cyan-100"
+                  >
+                    Return to staff workspace
+                  </Link>
+                </div>
+              )}
               <StudentPrimaryNav />
               {aboveOutlet}
             </>
