@@ -138,51 +138,88 @@ export default function AcademyDashboard() {
           device will sync when you reconnect.
         </p>
       )}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white shadow-xl sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border-[28px] border-cyan-300/10" />
-        <div className="pointer-events-none absolute -bottom-20 right-32 h-44 w-44 rounded-full bg-indigo-400/10 blur-2xl" />
-        <div className="relative">
-          <p className="inline-flex items-center rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-cyan-200">
-            Your learning journey
-          </p>
-          <p className="mt-4 text-sm font-semibold text-indigo-200">
-            {course?.title || "Academy learning path"}
-          </p>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
-            Good to see you, {name}.
-          </h1>
-          {profile?.academy_registration_codes?.registration_number && (
-            <p className="mt-3 text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">
-              Reg. No.{" "}
-              {profile.academy_registration_codes.registration_number}
+      <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white shadow-xl shadow-indigo-950/10 sm:p-8 lg:p-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-20 -z-10 h-64 w-64 rounded-full border-[28px] border-cyan-300/10 sm:h-80 sm:w-80"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-20 right-32 -z-10 h-44 w-44 rounded-full bg-indigo-400/10 blur-2xl"
+        />
+        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-center lg:gap-10">
+          <div>
+            <p className="inline-flex items-center rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-cyan-200">
+              Your learning journey
             </p>
-          )}
-          <p className="mt-3 max-w-2xl text-sm text-slate-300 sm:text-base">
-            {course?.title
-              ? "Your learning path is ready. Pick up where you left off, one step at a time."
-              : "Choose the learning path you want to explore. Once you pick a course, it becomes your current path."}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-3 sm:mt-6">
-            <Link
-              to={
-                resumeLesson
-                  ? `/academy/lessons/${resumeLesson.lesson_id}`
+            <p className="mt-4 text-sm font-semibold text-indigo-200">
+              {course?.title || "Academy learning path"}
+            </p>
+            <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+              Good to see you, {name}.
+            </h1>
+            {profile?.academy_registration_codes?.registration_number && (
+              <p className="mt-3 text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">
+                Reg. No.{" "}
+                {profile.academy_registration_codes.registration_number}
+              </p>
+            )}
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base sm:leading-7">
+              {course?.title
+                ? "Your learning path is ready. Pick up where you left off, one step at a time."
+                : "Choose the learning path you want to explore. Once you pick a course, it becomes your current path."}
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <Link
+                to={
+                  resumeLesson
+                    ? `/academy/lessons/${resumeLesson.lesson_id}`
+                    : hasCourse
+                      ? "/academy/lessons"
+                      : "/academy/courses"
+                }
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-cyan-300 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:w-auto"
+              >
+                <FiBookOpen aria-hidden="true" />
+                {resumeLesson
+                  ? home?.continueLesson
+                    ? "Continue your quest"
+                    : "Start next quest"
                   : hasCourse
-                    ? "/academy/lessons"
-                    : "/academy/courses"
-              }
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-2 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:bg-cyan-200 sm:w-auto"
-            >
-              <FiBookOpen aria-hidden="true" />
-              {resumeLesson
-                ? home?.continueLesson
-                  ? "Continue your quest"
-                  : "Start next quest"
-                : hasCourse
-                  ? "Explore lessons"
-                  : "Choose a learning path"}
-            </Link>
+                    ? "Explore lessons"
+                    : "Choose a learning path"}
+              </Link>
+            </div>
           </div>
+          {hasCourse && (
+            <aside className="rounded-3xl border border-white/10 bg-white/[0.06] p-5 shadow-inner shadow-white/[0.03] backdrop-blur-sm sm:p-6">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-200">
+                Current learning path
+              </p>
+              <h2 className="mt-3 text-lg font-bold leading-snug text-white">
+                {course.title}
+              </h2>
+              <p className="mt-1 text-sm text-slate-300">
+                {course.duration_weeks
+                  ? `${course.duration_weeks}-week course`
+                  : "Your active course"}
+              </p>
+              <div className="mt-6">
+                <ProgressBar
+                  value={progress?.completionPercent ?? 0}
+                  label="Course progress"
+                />
+              </div>
+              <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4 text-sm">
+                <span className="text-slate-300">Lessons completed</span>
+                <span className="font-bold tabular-nums text-white">
+                  {progress == null
+                    ? "Loading"
+                    : `${progress.completedLessons ?? 0} / ${progress.lessonCount ?? 0}`}
+                </span>
+              </div>
+            </aside>
+          )}
         </div>
       </section>
       {[
@@ -255,11 +292,15 @@ export default function AcademyDashboard() {
           </ul>
         </section>
       )}
-      <section className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-5">
+      <section
+        aria-label="Learning at a glance"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5"
+      >
         {[
           {
             label: "Completed lessons",
             icon: FiBookOpen,
+            tone: "cyan",
             value:
               progress == null ? "Loading" : (progress.completedLessons ?? 0),
             detail:
@@ -270,6 +311,7 @@ export default function AcademyDashboard() {
           {
             label: "Pending assignments",
             icon: FiTarget,
+            tone: "amber",
             value:
               sectionState.assignments === "error"
                 ? "Unavailable"
@@ -284,6 +326,7 @@ export default function AcademyDashboard() {
           {
             label: "Current week",
             icon: FiCalendar,
+            tone: "indigo",
             value:
               progress?.currentWeek == null || course?.duration_weeks == null
                 ? "Loading"
@@ -296,6 +339,7 @@ export default function AcademyDashboard() {
           {
             label: "Learning time",
             icon: FiClock,
+            tone: "emerald",
             value: overview == null ? "Loading" : `${learningMinutes} min`,
             detail:
               overview == null
@@ -305,6 +349,7 @@ export default function AcademyDashboard() {
           {
             label: "Recent badges",
             icon: FiAward,
+            tone: "violet",
             value:
               overview == null ? "Loading" : (overview.badges?.length ?? 0),
             detail:
@@ -314,23 +359,34 @@ export default function AcademyDashboard() {
           },
         ].map((card) => {
           const Icon = card.icon;
+          const toneClasses = {
+            cyan: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200",
+            amber: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
+            indigo: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200",
+            emerald: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+            violet: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
+          };
           return (
             <div
               key={card.label}
-              className="group rounded-2xl border border-t-2 border-t-cyan-400 border-slate-200 bg-white p-3 shadow-sm transition hover:border-cyan-300 hover:shadow-md sm:p-4 dark:border-slate-800 dark:border-t-cyan-500 dark:bg-slate-900 dark:hover:border-cyan-800"
+              className={`group min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-4 dark:border-slate-800 dark:bg-slate-900 ${
+                card.label === "Recent badges" ? "col-span-2 sm:col-span-1" : ""
+              }`}
             >
               <div className="flex items-center gap-2">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200">
+                <span
+                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${toneClasses[card.tone]}`}
+                >
                   <Icon aria-hidden="true" />
                 </span>
-                <p className="text-xs font-semibold leading-tight text-slate-600 sm:text-sm dark:text-slate-400">
+                <p className="text-xs font-semibold leading-tight text-slate-600 sm:text-sm dark:text-slate-300">
                   {card.label}
                 </p>
               </div>
-              <p className="mt-3 text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl">
+              <p className="mt-4 text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
                 {card.value}
               </p>
-              <p className="mt-1 hidden text-sm text-slate-600 sm:block dark:text-slate-300">
+              <p className="mt-1.5 min-h-10 text-xs leading-5 text-slate-600 sm:text-sm dark:text-slate-400">
                 {card.detail}
               </p>
             </div>
@@ -338,10 +394,10 @@ export default function AcademyDashboard() {
         })}
       </section>
       <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm sm:p-7 dark:border-slate-800 dark:from-slate-900 dark:to-slate-900/70">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800 dark:text-cyan-300">
                 Your learning path
               </p>
 
@@ -376,8 +432,8 @@ export default function AcademyDashboard() {
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-300">
             Upcoming
           </p>
 
