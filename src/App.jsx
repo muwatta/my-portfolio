@@ -69,9 +69,6 @@ const AcademyNotifications = lazy(() => import("./pages/AcademyNotifications"));
 const AcademyDirectMessages = lazy(
   () => import("./pages/AcademyDirectMessages"),
 );
-const AcademySchoolAdminMessages = lazy(
-  () => import("./pages/AcademySchoolAdminMessages"),
-);
 const AcademyLiveRoom = lazy(() => import("./pages/AcademyLiveRoom"));
 const AcademyTeacherAnalytics = lazy(
   () => import("./pages/AcademyTeacherAnalytics"),
@@ -367,13 +364,19 @@ function AppShell() {
                         <Route element={<AcademyGuard />}>
                           <Route element={<AcademySchoolAdminGuard />}>
                             <Route
-                              path="/academy/school-admin"
-                              element={<AcademySchoolAdminDashboard />}
-                            />
-                            <Route
-                              path="/academy/school-admin/messages"
-                              element={<AcademySchoolAdminMessages />}
-                            />
+                              element={
+                                <AcademyLayout workspace="school-admin" />
+                              }
+                            >
+                              <Route
+                                path="/academy/school-admin"
+                                element={<AcademySchoolAdminDashboard />}
+                              />
+                              <Route
+                                path="/academy/school-admin/messages"
+                                element={<AcademyDirectMessages />}
+                              />
+                            </Route>
                           </Route>
                         </Route>
                         <Route element={<AcademyTeacherGuard />}>

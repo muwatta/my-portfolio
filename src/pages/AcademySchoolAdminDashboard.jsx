@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import { FiActivity, FiAward, FiBookOpen, FiClock, FiUsers } from "react-icons/fi";
-import AcademyLayout from "../components/academy/AcademyLayout";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
   assignAcademyStudentLevel,
@@ -71,8 +70,7 @@ export default function AcademySchoolAdminDashboard() {
   ];
 
   return (
-    <AcademyLayout workspace="school-admin">
-      <div className="space-y-8">
+    <div className="space-y-8">
         <header className="rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-6 text-white shadow-xl sm:p-8">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-200">
             School administrator dashboard
@@ -210,7 +208,6 @@ export default function AcademySchoolAdminDashboard() {
             </section>
           </>
         )}
-      </div>
-    </AcademyLayout>
+    </div>
   );
 }

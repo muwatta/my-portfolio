@@ -68,8 +68,22 @@ describe("school administrator privacy boundary", () => {
       /const \[profileSettled, setProfileSettled\] = useState\(false\)/,
     );
     expect(authContext).toMatch(/isSchoolAdmin: schoolAdminStatus/);
-    expect(app).toMatch(
-      /<Route element=\{<AcademyGuard \/>\}>[\s\S]*?<Route element=\{<AcademySchoolAdminGuard \/>\}>[\s\S]*?path="\/academy\/school-admin"/,
+    const schoolAdminRoutes = app.slice(
+      app.indexOf('<Route element={<AcademySchoolAdminGuard />}>'),
+      app.indexOf('<Route element={<AcademyTeacherGuard />}>'),
     );
+    expect(schoolAdminRoutes).toContain(
+      '<AcademyLayout workspace="school-admin" />',
+    );
+    expect(schoolAdminRoutes).toContain(
+      'path="/academy/school-admin"',
+    );
+    expect(schoolAdminRoutes).toContain(
+      'path="/academy/school-admin/messages"',
+    );
+    expect(schoolAdminRoutes).toContain(
+      'element={<AcademyDirectMessages />}',
+    );
+    expect(schoolDashboard).not.toMatch(/<AcademyLayout/);
   });
 });
