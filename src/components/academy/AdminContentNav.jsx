@@ -18,7 +18,7 @@ export default function AdminContentNav({ active }) {
   return (
     <nav
       aria-label="Academy content sections"
-      className="mb-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800"
+      className="mb-6 flex flex-wrap justify-center gap-2 border-b border-slate-200 pb-3 dark:border-slate-800"
     >
       {CONTENT_SECTIONS.map((section) => (
         <NavLink

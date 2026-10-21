@@ -253,7 +253,7 @@ function NavBar() {
             variants={menuVariants}
           >
             <div className="mx-auto w-full px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
-              <div className="space-y-1">
+              <div className="space-y-1 text-center">
                 {navItems.map((item) => (
                   <motion.div key={item.name} variants={itemVariants}>
                     <NavLink

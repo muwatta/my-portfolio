@@ -5,7 +5,7 @@ export default function StudentPrimaryNav() {
   return (
     <nav
       aria-label="Student navigation"
-      className="mb-5 hidden flex-wrap items-center gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:flex"
+      className="mb-5 hidden flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:flex"
     >
       {STUDENT_NAVIGATION.map(({ label, to, icon: Icon, end = false }) => (
         <NavLink

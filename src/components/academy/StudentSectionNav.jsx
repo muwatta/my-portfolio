@@ -19,7 +19,7 @@ export default function StudentSectionNav() {
   return (
     <nav
       aria-label="More student sections"
-      className="mb-4 flex gap-2 overflow-x-auto border-b border-slate-200 pb-2.5 dark:border-slate-800"
+      className="mb-4 flex flex-wrap justify-center gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800"
     >
       {SECTIONS.map(({ label, to, icon: Icon }) => (
         <NavLink

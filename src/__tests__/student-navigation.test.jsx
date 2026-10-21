@@ -14,6 +14,31 @@ import StudentSectionNav from "../components/academy/StudentSectionNav";
 import StudentPrimaryNav from "../components/academy/StudentPrimaryNav";
 
 describe("student navigation", () => {
+  it("centers primary student navigation items", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <StudentPrimaryNav />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('nav[aria-label="Student navigation"]')).toHaveClass(
+      "justify-center",
+    );
+  });
+
+  it("centers supplementary student navigation items and wraps on small screens", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <StudentSectionNav />
+      </MemoryRouter>,
+    );
+
+    const nav = container.querySelector('nav[aria-label="More student sections"]');
+    expect(nav).toHaveClass("justify-center");
+    expect(nav).toHaveClass("flex-wrap");
+    expect(nav).not.toHaveClass("overflow-x-auto");
+  });
+
   it("shows only supplementary destinations already absent from the main navigation", () => {
     const { container } = render(
       <MemoryRouter>

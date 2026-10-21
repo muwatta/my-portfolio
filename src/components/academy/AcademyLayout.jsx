@@ -334,7 +334,7 @@ export default function AcademyLayout({
             Menu
           </div>
           <div
-            className={`flex flex-col gap-1.5 ${
+            className={`flex flex-col items-center gap-1.5 ${
               workspace === "admin"
                 ? "lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:gap-2"
                 : ""
@@ -346,7 +346,7 @@ export default function AcademyLayout({
                 to={link.to}
                 end={workspace === "admin" && link.to === "/academy/admin"}
                 className={({ isActive }) =>
-                  `snap-start rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 sm:px-3 sm:text-sm ${
+                  `w-full text-center snap-start rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 sm:px-3 sm:text-sm lg:w-auto ${
                     workspace === "admin"
                       ? "lg:min-h-11 lg:px-4 lg:py-2.5 lg:text-sm"
                       : ""
@@ -376,7 +376,7 @@ export default function AcademyLayout({
           <Link
             to="/academy/faq"
             state={{ returnTo: pathname }}
-            className="mt-4 flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-cyan-50 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-cyan-300 lg:hidden"
+            className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-cyan-50 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-cyan-300 lg:hidden"
           >
             <FiHelpCircle aria-hidden="true" />
             Help and FAQ
