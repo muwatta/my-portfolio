@@ -281,30 +281,30 @@ export default function AcademyAdminMaterials() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-8">
-      <header className="overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950 p-6 text-white shadow-lg sm:p-8">
+      <header className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-cyan-50 p-6 text-slate-900 shadow-lg sm:p-8 dark:border-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950 dark:text-white">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-800 dark:text-cyan-300">
               Academy bookshelf
             </p>
             <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl">
               Publish course books
             </h1>
-            <p className="mt-3 text-sm leading-6 text-slate-300 sm:text-base">
+            <p className="mt-3 text-sm leading-6 text-slate-700 sm:text-base dark:text-slate-300">
               Add a book to a course, publish it for learners, and manage your
               catalogue from one place. Replacing a file keeps the existing
               student link.
             </p>
           </div>
           <div className="grid min-w-52 grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+            <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
                 Published
               </p>
               <p className="mt-2 text-3xl font-extrabold">{publishedCount}</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+            <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
                 Drafts
               </p>
               <p className="mt-2 text-3xl font-extrabold">{draftCount}</p>

@@ -157,6 +157,9 @@ describe("the admin bookshelf stays easy to browse", () => {
   it("organizes the page into a bookshelf overview, publishing form, and responsive book cards", () => {
     expect(page).toMatch(/Published/);
     expect(page).toMatch(/Drafts/);
+    expect(page).toMatch(/from-white via-slate-50 to-cyan-50[\s\S]*dark:from-slate-950/);
+    expect(page).toMatch(/text-cyan-800 dark:text-cyan-300/);
+    expect(page).toMatch(/text-slate-700 dark:text-slate-300/);
     expect(page).toMatch(/New library item/);
     expect(page).toMatch(/Your bookshelf/);
     expect(page).toMatch(/lg:grid-cols-\[150px_minmax\(0,1fr\)_auto\]/);
