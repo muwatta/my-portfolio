@@ -353,6 +353,16 @@ describe("the admin can edit or delete from the student page", () => {
     expect(profile).toMatch(/disabled=\{busy \|\| !reason\.trim\(\)\}/);
   });
 
+  it("returns to the student list after deletion instead of reloading the deleted profile", () => {
+    const deleteFlow = profile.match(
+      /const result = await adminDeleteAcademyUser[\s\S]*?<\/button>/,
+    )?.[0];
+    expect(deleteFlow).toMatch(/navigate\("\/academy\/admin\/students"/);
+    expect(deleteFlow).toMatch(/Account deleted\. The address can be registered again\./);
+    expect(deleteFlow).not.toMatch(/getAcademyStudentProfile/);
+    expect(manualStudentUi).toMatch(/location\.state\?\.message/);
+  });
+
   it("leaves the email field blank to mean keep the current address", () => {
     expect(profile).toMatch(/Leave empty to keep the current address/);
   });

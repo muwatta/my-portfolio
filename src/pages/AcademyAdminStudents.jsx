@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import {
@@ -17,12 +17,14 @@ import { friendlyError } from "../lib/utils";
 
 export default function AcademyAdminStudents() {
   const { isAdmin } = useAcademyAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [data, setData] = useState({ students: [], levels: [] });
   const [schoolOptions, setSchoolOptions] = useState([]);
   const [courses, setCourses] = useState([]);
   const [state, setState] = useState("loading");
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(location.state?.message ?? "");
   const [createError, setCreateError] = useState("");
   const [optionsError, setOptionsError] = useState("");
   const [studentRequests, setStudentRequests] = useState([]);
@@ -47,6 +49,10 @@ export default function AcademyAdminStudents() {
   const [refreshing, setRefreshing] = useState(false);
   const loadingRef = useRef(false);
   const refreshAfterLoadRef = useRef(false);
+  useEffect(() => {
+    if (!location.state?.message) return;
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
   const load = useCallback(
     async function loadStudents(background = false) {
       if (loadingRef.current) {

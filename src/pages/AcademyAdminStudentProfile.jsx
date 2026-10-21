@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   adminDeleteAcademyUser,
   adminUpdateAcademyUser,
@@ -9,6 +9,7 @@ import { friendlyError } from "../lib/utils";
 
 export default function AcademyAdminStudentProfile() {
   const { studentId } = useParams();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [state, setState] = useState("loading");
   const [editing, setEditing] = useState(false);
@@ -203,11 +204,9 @@ export default function AcademyAdminStudentProfile() {
                       );
                       return;
                     }
-                    setDeleteOpen(false);
-                    setMessage("Account deleted. The address can be registered again.");
-                    getAcademyStudentProfile(studentId).then(({ data: fresh }) => {
-                      setData(fresh);
-                      setState("error");
+                    navigate("/academy/admin/students", {
+                      replace: true,
+                      state: { message: "Account deleted. The address can be registered again." },
                     });
                   }}
                 >
