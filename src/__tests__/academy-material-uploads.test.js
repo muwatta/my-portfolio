@@ -37,6 +37,16 @@ describe("an administrator can upload, replace and delete a material file", () =
     expect(lib).toMatch(/Do not leave an orphan in the bucket/);
   });
 
+  it("identifies whether storage upload or material registration failed", () => {
+    expect(lib).toMatch(
+      /materialUploadError\("File storage upload failed", uploaded\.error\)/,
+    );
+    expect(lib).toMatch(
+      /The file uploaded, but saving its book record failed/,
+    );
+    expect(lib).toMatch(/error\?\.statusCode \?\? error\?\.status/);
+  });
+
   it("returns the path on delete so the client can remove the object", () => {
     expect(sql).toMatch(/returns text/);
     expect(sql).toMatch(/delete from public\.academy_materials where id = p_material_id;\s*return coalesce\(path, ''\)/);
@@ -126,5 +136,29 @@ describe("the admin page offers the three actions", () => {
 
   it("does not force a re-upload when only details are being edited", () => {
     expect(page).toMatch(/Leave empty to save the details without changing the file/);
+  });
+});
+
+describe("the admin bookshelf stays easy to browse", () => {
+  it("does not offer lessons until a course is selected and clears the lesson on course change", () => {
+    expect(page).toMatch(/disabled=\{!form\.course_id\}/);
+    expect(page).toMatch(/lesson_id: ""/);
+    expect(page).toMatch(/const courseLessons = data\.lessons\.filter/);
+    expect(page).toMatch(/lesson\.academy_weeks\?\.course_id === form\.course_id/);
+  });
+
+  it("provides lesson search and searchable published and draft catalogue views", () => {
+    expect(page).toMatch(/placeholder="Search lesson titles"/);
+    expect(page).toMatch(/placeholder="Search by title, course, lesson, or file"/);
+    expect(page).toMatch(/materialFilter === "published"/);
+    expect(page).toMatch(/materialFilter === "drafts"/);
+  });
+
+  it("organizes the page into a bookshelf overview, publishing form, and responsive book cards", () => {
+    expect(page).toMatch(/Published/);
+    expect(page).toMatch(/Drafts/);
+    expect(page).toMatch(/New library item/);
+    expect(page).toMatch(/Your bookshelf/);
+    expect(page).toMatch(/lg:grid-cols-\[150px_minmax\(0,1fr\)_auto\]/);
   });
 });

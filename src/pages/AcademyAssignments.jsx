@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAcademyAssignments } from "../lib/academy";
+import { getAcademyAssignments, getActiveCourseForStudent } from "../lib/academy";
 import { fetchWithOfflineFallback } from "../lib/academyOffline";
 import { OFFLINE_STORES } from "../lib/offlineStore";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
@@ -20,15 +20,24 @@ export default function AcademyAssignments() {
 
   useEffect(() => {
     if (!user?.id) return;
-    fetchWithOfflineFallback({
-      userId: user.id,
-      store: OFFLINE_STORES.assignments,
-      fetcher: () => getAcademyAssignments(user.id),
-    }).then(({ data, error, configured, offline: isOffline }) => {
-      setOffline(Boolean(isOffline));
-      setAssignments(data ?? []);
-      setState(error ? "error" : configured ? "ready" : "unconfigured");
-    });
+    getActiveCourseForStudent(user.id)
+      .then((course) =>
+        fetchWithOfflineFallback({
+          userId: user.id,
+          store: OFFLINE_STORES.assignments,
+          id: `course:${course?.id ?? "none"}`,
+          fetcher: () => getAcademyAssignments(user.id),
+        }),
+      )
+      .then(({ data, error, configured, offline: isOffline }) => {
+        setOffline(Boolean(isOffline));
+        setAssignments(data ?? []);
+        setState(error ? "error" : configured ? "ready" : "unconfigured");
+      })
+      .catch(() => {
+        setAssignments([]);
+        setState("error");
+      });
   }, [user?.id, reloadToken]);
 
   useEffect(() => {

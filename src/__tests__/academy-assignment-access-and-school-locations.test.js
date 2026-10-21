@@ -7,6 +7,10 @@ const assignmentPage = readFileSync(
 );
 const academyLibrary = readFileSync("src/lib/academy.js", "utf8");
 const profilePage = readFileSync("src/pages/AcademyProfile.jsx", "utf8");
+const downloadedCourseManager = readFileSync(
+  "src/components/academy/DownloadedCourseManager.jsx",
+  "utf8",
+);
 const migration = readFileSync(
   "supabase/migrations/20261338000000_academy_assignment_access_and_school_locations.sql",
   "utf8",
@@ -16,7 +20,23 @@ describe("student assignment access", () => {
   it("resolves and scopes the assignment to the signed-in student's active course", () => {
     expect(assignmentPage).toContain("getAcademyAssignment(id, user.id)");
     expect(academyLibrary).toMatch(
-      /export async function getAcademyAssignment\(id, studentId = null\)[\s\S]*?getActiveCourseForStudent\(studentId\)[\s\S]*?query = query\.eq\("course_id", activeCourse\.id\)/,
+      /export async function getAcademyAssignment\(id, studentId = null\)[\s\S]*?getActiveCourseForStudent\(studentId\)[\s\S]*?\.eq\("published", true\)[\s\S]*?\.eq\("course_id", activeCourse\.id\)/,
+    );
+  });
+
+  it("scopes assignment cache entries to the active course", () => {
+    expect(academyLibrary).toContain(
+      "`assignments:${studentId}:${activeCourse.id}`",
+    );
+    expect(assignmentPage).toContain(
+      "id: `course:${activeCourse?.id ?? \"none\"}:${id}`",
+    );
+    expect(readFileSync("src/pages/AcademyAssignments.jsx", "utf8")).toContain(
+      "id: `course:${course?.id ?? \"none\"}`",
+    );
+    expect(downloadedCourseManager).toContain("`course:${course.id}`");
+    expect(downloadedCourseManager).toContain(
+      "`course:${course.id}:${assignment.id}`",
     );
   });
 

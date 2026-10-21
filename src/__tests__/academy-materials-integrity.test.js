@@ -35,6 +35,9 @@ const latestMentioning = (needle) =>
     .pop();
 
 const MATERIAL_RPC = "academy_register_material_file";
+const materialRpcOverloadFix = read(
+  "20261436000000_academy_material_rpc_overload_fix.sql",
+);
 
 // The migration that *registers* a file, which is the earliest one that inserts
 // it, not the most recent that mentions it. Later migrations list earlier files in
@@ -94,6 +97,18 @@ describe("materials show a filename, not a storage path", () => {
     expect(sql).toMatch(
       /update public\.academy_materials[\s\S]*?original_filename = public\.academy_material_original_filename/,
     );
+  });
+});
+
+describe("material registration RPC has one unambiguous file-size signature", () => {
+  it("drops the obsolete integer overload and retains the current bigint function", () => {
+    expect(materialRpcOverloadFix).toMatch(
+      /drop function if exists public\.academy_register_material_file\(\s*uuid,\s*uuid,\s*text,\s*text,\s*text,\s*integer,\s*boolean,\s*uuid\s*\)/,
+    );
+    expect(read("20261327000000_academy_materials_fixes.sql")).toMatch(
+      /create or replace function public\.academy_register_material_file\([\s\S]*?p_file_size_bytes bigint/,
+    );
+    expect(materialRpcOverloadFix).toMatch(/notify pgrst, 'reload schema'/);
   });
 });
 

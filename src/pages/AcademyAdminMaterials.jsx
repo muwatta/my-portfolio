@@ -37,6 +37,9 @@ function formatBytes(bytes) {
 export default function AcademyAdminMaterials() {
   const [data, setData] = useState({ courses: [], lessons: [], materials: [] });
   const [form, setForm] = useState(emptyMaterial);
+  const [lessonSearch, setLessonSearch] = useState("");
+  const [materialSearch, setMaterialSearch] = useState("");
+  const [materialFilter, setMaterialFilter] = useState("all");
   const [file, setFile] = useState(null);
   const [replaceTarget, setReplaceTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -72,11 +75,14 @@ export default function AcademyAdminMaterials() {
     setForm((current) => ({
       ...current,
       [name]: type === "checkbox" ? checked : value,
+      ...(name === "course_id" ? { lesson_id: "" } : {}),
     }));
+    if (name === "course_id") setLessonSearch("");
   }
 
   function resetForm() {
     setForm(emptyMaterial);
+    setLessonSearch("");
     setFile(null);
     if (uploadRef.current) uploadRef.current.value = "";
   }
@@ -241,19 +247,70 @@ export default function AcademyAdminMaterials() {
   }
 
   const replacementCheck = file ? validateAcademyMaterialFile(file) : null;
+  const courseLessons = data.lessons.filter((lesson) => {
+    const belongsToCourse =
+      form.course_id &&
+      lesson.academy_weeks?.course_id === form.course_id;
+    return belongsToCourse;
+  });
+  const filteredLessons = courseLessons.filter((lesson) => {
+    return (
+      lesson.title.toLocaleLowerCase().includes(lessonSearch.trim().toLocaleLowerCase())
+    );
+  });
+  const visibleMaterials = data.materials.filter((material) => {
+    const matchesFilter =
+      materialFilter === "all" ||
+      (materialFilter === "published" && material.published) ||
+      (materialFilter === "drafts" && !material.published);
+    const query = materialSearch.trim().toLocaleLowerCase();
+    const matchesSearch =
+      !query ||
+      [
+        material.title,
+        material.original_filename,
+        material.academy_courses?.title,
+        material.academy_lessons?.title,
+      ]
+        .filter(Boolean)
+        .some((value) => value.toLocaleLowerCase().includes(query));
+    return matchesFilter && matchesSearch;
+  });
+  const publishedCount = data.materials.filter((material) => material.published).length;
+  const draftCount = data.materials.length - publishedCount;
 
   return (
-    <div className="space-y-8">
-      <header>
-        <p className="text-sm font-bold uppercase tracking-[0.2em] text-cyan-700 dark:text-cyan-300">
-          Academy bookshelf
-        </p>
-        <h1 className="mt-2 text-3xl font-extrabold">Publish course books</h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Upload a book and publish it to its course in one step. You can publish
-          or unpublish existing books directly from the library below. Replacing
-          a file keeps its existing student link.
-        </p>
+    <div className="mx-auto max-w-6xl space-y-8 pb-8">
+      <header className="overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950 p-6 text-white shadow-lg sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">
+              Academy bookshelf
+            </p>
+            <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl">
+              Publish course books
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-slate-300 sm:text-base">
+              Add a book to a course, publish it for learners, and manage your
+              catalogue from one place. Replacing a file keeps the existing
+              student link.
+            </p>
+          </div>
+          <div className="grid min-w-52 grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+                Published
+              </p>
+              <p className="mt-2 text-3xl font-extrabold">{publishedCount}</p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+                Drafts
+              </p>
+              <p className="mt-2 text-3xl font-extrabold">{draftCount}</p>
+            </div>
+          </div>
+        </div>
       </header>
 
       {message && (
@@ -268,129 +325,214 @@ export default function AcademyAdminMaterials() {
       )}
 
       <form
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
         onSubmit={submit}
       >
-        <h2 className="text-xl font-bold">
-          {form.id ? `Editing: ${form.title}` : "Add a book to the library"}
-        </h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="label">
-            Course
-            <select
-              className="field"
-              name="course_id"
-              value={form.course_id}
-              onChange={updateField}
-            >
-              <option value="">Choose a course (optional)</option>
-              {data.courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="label">
-            Lesson
-            <select
-              className="field"
-              name="lesson_id"
-              value={form.lesson_id}
-              onChange={updateField}
-            >
-              <option value="">Course-wide book (no specific lesson)</option>
-              {data.lessons
-                .filter((lesson) => {
-                  const lessonCourseId = lesson.academy_weeks?.course_id;
-                  return !form.course_id || lessonCourseId === form.course_id;
-                })
-                .map((lesson) => (
-                <option key={lesson.id} value={lesson.id}>
-                  {lesson.title}
-                </option>
-                ))}
-            </select>
-          </label>
-          <label className="label md:col-span-2">
-            Title
-            <input
-              className="field"
-              name="title"
-              value={form.title}
-              onChange={updateField}
-              required
-            />
-          </label>
-          <label className="label md:col-span-2">
-            File
-            <input
-              ref={uploadRef}
-              className="field"
-              type="file"
-              accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.zip"
-              onChange={chooseFile}
-            />
-            <span className="text-xs text-slate-500">
-              PDF, Word, text, image or zip, up to 25 MB.
-              {form.id &&
-                " Leave empty to save the details without changing the file."}
-            </span>
-          </label>
+        <div className="border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:px-7">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">
+            {form.id ? "Update your catalogue" : "New library item"}
+          </p>
+          <h2 className="mt-1 text-xl font-extrabold sm:text-2xl">
+            {form.id ? `Editing: ${form.title}` : "Add a book to the library"}
+          </h2>
         </div>
-        <label className="flex items-center gap-3 text-sm font-semibold">
-          <input
-            name="published"
-            type="checkbox"
-            checked={form.published}
-            onChange={updateField}
-          />
-          Publish immediately after upload
-        </label>
-        <div className="flex w-fit items-center gap-3">
-          <button className="button-primary" type="submit" disabled={busy}>
-            {busy
-              ? "Working..."
-              : form.id
-                ? "Save book details"
-                : form.published
-                  ? "Upload and publish book"
-                  : "Save book as draft"}
-          </button>
-          {form.id && (
-            <button
-              className="button-secondary"
-              type="button"
-              onClick={resetForm}
-            >
-              Cancel edit
-            </button>
-          )}
+        <div className="grid gap-8 p-5 sm:p-7 lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="label">
+                Course
+                <select
+                  className="field mt-1"
+                  name="course_id"
+                  value={form.course_id}
+                  onChange={updateField}
+                >
+                  <option value="">General Academy resource</option>
+                  {data.courses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs font-normal text-slate-500">
+                  Choose a course to make this book easy for its learners to find.
+                </span>
+              </label>
+              <label className="label">
+                Lesson
+                <select
+                  className="field mt-1"
+                  name="lesson_id"
+                  value={form.lesson_id}
+                  onChange={updateField}
+                  disabled={!form.course_id}
+                >
+                  <option value="">
+                    {form.course_id
+                      ? "Course-wide book (no specific lesson)"
+                      : "Choose a course first"}
+                  </option>
+                  {filteredLessons.map((lesson) => (
+                    <option key={lesson.id} value={lesson.id}>
+                      {lesson.title}
+                    </option>
+                  ))}
+                </select>
+                {form.course_id && (
+                  <span className="mt-1 block text-xs font-normal text-slate-500">
+                    {courseLessons.length} lessons in the selected course.
+                  </span>
+                )}
+              </label>
+            </div>
+            {form.course_id && courseLessons.length > 8 && (
+              <label className="label block">
+                Find a lesson
+                <input
+                  className="field mt-1"
+                  type="search"
+                  value={lessonSearch}
+                  onChange={(event) => setLessonSearch(event.target.value)}
+                  placeholder="Search lesson titles"
+                />
+              </label>
+            )}
+            <label className="label block">
+              Book title
+              <input
+                className="field mt-1"
+                name="title"
+                value={form.title}
+                onChange={updateField}
+                placeholder="e.g. Python for Young Innovators"
+                required
+              />
+            </label>
+            <label className="label block">
+              Book file
+              <input
+                ref={uploadRef}
+                className="field mt-1"
+                type="file"
+                accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.zip"
+                onChange={chooseFile}
+              />
+              <span className="mt-1 block text-xs font-normal text-slate-500">
+                PDF, Word, text, image or zip, up to 25 MB.
+                {form.id &&
+                  " Leave empty to save the details without changing the file."}
+              </span>
+            </label>
+            {file && !replaceTarget && (
+              <p className="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-950 dark:border-cyan-900 dark:bg-cyan-950/40 dark:text-cyan-100">
+                Selected file: <strong>{file.name}</strong> · {formatBytes(file.size)}
+              </p>
+            )}
+          </div>
+
+          <aside className="flex flex-col rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/50">
+            <p className="text-sm font-bold">Publishing</p>
+            <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              Published books appear in the learner bookshelf. Drafts stay
+              private until you publish them.
+            </p>
+            <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm dark:border-slate-700 dark:bg-slate-900">
+              <input
+                className="mt-1"
+                name="published"
+                type="checkbox"
+                checked={form.published}
+                onChange={updateField}
+              />
+              <span>
+                <span className="block font-bold">Publish after upload</span>
+                <span className="mt-1 block text-xs font-normal text-slate-500">
+                  {form.published
+                    ? "Learners can open this book as soon as it is saved."
+                    : "Save this book as a draft for now."}
+                </span>
+              </span>
+            </label>
+            <div className="mt-auto flex flex-col gap-3 pt-6 sm:flex-row lg:flex-col">
+              <button
+                className="button-primary w-full justify-center"
+                type="submit"
+                disabled={busy}
+              >
+                {busy
+                  ? "Working..."
+                  : form.id
+                    ? "Save book details"
+                    : form.published
+                      ? "Upload and publish book"
+                      : "Save book as draft"}
+              </button>
+              {form.id && (
+                <button
+                  className="button-secondary w-full justify-center"
+                  type="button"
+                  onClick={resetForm}
+                >
+                  Cancel edit
+                </button>
+              )}
+            </div>
+          </aside>
         </div>
       </form>
 
-      <section className="space-y-3">
+      <section className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-sm font-bold uppercase tracking-wide text-cyan-700 dark:text-cyan-300">
               Manage your catalogue
             </p>
-            <h2 className="mt-1 text-2xl font-extrabold">Published and draft books</h2>
+            <h2 className="mt-1 text-2xl font-extrabold">Your bookshelf</h2>
           </div>
-          <span className="text-sm text-slate-500">
-            {data.materials.filter((material) => material.published).length} published ·{" "}
-            {data.materials.filter((material) => !material.published).length} drafts
-          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+          <label className="sr-only" htmlFor="book-search">
+            Search books
+          </label>
+          <input
+            id="book-search"
+            className="field"
+            type="search"
+            value={materialSearch}
+            onChange={(event) => setMaterialSearch(event.target.value)}
+            placeholder="Search by title, course, lesson, or file"
+          />
+          <label className="sr-only" htmlFor="book-status-filter">
+            Filter books by status
+          </label>
+          <select
+            id="book-status-filter"
+            className="field"
+            value={materialFilter}
+            onChange={(event) => setMaterialFilter(event.target.value)}
+          >
+            <option value="all">All books ({data.materials.length})</option>
+            <option value="published">Published ({publishedCount})</option>
+            <option value="drafts">Drafts ({draftCount})</option>
+          </select>
         </div>
         {state === "ready" && data.materials.length === 0 && (
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            No materials have been added yet.
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900">
+            <p className="font-bold">Your bookshelf is ready for its first book</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Upload a course book above to make it available to your learners.
+            </p>
+          </div>
+        )}
+        {state === "ready" && data.materials.length > 0 && visibleMaterials.length === 0 && (
+          <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            No books match those filters. Try another search or status.
           </p>
         )}
-        {data.materials.map((material) => (
+        {visibleMaterials.map((material) => (
           <div
             key={material.id}
-            className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-[150px_1fr] sm:items-center"
+            className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-[132px_minmax(0,1fr)] sm:p-5 lg:grid-cols-[150px_minmax(0,1fr)_auto] lg:items-center"
           >
             <AcademyBookCover
               title={material.title}
@@ -398,31 +540,37 @@ export default function AcademyAdminMaterials() {
               compact
             />
             <div className="min-w-0">
-              <p className="font-bold">{material.title}</p>
-              <p className="text-sm text-slate-500">
-                {material.academy_courses?.title || "No course"} ·{" "}
-                {material.academy_lessons?.title || "No lesson"}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-cyan-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-200">
+                  {material.academy_courses?.title || "General resource"}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${material.published ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200" : "bg-amber-50 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"}`}
+                >
+                  {material.published ? "Published" : "Draft"}
+                </span>
+              </div>
+              <h3 className="mt-3 text-lg font-extrabold leading-snug">
+                {material.title}
+              </h3>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                {material.academy_lessons?.title || "Available across the course"}
               </p>
-              <p className="mt-1 text-sm font-medium text-cyan-700 dark:text-cyan-300">
-                {Number(material.download_count ?? 0)}{" "}
-                {Number(material.download_count ?? 0) === 1
-                  ? "download"
-                  : "downloads"}
-              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                <span>
+                  {Number(material.download_count ?? 0)}{" "}
+                  {Number(material.download_count ?? 0) === 1 ? "download" : "downloads"}
+                </span>
+                <span>{formatBytes(material.file_size_bytes)}</span>
+                {material.replaced_at && <span>File updated</span>}
+              </div>
               <p className="mt-1 truncate text-xs text-slate-400">
-                {material.original_filename || material.storage_path} ·{" "}
-                {formatBytes(material.file_size_bytes)}
-                {material.replaced_at ? " · replaced" : ""}
+                {material.original_filename || material.storage_path}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${material.published ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"}`}
-              >
-                {material.published ? "Published" : "Draft"}
-              </span>
+            <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-1 lg:max-w-64 lg:justify-end">
               <button
-                className={material.published ? "button-secondary text-xs" : "button-primary text-xs"}
+                className={`button-primary min-w-28 justify-center text-xs ${material.published ? "bg-slate-800 hover:bg-slate-700" : ""}`}
                 type="button"
                 disabled={busy || publishingId === material.id}
                 onClick={() => togglePublished(material)}
@@ -434,7 +582,7 @@ export default function AcademyAdminMaterials() {
                     : "Publish now"}
               </button>
               <a
-                className="button-ghost text-xs"
+                className="button-secondary text-xs"
                 href="#"
                 onClick={async (event) => {
                   event.preventDefault();

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   getAcademyAssignment,
+  getActiveCourseForStudent,
   getAcademyCourseMaterials,
   getAcademyMaterialUrl,
   getSubmissionCount,
@@ -80,11 +81,12 @@ export default function AcademyAssignment() {
   useEffect(() => {
     let mounted = true;
     async function load() {
+      const activeCourse = await getActiveCourseForStudent(user.id);
       const [assignmentResult, draft] = await Promise.all([
         fetchWithOfflineFallback({
           userId: user.id,
           store: OFFLINE_STORES.assignments,
-          id,
+          id: `course:${activeCourse?.id ?? "none"}:${id}`,
           fetcher: () => getAcademyAssignment(id, user.id),
         }),
         getOfflineRecord(

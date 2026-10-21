@@ -85,7 +85,7 @@ export function invalidateAcademyCache(...prefixes) {
 
 export async function getActiveCourseForStudent(studentId) {
   if (!supabase || !studentId) return null;
-  return withAcademyCache(`active-course:${studentId}`, 5 * 60 * 1000, async () => {
+  return withAcademyCache(`active-course:${studentId}`, 30 * 1000, async () => {
     const { data: enrollmentData } = await supabase
       .from("academy_enrollments")
       .select(
@@ -1973,9 +1973,9 @@ export async function markLessonComplete(lessonId, studentId) {
 export async function getAcademyAssignments(studentId) {
   if (!supabase) return unavailable([]);
   if (!studentId) return { data: [], error: null, configured: true };
-  return withAcademyCache(`assignments:${studentId}`, 10 * 1000, async () => {
-    const activeCourse = await getActiveCourseForStudent(studentId);
-    if (!activeCourse) return { data: [], error: null, configured: true };
+  const activeCourse = await getActiveCourseForStudent(studentId);
+  if (!activeCourse) return { data: [], error: null, configured: true };
+  const loadAssignments = async () => {
     const [
       { data: assignments, error: assignmentError },
       { data: submissions, error: submissionError },
@@ -2094,7 +2094,12 @@ export async function getAcademyAssignments(studentId) {
       error: null,
       configured: true,
     };
-  });
+  };
+  return withAcademyCache(
+    `assignments:${studentId}:${activeCourse.id}`,
+    10 * 1000,
+    loadAssignments,
+  );
 }
 
 export async function getAcademyExercises(studentId, practiceSessionId = null) {
@@ -2131,11 +2136,7 @@ export async function getAcademyExercises(studentId, practiceSessionId = null) {
   };
 }
 
-export async function generateAcademyPracticeSession(
-  lessonId,
-  sessionId,
-  difficulty,
-) {
+export async function generateAcademyPracticeSession(lessonId, sessionId) {
   if (!supabase)
     return { data: null, error: new Error("Academy is not configured.") };
   const { data, error } = await supabase.functions.invoke(
@@ -2144,7 +2145,6 @@ export async function generateAcademyPracticeSession(
       body: {
         lesson_id: lessonId,
         session_id: sessionId,
-        difficulty,
       },
     },
   );
@@ -2197,7 +2197,11 @@ export async function getAcademyAssignment(id, studentId = null) {
     )
     .eq("id", id)
     .eq("is_draft", false);
-  if (activeCourse) query = query.eq("course_id", activeCourse.id);
+  if (activeCourse) {
+    query = query
+      .eq("published", true)
+      .eq("course_id", activeCourse.id);
+  }
   const { data, error } = await query.maybeSingle();
   if (error || !data || !studentId || data.academy_courses?.language !== "cpp") {
     return { data, error, configured: true };
@@ -2666,6 +2670,18 @@ function materialContentType(extension) {
   return MATERIAL_CONTENT_TYPES[extension] ?? "application/octet-stream";
 }
 
+function materialUploadError(stage, error) {
+  const status = error?.statusCode ?? error?.status;
+  const statusLabel = status ? ` (HTTP ${status})` : "";
+  const detail = String(error?.message ?? error ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  return new Error(
+    `${stage}${statusLabel}: ${detail || "The server returned no error details."}`,
+  );
+}
+
 export function validateAcademyMaterialFile(file) {
   if (!file) return { valid: false, error: "Choose a file first." };
   const extension = materialExtension(file.name);
@@ -2726,7 +2742,11 @@ export async function uploadAcademyMaterial({ file, ...details }) {
   if (!check.valid) return { data: null, error: new Error(check.error) };
 
   const uploaded = await uploadMaterialObject(file, null);
-  if (uploaded.error) return { data: null, error: uploaded.error };
+  if (uploaded.error)
+    return {
+      data: null,
+      error: materialUploadError("File storage upload failed", uploaded.error),
+    };
 
   const { data, error } = await supabase.rpc("academy_register_material_file", {
     p_course_id: details.course_id || null,
@@ -2742,7 +2762,13 @@ export async function uploadAcademyMaterial({ file, ...details }) {
   // Do not leave an orphan in the bucket if the row could not be created.
   if (error) {
     await supabase.storage.from(MATERIAL_BUCKET).remove([uploaded.data.path]);
-    return { data: null, error };
+    return {
+      data: null,
+      error: materialUploadError(
+        "The file uploaded, but saving its book record failed",
+        error,
+      ),
+    };
   }
   return { data, error: null };
 }
@@ -2767,7 +2793,11 @@ export async function replaceAcademyMaterialFile(materialId, file) {
     return { data: null, error: new Error("That material no longer exists.") };
 
   const uploaded = await uploadMaterialObject(file, materialId);
-  if (uploaded.error) return { data: null, error: uploaded.error };
+  if (uploaded.error)
+    return {
+      data: null,
+      error: materialUploadError("Replacement file storage upload failed", uploaded.error),
+    };
 
   const { data, error } = await supabase.rpc("academy_register_material_file", {
     p_course_id: current.course_id,
@@ -2782,7 +2812,13 @@ export async function replaceAcademyMaterialFile(materialId, file) {
 
   if (error) {
     await supabase.storage.from(MATERIAL_BUCKET).remove([uploaded.data.path]);
-    return { data: null, error };
+    return {
+      data: null,
+      error: materialUploadError(
+        "The replacement uploaded, but saving its book record failed",
+        error,
+      ),
+    };
   }
 
   // Only now is the previous file unreferenced.

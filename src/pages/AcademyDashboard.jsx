@@ -8,6 +8,7 @@ import {
   getAcademyProgress,
   getAcademyStudentHome,
   getAcademyStudentOverview,
+  getActiveCourseForStudent,
 } from "../lib/academy";
 import ProgressBar from "../components/academy/ProgressBar";
 import NetworkRescue from "../components/academy/NetworkRescue";
@@ -63,12 +64,22 @@ export default function AcademyDashboard() {
       OFFLINE_STORES.progress,
       "summary",
     );
-    loadSection(
-      "assignments",
-      () => getAcademyAssignments(user.id),
-      (data) => setAssignments(data ?? []),
-      OFFLINE_STORES.assignments,
-    );
+    getActiveCourseForStudent(user.id)
+      .then((course) => {
+        if (cancelled) return;
+        loadSection(
+          "assignments",
+          () => getAcademyAssignments(user.id),
+          (data) => setAssignments(data ?? []),
+          OFFLINE_STORES.assignments,
+          `course:${course?.id ?? "none"}`,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSectionState((current) => ({ ...current, assignments: "error" }));
+        }
+      });
     loadSection(
       "exams",
       getAcademyAvailableExams,

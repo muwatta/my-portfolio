@@ -7,6 +7,7 @@ const { supabase } = vi.hoisted(() => ({
 vi.mock("../lib/supabase", () => ({ supabase }));
 
 const { getAcademyAssignments } = await import("../lib/academy");
+let assignmentQuery;
 
 function queryFor(result) {
   const promise = Promise.resolve(result);
@@ -25,6 +26,7 @@ function queryFor(result) {
 describe("C++ assignment marks and progression", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    assignmentQuery = null;
     supabase.from.mockImplementation((table) => {
       if (table === "academy_enrollments") {
         return queryFor({
@@ -38,7 +40,7 @@ describe("C++ assignment marks and progression", () => {
         });
       }
       if (table === "academy_assignments") {
-        return queryFor({
+        assignmentQuery = queryFor({
           data: [
             {
               id: "week-one",
@@ -61,6 +63,7 @@ describe("C++ assignment marks and progression", () => {
           ],
           error: null,
         });
+        return assignmentQuery;
       }
       if (table === "academy_submissions") {
         return queryFor({
@@ -113,6 +116,11 @@ describe("C++ assignment marks and progression", () => {
     expect(result.data[2].locked).toBe(true);
     expect(result.data[0].latest_submission_status).toBe("graded");
     expect(result.data[1].latest_submission_status).toBe("submitted");
+    expect(assignmentQuery.eq).toHaveBeenCalledWith(
+      "course_id",
+      "cpp-course",
+    );
+    expect(assignmentQuery.eq).toHaveBeenCalledWith("published", true);
   });
 
   it("deduplicates identical weekly tasks and prefers the lesson-linked copy", async () => {
@@ -147,7 +155,8 @@ describe("C++ assignment marks and progression", () => {
         });
       }
       if (table === "academy_assignments") {
-        return queryFor({ data: [duplicate, canonical], error: null });
+        assignmentQuery = queryFor({ data: [duplicate, canonical], error: null });
+        return assignmentQuery;
       }
       if (table === "academy_submissions") {
         return queryFor({ data: [], error: null });

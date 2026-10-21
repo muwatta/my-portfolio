@@ -41,13 +41,14 @@ describe("prepared practice session generation", () => {
     expect(generator).not.toContain("input_file");
   });
 
-  it("keeps each selected practice level within the lesson's published difficulty and learning content", () => {
+  it("builds a fixed mixed-difficulty practice set grounded in the lesson", () => {
     expect(generator).toContain('const PRACTICE_DIFFICULTIES = ["easy", "intermediate", "hard"]');
     expect(generator).toContain("difficultyMatches(question.difficulty, difficulty)");
-    expect(generator).toContain(
-      "questionsMatchDifficulty(existingQuestions.data, requestedDifficulty)",
-    );
-    expect(generator).toContain("STORED_DIFFICULTY[difficulty]");
+    expect(generator).toContain('const PRACTICE_DIFFICULTY_MIX: PracticeDifficulty[] = [');
+    expect(generator).toContain('"Create exactly five distinct questions: two easy, two intermediate, and one hard.');
+    expect(generator).toContain("questionsMatchDifficultyMix(racedQuestions.data)");
+    expect(generator).toContain("selectMixedQuestionSet(eligibleQuestions)");
+    expect(generator).toContain("difficulty: STORED_DIFFICULTY[question.difficulty]");
     expect(generator).toContain(
       "Never introduce concepts, vocabulary, syntax, tools, or multi-step reasoning that are not explicitly taught in this lesson.",
     );

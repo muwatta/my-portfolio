@@ -103,7 +103,12 @@ export default function DownloadedCourseManager({ course, week }) {
         cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.progress, "overview", overviewResult.data ?? null),
         cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.lessons, "list:lessons", lessonsResult.data ?? []),
         cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.exercises, "list:exercises", exercisesResult.data ?? []),
-        cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.assignments, "list:assignments", assignments),
+        cacheAcademySnapshot(
+          userIdForDownload,
+          OFFLINE_STORES.assignments,
+          `course:${course.id}`,
+          assignments,
+        ),
         cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.materials, "list:materials", materialsResult.data ?? []),
         ...payload.lessons.map((lesson) =>
           cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.lessons, lesson.id, lesson),
@@ -112,7 +117,12 @@ export default function DownloadedCourseManager({ course, week }) {
           cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.exercises, exercise.id, exercise),
         ),
         ...payload.assignments.map((assignment) =>
-          cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.assignments, assignment.id, assignment),
+          cacheAcademySnapshot(
+            userIdForDownload,
+            OFFLINE_STORES.assignments,
+            `course:${course.id}:${assignment.id}`,
+            assignment,
+          ),
         ),
         cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.metadata, `download:${id}`, {
            sizeBytes: bytesFor(payload),

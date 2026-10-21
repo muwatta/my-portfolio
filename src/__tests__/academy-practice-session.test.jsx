@@ -200,32 +200,20 @@ describe("AcademyPractice saved session", () => {
     expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
       "lesson-1",
       expect.any(String),
-      "easy",
     );
     expect(api.getAcademyExercises).not.toHaveBeenCalled();
   });
 
-  it("lets students choose a harder level while keeping the practice tied to the lesson", async () => {
-    renderPractice();
+  it("automatically mixes practice difficulty without showing a level chooser", async () => {
+    renderPractice("/academy/practice?lesson=lesson-1");
     await screen.findByRole("radio", { name: "true" });
 
-    const easySession = api.generateAcademyPracticeSession.mock.calls[0][1];
-    fireEvent.click(screen.getByRole("radio", { name: /^Hard/ }));
-
-    await waitFor(() => {
-      expect(api.generateAcademyPracticeSession).toHaveBeenLastCalledWith(
-        "lesson-1",
-        expect.any(String),
-        "hard",
-      );
-    });
-    expect(api.generateAcademyPracticeSession.mock.calls.at(-1)[1]).not.toBe(
-      easySession,
+    expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
+      "lesson-1",
+      expect.any(String),
     );
-    expect(screen.getByRole("radio", { name: /^Hard/ })).toBeChecked();
-    expect(
-      screen.getByText(/Every level stays within this lesson/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/mixes easy, intermediate, and hard questions/)).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /^Easy|^Intermediate|^Hard/ })).not.toBeInTheDocument();
   });
 
   it("continues loading saved sessions from links created before difficulty levels existed", async () => {
@@ -235,9 +223,8 @@ describe("AcademyPractice saved session", () => {
     expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
       "lesson-1",
       SESSION_ID,
-      undefined,
     );
-    expect(screen.getByText(/Choose a level to start a new set/)).toBeInTheDocument();
+    expect(screen.getByText(/mixes easy, intermediate, and hard questions/)).toBeInTheDocument();
   });
 
   it("shows the generation error instead of reporting an empty question bank", async () => {
@@ -268,7 +255,6 @@ describe("AcademyPractice saved session", () => {
     expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
       "lesson-1",
       SESSION_ID,
-      "easy",
     );
   });
 
@@ -294,7 +280,6 @@ describe("AcademyPractice saved session", () => {
     expect(api.generateAcademyPracticeSession).toHaveBeenCalledWith(
       "lesson-1",
       SESSION_ID,
-      "easy",
     );
   });
 

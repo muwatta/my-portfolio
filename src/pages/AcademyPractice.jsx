@@ -42,6 +42,8 @@ const DIFFICULTY_LABELS = {
   challenge: "Hard",
   advanced: "Hard",
 };
+const DIFFICULTY_MIX_DESCRIPTION =
+  "Each set mixes easy, intermediate, and hard questions from this lesson.";
 
 export default function AcademyPractice() {
   const { user } = useAcademyAuth();
@@ -49,14 +51,6 @@ export default function AcademyPractice() {
   const navigate = useNavigate();
   const selectedLessonId = searchParams.get("lesson");
   const practiceSessionId = searchParams.get("session");
-  const requestedDifficulty = searchParams.get("level");
-  const selectedDifficulty = ["easy", "intermediate", "hard"].includes(
-    requestedDifficulty,
-  )
-    ? requestedDifficulty
-    : practiceSessionId
-      ? null
-      : "easy";
   const [exercises, setExercises] = useState([]);
   const [state, setState] = useState("loading");
   const [loadError, setLoadError] = useState(null);
@@ -109,32 +103,16 @@ export default function AcademyPractice() {
 
   useEffect(() => {
     if (!selectedLessonId) return;
-    const hasDifficulty = ["easy", "intermediate", "hard"].includes(
-      searchParams.get("level"),
+    if (practiceSessionId && !searchParams.has("level")) return;
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("level");
+        if (!next.has("session")) next.set("session", makeSessionId());
+        return next;
+      },
+      { replace: true },
     );
-    if (!hasDifficulty && !practiceSessionId) {
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.set("level", "easy");
-          return next;
-        },
-        { replace: true },
-      );
-      return;
-    }
-    if (!practiceSessionId) {
-      if (!hasDifficulty) return;
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.set("session", makeSessionId());
-          return next;
-        },
-        { replace: true },
-      );
-      return;
-    }
   }, [practiceSessionId, searchParams, selectedLessonId, setSearchParams]);
 
   useEffect(() => {
@@ -167,7 +145,6 @@ export default function AcademyPractice() {
             const session = await generateAcademyPracticeSession(
               selectedLessonId,
               practiceSessionId,
-              selectedDifficulty ?? undefined,
             );
             if (session.error) {
               return { data: null, error: session.error, configured: true };
@@ -230,20 +207,9 @@ export default function AcademyPractice() {
     draftKey,
     practiceSessionId,
     reloadToken,
-    selectedDifficulty,
     selectedLessonId,
     user.id,
   ]);
-
-  function changeDifficulty(difficulty) {
-    if (difficulty === selectedDifficulty) return;
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set("level", difficulty);
-      next.set("session", makeSessionId());
-      return next;
-    });
-  }
 
   useEffect(() => {
     if (!selectedLessonId || loadedDraftKey !== draftKey) return undefined;
@@ -436,56 +402,9 @@ export default function AcademyPractice() {
         </p>
       </header>
       {selectedLessonId && (
-        <fieldset className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <legend className="px-2 text-sm font-bold">Choose your practice level</legend>
-          <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
-            {selectedDifficulty
-              ? "Every level stays within this lesson. Harder questions apply ideas you have already learned; they do not add new concepts."
-              : "This is a saved practice session. Choose a level to start a new set; every level stays within the lesson."}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              {
-                value: "easy",
-                label: "Easy",
-                description: "Recognise and explain a concept from the lesson.",
-              },
-              {
-                value: "intermediate",
-                label: "Intermediate",
-                description: "Apply a taught concept to a familiar example.",
-              },
-              {
-                value: "hard",
-                label: "Hard",
-                description: "Reason through or combine taught ideas only.",
-              },
-            ].map((level) => (
-              <label
-                key={level.value}
-                className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${
-                  selectedDifficulty === level.value
-                    ? "border-blue-500 bg-blue-50 dark:bg-blue-950/40"
-                    : "border-slate-200 dark:border-slate-700"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="practice-level"
-                  value={level.value}
-                  checked={selectedDifficulty === level.value}
-                  onChange={() => changeDifficulty(level.value)}
-                />
-                <span>
-                  <span className="block font-semibold">{level.label}</span>
-                  <span className="mt-1 block text-sm text-slate-600 dark:text-slate-300">
-                    {level.description}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+          {DIFFICULTY_MIX_DESCRIPTION}
+        </p>
       )}
       {offline && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
