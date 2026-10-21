@@ -38,6 +38,10 @@ const MATERIAL_RPC = "academy_register_material_file";
 const materialRpcOverloadFix = read(
   "20261436000000_academy_material_rpc_overload_fix.sql",
 );
+const materialRpcV2 = read(
+  "20261437000000_academy_material_registration_rpc_v2.sql",
+);
+const lib = readFileSync("src/lib/academy.js", "utf8");
 
 // The migration that *registers* a file, which is the earliest one that inserts
 // it, not the most recent that mentions it. Later migrations list earlier files in
@@ -109,6 +113,21 @@ describe("material registration RPC has one unambiguous file-size signature", ()
       /create or replace function public\.academy_register_material_file\([\s\S]*?p_file_size_bytes bigint/,
     );
     expect(materialRpcOverloadFix).toMatch(/notify pgrst, 'reload schema'/);
+  });
+
+  it("uses a uniquely named RPC for registration and replacement", () => {
+    expect(materialRpcV2).toMatch(
+      /create or replace function public\.academy_register_material_file_v2\([\s\S]*?p_file_size_bytes bigint/,
+    );
+    expect(materialRpcV2).toMatch(
+      /select public\.academy_register_material_file\([\s\S]*?p_file_size_bytes::bigint/,
+    );
+    expect(materialRpcV2).toMatch(
+      /grant execute on function public\.academy_register_material_file_v2[\s\S]*?to authenticated/,
+    );
+    expect(materialRpcV2).toMatch(/notify pgrst, 'reload schema'/);
+    expect(lib).toContain('rpc("academy_register_material_file_v2"');
+    expect(lib).not.toContain('rpc("academy_register_material_file",');
   });
 });
 

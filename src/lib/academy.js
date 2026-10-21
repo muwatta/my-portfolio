@@ -2748,7 +2748,7 @@ export async function uploadAcademyMaterial({ file, ...details }) {
       error: materialUploadError("File storage upload failed", uploaded.error),
     };
 
-  const { data, error } = await supabase.rpc("academy_register_material_file", {
+  const { data, error } = await supabase.rpc("academy_register_material_file_v2", {
     p_course_id: details.course_id || null,
     p_lesson_id: details.lesson_id || null,
     p_title: String(details.title ?? "").trim(),
@@ -2799,7 +2799,7 @@ export async function replaceAcademyMaterialFile(materialId, file) {
       error: materialUploadError("Replacement file storage upload failed", uploaded.error),
     };
 
-  const { data, error } = await supabase.rpc("academy_register_material_file", {
+  const { data, error } = await supabase.rpc("academy_register_material_file_v2", {
     p_course_id: current.course_id,
     p_lesson_id: current.lesson_id,
     p_title: current.title,
