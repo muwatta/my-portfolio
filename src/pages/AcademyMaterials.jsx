@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { FiBookOpen, FiDownload, FiSearch, FiTrendingUp } from "react-icons/fi";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import {
   getAcademyCourseMaterials,
@@ -14,6 +15,7 @@ import {
 } from "../lib/offlineStore";
 import { fetchWithOfflineFallback } from "../lib/academyOffline";
 import AcademyConnectionState from "../components/academy/AcademyConnectionState";
+import AcademyBookCover from "../components/academy/AcademyBookCover";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
 import { settle } from "../lib/settle";
 
@@ -36,8 +38,39 @@ export default function AcademyMaterials() {
   const [downloading, setDownloading] = useState("");
   const [downloadError, setDownloadError] = useState("");
   const [downloadMessage, setDownloadMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [selectedCourse, setSelectedCourse] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
   const network = useNetworkStatus();
   const [reloadToken, setReloadToken] = useState(0);
+  const courses = useMemo(() => {
+    const uniqueCourses = new Map();
+    materials.forEach((material) => {
+      if (material.course_id && material.academy_courses?.title) {
+        uniqueCourses.set(material.course_id, material.academy_courses.title);
+      }
+    });
+    return [...uniqueCourses.entries()].map(([id, title]) => ({ id, title }));
+  }, [materials]);
+  const filteredMaterials = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return materials
+      .filter((material) => {
+        const matchesCourse =
+          selectedCourse === "all" || material.course_id === selectedCourse;
+        const matchesSearch =
+          !query ||
+          `${material.title} ${material.academy_courses?.title ?? ""} ${fileName(material)}`
+            .toLowerCase()
+            .includes(query);
+        return matchesCourse && matchesSearch;
+      })
+      .sort((a, b) =>
+        sortBy === "popular"
+          ? Number(b.download_count ?? 0) - Number(a.download_count ?? 0)
+          : new Date(b.created_at ?? 0) - new Date(a.created_at ?? 0),
+      );
+  }, [materials, search, selectedCourse, sortBy]);
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -180,15 +213,27 @@ export default function AcademyMaterials() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-600 dark:text-cyan-300">
-          Course resources
+      <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-900 p-7 text-white shadow-xl sm:p-10">
+        <p className="text-sm font-bold uppercase tracking-[0.2em] text-cyan-300">
+          Algorise digital library
         </p>
-        <h1 className="mt-2 text-3xl font-bold">Materials</h1>
-        <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">
-          Downloadable course books and manuals. Files open right in your
-          browser and can be saved to your device.
-        </p>
+        <div className="mt-4 grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
+          <div>
+            <h1 className="text-3xl font-extrabold sm:text-4xl">
+              A bookshelf for your next big idea.
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200 sm:text-base">
+              Browse course books and practical guides, open them in your
+              browser, or save them for offline learning.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+            <FiBookOpen aria-hidden="true" className="h-6 w-6 text-cyan-300" />
+            <span className="text-sm font-semibold">
+              {materials.length} {materials.length === 1 ? "book" : "books"} in your library
+            </span>
+          </div>
+        </div>
       </header>
       {!navigator.onLine && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
@@ -207,6 +252,56 @@ export default function AcademyMaterials() {
         >
           {downloadMessage}
         </p>
+      )}
+      {state === "ready" && materials.length > 0 && (
+        <section className="space-y-4" aria-label="Search and browse books">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <label className="relative flex-1">
+              <span className="sr-only">Search books</span>
+              <FiSearch
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                className="field rounded-full py-3 pl-12"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search titles, courses, and file names"
+              />
+            </label>
+            <label className="sr-only" htmlFor="academy-material-sort">
+              Sort books
+            </label>
+            <select
+              id="academy-material-sort"
+              className="field rounded-full sm:w-52"
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value)}
+            >
+              <option value="newest">Recently added</option>
+              <option value="popular">Most downloaded</option>
+            </select>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-2" aria-label="Filter books by course">
+            {[
+              { id: "all", title: "All books" },
+              ...courses,
+            ].map((course) => {
+              const selected = selectedCourse === course.id;
+              return (
+                <button
+                  key={course.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setSelectedCourse(course.id)}
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${selected ? "bg-slate-900 text-white dark:bg-cyan-400 dark:text-slate-950" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-cyan-400 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700"}`}
+                >
+                  {course.title}
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
       {state === "loading" && (
         <AcademyConnectionState loading title="" description="" showChallenge={false} />
@@ -240,59 +335,85 @@ export default function AcademyMaterials() {
           }
         />
       )}
-      {materials.length > 0 && (
-        <ul className="grid gap-4 md:grid-cols-2">
-          {materials.map((material) => {
+      {materials.length > 0 && filteredMaterials.length === 0 && (
+        <p className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          No books match that search. Try another title or course.
+        </p>
+      )}
+      {filteredMaterials.length > 0 && (
+        <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          {filteredMaterials.map((material) => {
             const url = urls[material.id];
+            const courseTitle = material.academy_courses?.title || "Academy course book";
+            const downloads = Number(material.download_count ?? 0);
             return (
               <li
                 key={material.id}
-                className="flex flex-col justify-between gap-4 border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900"
               >
-                <div>
-                  <p className="font-bold">{material.title}</p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {material.academy_courses?.title
-                      ? material.academy_courses.title
-                      : material.lesson_id
-                        ? "Lesson resource"
-                        : "Course book"}{" "}
-                    · {formatBytes(material.file_size_bytes)}
-                  </p>
+                <div className="grid grid-cols-[38%_1fr] gap-4 p-4">
+                  <AcademyBookCover
+                    title={material.title}
+                    subtitle={courseTitle}
+                    compact
+                  />
+                  <div className="flex min-w-0 flex-col py-1">
+                    <p className="text-xs font-bold uppercase tracking-wide text-cyan-700 dark:text-cyan-300">
+                      {material.lesson_id ? "Lesson guide" : "Course book"}
+                    </p>
+                    <h2 className="mt-2 line-clamp-3 text-lg font-extrabold leading-snug text-slate-900 dark:text-white">
+                      {material.title}
+                    </h2>
+                    <p className="mt-2 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">
+                      {courseTitle}
+                    </p>
+                    <div className="mt-auto pt-4 text-xs text-slate-500">
+                      <p>{formatBytes(material.file_size_bytes) || "Digital edition"}</p>
+                      <p className="mt-1 inline-flex items-center gap-1">
+                        <FiTrendingUp aria-hidden="true" />
+                        {downloads} {downloads === 1 ? "download" : "downloads"}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                {url ? (
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      className="button-primary w-fit"
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Open
-                    </a>
-                    <button
-                      type="button"
-                      className="button-secondary"
-                      onClick={() => downloadMaterial(material)}
-                      disabled={downloading === material.id}
-                    >
-                      {downloading === material.id ? "Downloading..." : "Download"}
-                    </button>
-                    {downloaded[material.id] && (
+                <div className="flex flex-wrap gap-2 border-t border-slate-100 px-4 py-4 dark:border-slate-800">
+                  {url ? (
+                    <>
+                      <a
+                        className="button-primary inline-flex flex-1 items-center justify-center gap-2"
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <FiBookOpen aria-hidden="true" />
+                        Read book
+                      </a>
                       <button
                         type="button"
-                        className="button-secondary"
+                        aria-label={`Download ${material.title}`}
+                        className="button-secondary inline-flex items-center justify-center gap-2"
+                        onClick={() => downloadMaterial(material)}
+                        disabled={downloading === material.id}
+                      >
+                        <FiDownload aria-hidden="true" />
+                        {downloading === material.id ? "Saving..." : "Download"}
+                      </button>
+                      {downloaded[material.id] && (
+                      <button
+                        type="button"
+                        className="button-secondary w-full"
                         onClick={() => removeMaterial(material)}
                       >
                         Remove offline copy
                       </button>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-sm text-slate-500" role="status">
-                    Preparing download link...
-                  </p>
-                )}
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm text-slate-500" role="status">
+                      Preparing secure book link...
+                    </p>
+                  )}
+                </div>
               </li>
             );
           })}

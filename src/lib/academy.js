@@ -1209,7 +1209,7 @@ export async function getAcademyCourseMaterials(courseId) {
     let query = supabase
       .from("academy_materials")
       .select(
-        "id, course_id, lesson_id, title, storage_path, storage_kind, original_filename, mime_type, file_size_bytes, created_at, academy_courses!academy_materials_course_id_fkey(title)",
+        "id, course_id, lesson_id, title, storage_path, storage_kind, original_filename, mime_type, file_size_bytes, download_count, created_at, academy_courses!academy_materials_course_id_fkey(title)",
       )
       .eq("published", true)
       .order("created_at", { ascending: false });

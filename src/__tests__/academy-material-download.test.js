@@ -97,6 +97,29 @@ describe("student downloads are reliable and visible to administrators", () => {
     expect(page).toMatch(/link\.download = fileName\(material\)/);
   });
 
+  describe("the course library feels like an ebook shop", () => {
+    it("shows search, course filters, and useful catalogue sorting", () => {
+      expect(page).toMatch(/Search and browse books/);
+      expect(page).toMatch(/Search titles, courses, and file names/);
+      expect(page).toMatch(/Filter books by course/);
+      expect(page).toMatch(/Most downloaded/);
+    });
+
+    it("presents materials as ebook cards with read and download actions", () => {
+      expect(page).toMatch(/AcademyBookCover/);
+      expect(page).toMatch(/Read book/);
+      expect(page).toMatch(/Download \$\{material\.title\}/);
+      expect(page).toMatch(/download_count/);
+    });
+
+    it("lets the administrator publish in one upload or with a catalogue action", () => {
+      expect(admin).toMatch(/published: true/);
+      expect(admin).toMatch(/Upload and publish book/);
+      expect(admin).toMatch(/Publish now/);
+      expect(admin).toMatch(/togglePublished\(material\)/);
+    });
+  });
+
   it("records a count only after a successful file transfer", () => {
     expect(page.indexOf("link.click()")).toBeLessThan(
       page.indexOf("recordAcademyMaterialDownload(material.id)"),

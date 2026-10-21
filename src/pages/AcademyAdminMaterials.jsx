@@ -9,6 +9,7 @@ import {
   validateAcademyMaterialFile,
 } from "../lib/academy";
 import { friendlyError } from "../lib/utils";
+import AcademyBookCover from "../components/academy/AcademyBookCover";
 
 const emptyMaterial = {
   id: "",
@@ -18,7 +19,7 @@ const emptyMaterial = {
   storage_path: "",
   mime_type: "application/pdf",
   file_size_bytes: 0,
-  published: false,
+  published: true,
 };
 
 function formatBytes(bytes) {
@@ -43,6 +44,7 @@ export default function AcademyAdminMaterials() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [publishingId, setPublishingId] = useState("");
   const uploadRef = useRef(null);
   const replaceRef = useRef(null);
 
@@ -179,6 +181,40 @@ export default function AcademyAdminMaterials() {
     await load();
   }
 
+  async function togglePublished(material) {
+    setError("");
+    setMessage("");
+    setPublishingId(material.id);
+    try {
+      const result = await saveAcademyMaterial({
+        ...material,
+        published: !material.published,
+      });
+      if (result.error) {
+        setError(
+          friendlyError(
+            result.error,
+            `The book could not be ${material.published ? "unpublished" : "published"}.`,
+          ),
+        );
+        return;
+      }
+      setMessage(
+        `${material.title} ${material.published ? "unpublished" : "published"} successfully.`,
+      );
+      await load();
+    } catch (thrown) {
+      setError(
+        friendlyError(
+          thrown,
+          `The book could not be ${material.published ? "unpublished" : "published"}.`,
+        ),
+      );
+    } finally {
+      setPublishingId("");
+    }
+  }
+
   function chooseFile(event) {
     const chosen = event.target.files?.[0] ?? null;
     setError("");
@@ -209,11 +245,14 @@ export default function AcademyAdminMaterials() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-2xl font-bold">Course materials</h1>
+        <p className="text-sm font-bold uppercase tracking-[0.2em] text-cyan-700 dark:text-cyan-300">
+          Academy bookshelf
+        </p>
+        <h1 className="mt-2 text-3xl font-extrabold">Publish course books</h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Upload a file, replace the file on an existing material, or delete one.
-          Replacing a file keeps the material link, so students who already opened
-          it are not sent to a missing file.
+          Upload a book and publish it to its course in one step. You can publish
+          or unpublish existing books directly from the library below. Replacing
+          a file keeps its existing student link.
         </p>
       </header>
 
@@ -233,7 +272,7 @@ export default function AcademyAdminMaterials() {
         onSubmit={submit}
       >
         <h2 className="text-xl font-bold">
-          {form.id ? `Editing: ${form.title}` : "Upload a new material"}
+          {form.id ? `Editing: ${form.title}` : "Add a book to the library"}
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="label">
@@ -244,7 +283,7 @@ export default function AcademyAdminMaterials() {
               value={form.course_id}
               onChange={updateField}
             >
-              <option value="">No course</option>
+              <option value="">Choose a course (optional)</option>
               {data.courses.map((course) => (
                 <option key={course.id} value={course.id}>
                   {course.title}
@@ -260,12 +299,17 @@ export default function AcademyAdminMaterials() {
               value={form.lesson_id}
               onChange={updateField}
             >
-              <option value="">No lesson</option>
-              {data.lessons.map((lesson) => (
+              <option value="">Course-wide book (no specific lesson)</option>
+              {data.lessons
+                .filter((lesson) => {
+                  const lessonCourseId = lesson.academy_weeks?.course_id;
+                  return !form.course_id || lessonCourseId === form.course_id;
+                })
+                .map((lesson) => (
                 <option key={lesson.id} value={lesson.id}>
                   {lesson.title}
                 </option>
-              ))}
+                ))}
             </select>
           </label>
           <label className="label md:col-span-2">
@@ -301,11 +345,17 @@ export default function AcademyAdminMaterials() {
             checked={form.published}
             onChange={updateField}
           />
-          Publish this material
+          Publish immediately after upload
         </label>
         <div className="flex w-fit items-center gap-3">
           <button className="button-primary" type="submit" disabled={busy}>
-            {busy ? "Working..." : form.id ? "Save material" : "Upload material"}
+            {busy
+              ? "Working..."
+              : form.id
+                ? "Save book details"
+                : form.published
+                  ? "Upload and publish book"
+                  : "Save book as draft"}
           </button>
           {form.id && (
             <button
@@ -320,7 +370,18 @@ export default function AcademyAdminMaterials() {
       </form>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-bold">Existing materials</h2>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold uppercase tracking-wide text-cyan-700 dark:text-cyan-300">
+              Manage your catalogue
+            </p>
+            <h2 className="mt-1 text-2xl font-extrabold">Published and draft books</h2>
+          </div>
+          <span className="text-sm text-slate-500">
+            {data.materials.filter((material) => material.published).length} published ·{" "}
+            {data.materials.filter((material) => !material.published).length} drafts
+          </span>
+        </div>
         {state === "ready" && data.materials.length === 0 && (
           <p className="text-sm text-slate-600 dark:text-slate-300">
             No materials have been added yet.
@@ -329,8 +390,13 @@ export default function AcademyAdminMaterials() {
         {data.materials.map((material) => (
           <div
             key={material.id}
-            className="flex flex-wrap items-center justify-between gap-4 border-l-4 border-cyan-400 bg-white p-5 shadow-sm dark:bg-slate-900"
+            className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-[150px_1fr] sm:items-center"
           >
+            <AcademyBookCover
+              title={material.title}
+              subtitle={material.academy_courses?.title || "General Academy resource"}
+              compact
+            />
             <div className="min-w-0">
               <p className="font-bold">{material.title}</p>
               <p className="text-sm text-slate-500">
@@ -350,9 +416,23 @@ export default function AcademyAdminMaterials() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm font-semibold">
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold ${material.published ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"}`}
+              >
                 {material.published ? "Published" : "Draft"}
               </span>
+              <button
+                className={material.published ? "button-secondary text-xs" : "button-primary text-xs"}
+                type="button"
+                disabled={busy || publishingId === material.id}
+                onClick={() => togglePublished(material)}
+              >
+                {publishingId === material.id
+                  ? "Saving..."
+                  : material.published
+                    ? "Unpublish"
+                    : "Publish now"}
+              </button>
               <a
                 className="button-ghost text-xs"
                 href="#"
