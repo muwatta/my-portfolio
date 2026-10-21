@@ -4,6 +4,7 @@ import {
   getAcademyAdminAccess,
   setAcademyGrader,
   setAcademySchoolAdmin,
+  setAcademyTeacherSignupSchool,
   setAcademyUserRole,
 } from "../lib/academy";
 import { friendlyError } from "../lib/utils";
@@ -17,6 +18,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
     profiles: [],
     graders: [],
     schoolAdmins: [],
+    teacherSchools: [],
     schools: [],
   });
   const [state, setState] = useState("loading");
@@ -30,6 +32,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
         profiles: [],
         graders: [],
         schoolAdmins: [],
+        teacherSchools: [],
         schools: [],
       },
     );
@@ -43,6 +46,19 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
     const { error } = await setAcademySchoolAdmin(userId, schoolId);
     setMessage(
       friendlyError(error, schoolId ? "School administrator assigned." : "School administrator access removed."),
+    );
+    if (!error) await load();
+  }
+
+  async function changeTeacherSchool(userId, schoolId) {
+    const { error } = await setAcademyTeacherSignupSchool(userId, schoolId);
+    setMessage(
+      friendlyError(
+        error,
+        schoolId
+          ? "Teacher signup review school assigned."
+          : "Teacher signup review access removed.",
+      ),
     );
     if (!error) await load();
   }
@@ -63,6 +79,9 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
   const schoolByAdmin = new Map(
     data.schoolAdmins.map((admin) => [admin.user_id, admin.school_id]),
   );
+  const schoolByTeacher = new Map(
+    data.teacherSchools.map((teacher) => [teacher.user_id, teacher.school_id]),
+  );
 
   return (
     <div className="space-y-8">
@@ -76,6 +95,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
         <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">
           Manage Academy roles, grading privileges, and school-scoped access.
           School viewers see and support students at one assigned school;
+          assigned teachers can review student signup requests for one school;
           grading editors can review and publish submissions across schools.
           Only you can change these permissions or access the all-school dashboard.
         </p>
@@ -200,6 +220,35 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                     ))}
                   </select>
                 </label>
+                {profile.role === "teacher" && (
+                  <label className="label mt-4 block">
+                    Student signup review school
+                    <select
+                      className="field mt-1"
+                      value={schoolByTeacher.get(profile.id) || ""}
+                      aria-label={`Student signup review school for ${name}`}
+                      disabled={isPrimaryAdmin}
+                      onChange={(event) =>
+                        changeTeacherSchool(profile.id, event.target.value)
+                      }
+                    >
+                      <option value="">No signup review access</option>
+                      {data.schools.map((school) => (
+                        <option
+                          key={school.id}
+                          value={school.id}
+                          disabled={!school.is_active}
+                        >
+                          {school.name} · {school.city}, {school.state}
+                          {!school.is_active ? " (inactive)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="mt-1 block text-xs text-slate-500">
+                      Teachers can review signup requests for this school only.
+                    </span>
+                  </label>
+                )}
               </article>
             );
           })}
@@ -217,6 +266,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                 <th className="px-5 py-4">Academy role</th>
                 <th className="px-5 py-4">Grading editor</th>
                 <th className="px-5 py-4">School viewer</th>
+                <th className="px-5 py-4">Signup review school</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -290,6 +340,33 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                           </option>
                         ))}
                       </select>
+                    </td>
+                    <td className="px-5 py-4">
+                      {profile.role === "teacher" ? (
+                        <select
+                          className="field min-w-48"
+                          value={schoolByTeacher.get(profile.id) || ""}
+                          aria-label={`Student signup review school for ${profile.display_name || "this user"}`}
+                          disabled={isPrimaryAdmin}
+                          onChange={(event) =>
+                            changeTeacherSchool(profile.id, event.target.value)
+                          }
+                        >
+                          <option value="">No signup review access</option>
+                          {data.schools.map((school) => (
+                            <option
+                              key={school.id}
+                              value={school.id}
+                              disabled={!school.is_active}
+                            >
+                              {school.name} · {school.city}, {school.state}
+                              {!school.is_active ? " (inactive)" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-slate-400">Not a teacher</span>
+                      )}
                     </td>
                   </tr>
                 );

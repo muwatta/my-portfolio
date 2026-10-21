@@ -133,6 +133,9 @@ const AcademyAdminContent = lazy(
   () => import("./pages/AcademyAdminContent"),
 );
 const AcademyAdminStudents = lazy(() => import("./pages/AcademyAdminStudents"));
+const AcademyTeacherSignups = lazy(
+  () => import("./pages/AcademyTeacherSignups"),
+);
 const AcademyAdminRegistrations = lazy(
   () => import("./pages/AcademyAdminRegistrations"),
 );
@@ -388,6 +391,10 @@ function AppShell() {
                             <Route
                               path="/academy/teacher/students"
                               element={<AcademyTeacherStudents />}
+                            />
+                            <Route
+                              path="/academy/teacher/signups"
+                              element={<AcademyTeacherSignups />}
                             />
                             <Route
                               path="/academy/teacher/courses"

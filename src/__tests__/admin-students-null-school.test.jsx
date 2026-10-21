@@ -178,7 +178,9 @@ describe("AcademyAdminStudents", () => {
     );
 
     await screen.findAllByText("Waiting Student");
-    const studentCards = Array.from(container.querySelectorAll("article"));
+    const studentCards = Array.from(container.querySelectorAll("article")).filter(
+      (card) => card.querySelector("h2"),
+    );
     expect(
       studentCards.map((card) => card.querySelector("h2")?.textContent),
     ).toEqual(["Waiting Student", "Assigned Student"]);

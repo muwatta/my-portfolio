@@ -24,6 +24,7 @@ const TEACHER_LINKS = [
   { label: "Teacher dashboard", to: "/academy/teacher" },
   { label: "Learning space", to: "/academy/dashboard" },
   { label: "Students", to: "/academy/teacher/students" },
+  { label: "Student signups", to: "/academy/teacher/signups" },
   { label: "Courses", to: "/academy/teacher/courses" },
   { label: "Lessons", to: "/academy/teacher/lessons" },
   { label: "Analytics", to: "/academy/teacher/analytics" },
@@ -221,10 +222,10 @@ export default function AcademyLayout({
   return (
     <div className="academy-shell flex min-h-screen flex-col bg-[#F2F4F8] text-[#101425] dark:bg-[#0B0F1A] dark:text-slate-100">
       <header className="border-b border-slate-200 bg-white/95 dark:border-slate-800 dark:bg-slate-950/95">
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-2 px-3 py-2 sm:min-h-20 sm:gap-4 sm:px-6 sm:py-3">
+        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-3 py-2 sm:min-h-20 sm:gap-4 sm:px-6 sm:py-3">
           <Link
             to={dashboardPath}
-            className="flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
+            className="flex min-w-0 shrink-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
             aria-label="Academy"
           >
             <img
@@ -232,19 +233,42 @@ export default function AcademyLayout({
               alt="Academy"
               className="h-10 w-10 rounded-lg object-cover sm:h-12 sm:w-12"
             />
+            {workspace === "admin" && (
+              <span className="hidden min-w-0 sm:block">
+                <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
+                  Algorise Tech Explorers
+                </span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400">
+                  Academy control room
+                </span>
+              </span>
+            )}
           </Link>
 
-          <div className="ml-auto flex min-w-0 items-center gap-2">
-            <OfflineStatus />
-            <Link
-              to="/academy/faq"
-              state={{ returnTo: pathname }}
-              title="Course navigation help"
-              aria-label="Course navigation help"
-              className="hidden h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-700 transition hover:border-cyan-400 hover:text-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-700 dark:text-slate-200 dark:hover:text-cyan-300 lg:grid"
-            >
-              <FiHelpCircle aria-hidden="true" className="text-lg" />
-            </Link>
+          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-2 border-r border-slate-200 pr-2 dark:border-slate-800 sm:gap-3 sm:pr-3">
+              <OfflineStatus />
+              <Link
+                to="/academy/faq"
+                state={{ returnTo: pathname }}
+                title="Course navigation help"
+                aria-label="Course navigation help"
+                className="hidden h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-700 transition hover:border-cyan-400 hover:text-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-700 dark:text-slate-200 dark:hover:text-cyan-300 lg:grid"
+              >
+                <FiHelpCircle aria-hidden="true" className="text-lg" />
+              </Link>
+              <Link
+                to={
+                  workspace === "admin"
+                    ? "/academy/admin/notifications"
+                    : "/academy/notifications"
+                }
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-700 hover:border-amber-400 hover:text-amber-600 lg:hidden dark:border-slate-700 dark:text-slate-200"
+                aria-label="Notifications"
+              >
+                <FiBell />
+              </Link>
+            </div>
             <span className="hidden min-w-0 max-w-[12rem] text-right sm:block sm:max-w-[14rem]">
               <span className="hidden truncate text-sm text-slate-600 dark:text-slate-300 sm:block">
                 {displayName}
@@ -270,17 +294,6 @@ export default function AcademyLayout({
                 Sign out
               </button>
             </div>
-            <Link
-              to={
-                workspace === "admin"
-                  ? "/academy/admin/notifications"
-                  : "/academy/notifications"
-              }
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-700 hover:border-amber-400 hover:text-amber-600 lg:hidden dark:border-slate-700 dark:text-slate-200"
-              aria-label="Notifications"
-            >
-              <FiBell />
-            </Link>
           </div>
           <button
             type="button"

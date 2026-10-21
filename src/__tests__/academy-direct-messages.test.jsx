@@ -225,10 +225,10 @@ describe("direct message database policy", () => {
     );
   });
 
-  it("marks a student as awaiting a class only when membership data loaded and no class exists", () => {
+  it("marks a student as awaiting a class only when membership, enrollment, and course data show no assignment", () => {
     expect(profileLoader).toMatch(/studentsWithClasses = new Set/);
     expect(profileLoader).toMatch(
-      /!classMembershipError && !studentsWithClasses\.has\(student\.id\)/,
+      /!classMembershipError &&\s*!enrollmentError &&\s*!studentsWithClasses\.has\(student\.id\) &&\s*!student\.current_course_id &&\s*!enrollmentByStudent\.has\(student\.id\)/,
     );
   });
 });

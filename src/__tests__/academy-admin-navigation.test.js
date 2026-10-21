@@ -93,6 +93,14 @@ describe("the Academy mobile header and navigation", () => {
   });
 });
 
+describe("the superadmin header", () => {
+  it("groups Academy identity, connection status, help, and account actions", () => {
+    expect(layout).toMatch(/workspace === "admin" && \([\s\S]*?Algorise Tech Explorers[\s\S]*?Academy control room/);
+    expect(layout).toMatch(/border-r border-slate-200[\s\S]*?<OfflineStatus \/>[\s\S]*?aria-label="Notifications"/);
+    expect(layout).toMatch(/displayName[\s\S]*?accessLabel[\s\S]*?Sign out/);
+  });
+});
+
 describe("the admin navigation", () => {
   it("centers admin links in a horizontal, responsive desktop bar", () => {
     expect(layout).toMatch(/workspace === "admin"[\s\S]*?lg:flex-col/);

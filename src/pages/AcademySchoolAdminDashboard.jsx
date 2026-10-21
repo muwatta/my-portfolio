@@ -15,6 +15,7 @@ import {
   requestAcademySchoolStudent,
 } from "../lib/academy";
 import { friendlyError } from "../lib/utils";
+import AcademyStudentSignupRequests from "../components/academy/AcademyStudentSignupRequests";
 
 const formatActivity = (value) => {
   if (!value) return "No activity recorded";
@@ -244,7 +245,7 @@ export default function AcademySchoolAdminDashboard() {
                       Request a student account
                     </h2>
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                      The superadmin reviews every request before an account is created.
+                      Student accounts are created only after an authorized reviewer approves the request.
                     </p>
                   </div>
                 </div>
@@ -371,6 +372,11 @@ export default function AcademySchoolAdminDashboard() {
                 )}
               </div>
             </section>
+            <AcademyStudentSignupRequests
+              heading="Review student signups"
+              scopeLabel="Your school"
+              onReviewed={() => load(true)}
+            />
             <section
               aria-label="School progress summary"
               className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-5"

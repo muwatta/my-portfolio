@@ -21,6 +21,10 @@ It also provides separate workspaces for learners, teachers, graders, and
 school administrators. A school administrator is assigned to a school and can
 work with that school's learners without browsing other schools' student
 records. The main administrator manages Academy-wide access and content.
+Teachers can be assigned one school for student-signup review; only the
+superadmin can grant or remove that assignment, and review actions are
+restricted server-side to that school's pending requests. School administrators
+can also review requests for their own school.
 
 Privacy is enforced by the database as well as the interface: Supabase
 PostgreSQL Row Level Security and server-side functions scope sensitive reads

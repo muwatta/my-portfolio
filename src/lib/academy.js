@@ -494,7 +494,11 @@ export async function getAcademyTeacherStudents() {
         enrollment: enrollmentByStudent.get(student.id)  ??  null,
         completedLessons: completedLessonsByStudent.get(student.id)  ??  0,
         awaitingClassAssignment:
-          !classMembershipError && !studentsWithClasses.has(student.id),
+          !classMembershipError &&
+          !enrollmentError &&
+          !studentsWithClasses.has(student.id) &&
+          !student.current_course_id &&
+          !enrollmentByStudent.has(student.id),
       })),
       levels: levels  ??  [],
     },
@@ -662,6 +666,7 @@ export async function getAcademyAdminAccess() {
       admins: [],
       graders: [],
       schoolAdmins: [],
+      teacherSchools: [],
       schools: [],
     });
   const [
@@ -669,6 +674,7 @@ export async function getAcademyAdminAccess() {
     { data: admins, error: adminError },
     { data: graders, error: graderError },
     { data: schoolAdmins, error: schoolAdminError },
+    { data: teacherSchools, error: teacherSchoolError },
     { data: schools, error: schoolError },
   ] = await Promise.all([
     supabase
@@ -678,6 +684,7 @@ export async function getAcademyAdminAccess() {
     supabase.from("academy_admins").select("user_id"),
     supabase.from("academy_graders").select("user_id, appointed_by, created_at"),
     supabase.from("academy_school_admins").select("user_id, school_id"),
+    supabase.from("academy_teacher_schools").select("user_id, school_id"),
     supabase
       .from("academy_schools")
       .select("id, name, code, state, city, is_active")
@@ -689,10 +696,16 @@ export async function getAcademyAdminAccess() {
       admins: admins ?? [],
       graders: graders ?? [],
       schoolAdmins: schoolAdmins ?? [],
+      teacherSchools: teacherSchools ?? [],
       schools: schools ?? [],
     },
     error:
-      profileError || adminError || graderError || schoolAdminError || schoolError,
+      profileError ||
+      adminError ||
+      graderError ||
+      schoolAdminError ||
+      teacherSchoolError ||
+      schoolError,
     configured: true,
   };
 }
@@ -704,6 +717,19 @@ export async function setAcademySchoolAdmin(userId, schoolId) {
     target_user_id: userId,
     target_school_id: schoolId || null,
   });
+  return { data, error };
+}
+
+export async function setAcademyTeacherSignupSchool(userId, schoolId) {
+  if (!supabase)
+    return { data: null, error: new Error("Academy is not configured.") };
+  const { data, error } = await supabase.rpc(
+    "academy_set_teacher_signup_school",
+    {
+      target_teacher_id: userId,
+      target_school_id: schoolId || null,
+    },
+  );
   return { data, error };
 }
 

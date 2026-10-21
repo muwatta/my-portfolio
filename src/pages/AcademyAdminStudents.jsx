@@ -4,8 +4,6 @@ import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import {
   adminCreateAcademyStudent,
-  adminGetAcademyStudentRequests,
-  adminReviewAcademyStudentRequest,
   assignAcademyStudentLevel,
   getAcademySchools,
   getAcademyTeacherCourses,
@@ -14,6 +12,7 @@ import {
 import { supabase } from "../lib/supabase";
 import { getAcademyPasswordProblems } from "../lib/password";
 import { friendlyError } from "../lib/utils";
+import AcademyStudentSignupRequests from "../components/academy/AcademyStudentSignupRequests";
 
 export default function AcademyAdminStudents() {
   const { isAdmin } = useAcademyAuth();
@@ -27,12 +26,6 @@ export default function AcademyAdminStudents() {
   const [message, setMessage] = useState(location.state?.message ?? "");
   const [createError, setCreateError] = useState("");
   const [optionsError, setOptionsError] = useState("");
-  const [studentRequests, setStudentRequests] = useState([]);
-  const [requestsError, setRequestsError] = useState("");
-  const [requestMessage, setRequestMessage] = useState("");
-  const [requestPasswords, setRequestPasswords] = useState({});
-  const [requestNotes, setRequestNotes] = useState({});
-  const [reviewingRequest, setReviewingRequest] = useState(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [creatingStudent, setCreatingStudent] = useState(false);
   const [newStudent, setNewStudent] = useState({
@@ -97,22 +90,6 @@ export default function AcademyAdminStudents() {
     };
   }, [load]);
   useAutoRefresh(load);
-  const loadStudentRequests = useCallback(async () => {
-    if (!isAdmin) return;
-    const result = await adminGetAcademyStudentRequests();
-    if (result.error) {
-      setRequestsError(
-        friendlyError(result.error, "Pending student requests could not be loaded."),
-      );
-      return;
-    }
-    setStudentRequests(result.data ?? []);
-    setRequestsError("");
-  }, [isAdmin]);
-  useEffect(() => {
-    loadStudentRequests();
-  }, [loadStudentRequests]);
-  useAutoRefresh(loadStudentRequests);
   useEffect(() => {
     let cancelled = false;
     async function loadOptions() {
@@ -217,52 +194,6 @@ export default function AcademyAdminStudents() {
     setMessage(friendlyError(error, "Student course updated."));
     if (!error) await load();
   }
-  async function reviewStudentRequest(request, approve) {
-    const password = requestPasswords[request.id] ?? "";
-    if (approve && getAcademyPasswordProblems(password).length) {
-      setRequestsError(
-        "Set a temporary password with at least 8 characters, including uppercase, lowercase, a number, and a symbol.",
-      );
-      return;
-    }
-    if (
-      !approve &&
-      !window.confirm(`Reject the account request for ${request.display_name}?`)
-    ) return;
-    setReviewingRequest(request.id);
-    setRequestsError("");
-    setRequestMessage("");
-    try {
-      const result = await adminReviewAcademyStudentRequest({
-        requestId: request.id,
-        password,
-        reviewNote: requestNotes[request.id],
-        approve,
-      });
-      if (result.error) {
-        setRequestsError(
-          friendlyError(result.error, "The student request could not be reviewed."),
-        );
-        return;
-      }
-      if (approve) {
-        setRequestMessage(
-          `${result.data.display_name} was approved. Registration number: ${result.data.registration_number}. Share the temporary password securely; it is not shown again.`,
-        );
-      } else {
-        setRequestMessage(`${request.display_name}'s request was rejected.`);
-      }
-      setRequestPasswords((current) => ({ ...current, [request.id]: "" }));
-      setRequestNotes((current) => ({ ...current, [request.id]: "" }));
-      await Promise.all([loadStudentRequests(), load(true)]);
-    } catch (error) {
-      setRequestsError(
-        friendlyError(error, "The student request could not be reviewed."),
-      );
-    } finally {
-      setReviewingRequest(null);
-    }
-  }
   const students = data.students
     .filter((student) => {
       if (!student) return false;
@@ -288,53 +219,64 @@ export default function AcademyAdminStudents() {
         all.findIndex((item) => item.id === school.id) === index,
     );
   const levels = data.levels;
+  const unassignedCourseCount = data.students.filter(
+    (student) => !student.current_course_id,
+  ).length;
   return (
     <div className="space-y-8">
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-600 dark:text-cyan-300">
-          Admin control center
-        </p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+      <header className="always-dark relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-5 text-white shadow-xl sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-24 h-64 w-64 rounded-full border-[28px] border-cyan-100/10 sm:-right-8 sm:-top-28 sm:h-80 sm:w-80 sm:border-[36px]"
+        />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div>
-            <h1 className="text-3xl font-bold">Registered students</h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            <p className="inline-flex items-center rounded-full border border-cyan-100/20 bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-cyan-100">
+              Admin control center
+            </p>
+            <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
+              Registered students
+            </h1>
+            <p className="mt-2 text-sm text-slate-200">
               {state === "ready"
                 ? `${data.students.length} student${data.students.length === 1 ? "" : "s"} registered`
                 : "Loading registered students..."}
             </p>
           </div>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => load(true)}
-            disabled={refreshing}
-          >
-            {refreshing ? "Refreshing..." : "Refresh students"}
-          </button>
-          {isAdmin && (
+          <div className="relative flex w-full flex-wrap gap-2 sm:w-auto">
             <button
               type="button"
-              className="button-primary w-full sm:w-auto"
-              onClick={() => {
-                setCreateError("");
-                if (showCreateForm) {
-                  setNewStudent({
-                    displayName: "",
-                    email: "",
-                    password: "",
-                    confirmPassword: "",
-                    schoolId: "",
-                    courseId: "",
-                  });
-                }
-                setShowCreateForm(!showCreateForm);
-              }}
-              aria-expanded={showCreateForm}
-              aria-controls="manual-student-form"
+              className="button-secondary min-h-11 bg-white/10 text-white hover:bg-white/20"
+              onClick={() => load(true)}
+              disabled={refreshing}
             >
-              {showCreateForm ? "Cancel manual add" : "Add student manually"}
+              {refreshing ? "Refreshing..." : "Refresh students"}
             </button>
-          )}
+            {isAdmin && (
+              <button
+                type="button"
+                className="button-primary min-h-11 w-full sm:w-auto"
+                onClick={() => {
+                  setCreateError("");
+                  if (showCreateForm) {
+                    setNewStudent({
+                      displayName: "",
+                      email: "",
+                      password: "",
+                      confirmPassword: "",
+                      schoolId: "",
+                      courseId: "",
+                    });
+                  }
+                  setShowCreateForm(!showCreateForm);
+                }}
+                aria-expanded={showCreateForm}
+                aria-controls="manual-student-form"
+              >
+                {showCreateForm ? "Cancel manual add" : "Add student manually"}
+              </button>
+            )}
+          </div>
         </div>
       </header>
       {message && (
@@ -346,133 +288,10 @@ export default function AcademyAdminStudents() {
         </p>
       )}
       {isAdmin && (
-        <section
-          aria-labelledby="pending-student-requests-heading"
-          className="space-y-4 rounded-2xl border border-amber-200 bg-white p-4 shadow-sm dark:border-amber-900 dark:bg-slate-900 sm:p-6"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                Superadmin review
-              </p>
-              <h2 id="pending-student-requests-heading" className="mt-1 text-xl font-bold">
-                Student account requests
-                <span className="ml-2 rounded-full bg-amber-100 px-2.5 py-1 align-middle text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                  {studentRequests.length}
-                </span>
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Approving creates a confirmed account. Choose a temporary password and share it privately.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={loadStudentRequests}
-            >
-              Refresh requests
-            </button>
-          </div>
-          {requestsError && (
-            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">
-              {requestsError}
-            </p>
-          )}
-          {requestMessage && (
-            <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-              {requestMessage}
-            </p>
-          )}
-          {!requestsError && studentRequests.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
-              No student requests are waiting for approval.
-            </p>
-          ) : (
-            <ul className="grid gap-3 lg:grid-cols-2">
-              {studentRequests.map((request) => {
-                const school = Array.isArray(request.academy_schools)
-                  ? request.academy_schools[0]
-                  : request.academy_schools;
-                const course = Array.isArray(request.academy_courses)
-                  ? request.academy_courses[0]
-                  : request.academy_courses;
-                const busy = reviewingRequest === request.id;
-                return (
-                  <li
-                    key={request.id}
-                    className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-bold">{request.display_name}</h3>
-                        <p className="break-all text-sm text-slate-600 dark:text-slate-300">
-                          {request.email}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          {school?.name || "School"}{course?.title ? ` · ${course.title}` : " · No course selected"}
-                        </p>
-                      </div>
-                      <time className="text-xs text-slate-500 dark:text-slate-400">
-                        {new Date(request.created_at).toLocaleDateString()}
-                      </time>
-                    </div>
-                    <label className="label block">
-                      Temporary password for approval
-                      <input
-                        className="field mt-1"
-                        type="password"
-                        autoComplete="new-password"
-                        minLength={8}
-                        value={requestPasswords[request.id] ?? ""}
-                        onChange={(event) =>
-                          setRequestPasswords((current) => ({
-                            ...current,
-                            [request.id]: event.target.value,
-                          }))
-                        }
-                        disabled={busy}
-                      />
-                    </label>
-                    <label className="label block">
-                      Rejection note (optional)
-                      <textarea
-                        className="field mt-1"
-                        maxLength={500}
-                        rows={2}
-                        value={requestNotes[request.id] ?? ""}
-                        onChange={(event) =>
-                          setRequestNotes((current) => ({
-                            ...current,
-                            [request.id]: event.target.value,
-                          }))
-                        }
-                        disabled={busy}
-                      />
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="button-primary"
-                        onClick={() => reviewStudentRequest(request, true)}
-                        disabled={busy}
-                      >
-                        {busy ? "Reviewing..." : "Approve and create account"}
-                      </button>
-                      <button
-                        type="button"
-                        className="button-secondary"
-                        onClick={() => reviewStudentRequest(request, false)}
-                        disabled={busy}
-                      >
-                        Reject request
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+        <AcademyStudentSignupRequests
+          scopeLabel="Superadmin"
+          onReviewed={() => load(true)}
+        />
       )}
       {isAdmin && showCreateForm && (
         <form
@@ -629,52 +448,85 @@ export default function AcademyAdminStudents() {
           </button>
         </form>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <input
-          className="field"
-          aria-label="Search students"
-          placeholder="Search by name, email, registration number, or school..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <select
-          className="field"
-          aria-label="Filter by state"
-          value={stateFilter}
-          onChange={(event) => setStateFilter(event.target.value)}
-        >
-          <option value="">All states</option>
-          {states.map((state) => (
-            <option key={state}>{state}</option>
-          ))}
-        </select>
-        <select
-          className="field"
-          aria-label="Filter by school"
-          value={schoolFilter}
-          onChange={(event) => setSchoolFilter(event.target.value)}
-        >
-          <option value="">All schools</option>
-          {schools.map((school) => (
-            <option key={school.id} value={school.id}>
-              {school.name}
-            </option>
-          ))}
-        </select>
-        <select
-          className="field"
-          aria-label="Filter by current course"
-          value={courseFilter}
-          onChange={(event) => setCourseFilter(event.target.value)}
-        >
-          <option value="">All courses</option>
-          {levels.map((level) => (
-            <option key={level.id} value={level.id}>
-              {level.title}
-            </option>
-          ))}
-        </select>
-      </div>
+      <section
+        aria-label="Student overview"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+      >
+        {[
+          ["Registered students", state === "ready" ? data.students.length : "—"],
+          ["Shown after filters", state === "ready" ? students.length : "—"],
+          ["Course unassigned", state === "ready" ? unassignedCourseCount : "—"],
+        ].map(([label, value]) => (
+          <article
+            key={label}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+          >
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              {label}
+            </p>
+            <p className="mt-2 text-2xl font-extrabold tabular-nums text-slate-950 dark:text-white">
+              {value}
+            </p>
+          </article>
+        ))}
+      </section>
+      <section
+        aria-label="Student search and filters"
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+      >
+        <div className="mb-4">
+          <h2 className="font-bold">Find students</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Search student details or narrow the list by location, school, or course.
+          </p>
+        </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <input
+              className="field"
+              aria-label="Search students"
+              placeholder="Search by name, email, registration number, or school..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <select
+              className="field"
+              aria-label="Filter by state"
+              value={stateFilter}
+              onChange={(event) => setStateFilter(event.target.value)}
+            >
+              <option value="">All states</option>
+              {states.map((state) => (
+                <option key={state}>{state}</option>
+              ))}
+            </select>
+            <select
+              className="field"
+              aria-label="Filter by school"
+              value={schoolFilter}
+              onChange={(event) => setSchoolFilter(event.target.value)}
+            >
+              <option value="">All schools</option>
+              {schools.map((school) => (
+                <option key={school.id} value={school.id}>
+                  {school.name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="field"
+              aria-label="Filter by current course"
+              value={courseFilter}
+              onChange={(event) => setCourseFilter(event.target.value)}
+            >
+              <option value="">All courses</option>
+              {levels.map((level) => (
+                <option key={level.id} value={level.id}>
+                  {level.title}
+                </option>
+              ))}
+            </select>
+          </div>
+      </section>
       {state === "loading" && <p>Loading students...</p>}
       {state === "error" && (
         <p
@@ -763,9 +615,9 @@ export default function AcademyAdminStudents() {
               </article>
             ))}
           </div>
-          <div className="hidden overflow-x-auto border border-slate-200 dark:border-slate-800 md:block">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-800">
+          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 md:block">
+            <table className="min-w-[1280px] text-left text-sm">
+              <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-4">Name</th>
                   <th className="px-5 py-4">Course</th>
@@ -782,7 +634,10 @@ export default function AcademyAdminStudents() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {students.map((student) => (
-                  <tr key={student.id}>
+                  <tr
+                    key={student.id}
+                    className="transition-colors hover:bg-cyan-50/40 dark:hover:bg-slate-800/60"
+                  >
                     <td className="px-5 py-4">
                       <span className="font-semibold">
                         {student.display_name || "Unnamed student"}

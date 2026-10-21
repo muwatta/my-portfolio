@@ -66,8 +66,6 @@ Deno.serve(async (request) => {
   if (!userResult.user) return json({ error: "Authentication required." }, 401);
 
   const { data: isAdmin } = await callerClient.rpc("academy_is_admin");
-  if (!isAdmin)
-    return json({ error: "Only Academy administrators can manage accounts." }, 403);
 
   let input: {
     action?: Action;
@@ -106,13 +104,49 @@ Deno.serve(async (request) => {
   );
   if (primaryAdminError || !primaryAdminId)
     return json({ error: "Primary administrator identity could not be verified." }, 500);
-  if (
-    ["list_student_requests", "approve_student_request", "reject_student_request"].includes(
-      action ?? "",
-    ) &&
-    userResult.user.id !== primaryAdminId
-  )
-    return json({ error: "Only the primary administrator can review student requests." }, 403);
+  const signupActions = [
+    "list_student_requests",
+    "approve_student_request",
+    "reject_student_request",
+  ];
+  let assignedSignupSchoolId: string | null = null;
+  if (signupActions.includes(action ?? "") && userResult.user.id !== primaryAdminId) {
+    const [{ data: isTeacher, error: teacherError }, { data: isSchoolAdmin, error: schoolAdminError }] =
+      await Promise.all([
+        callerClient.rpc("academy_is_teacher"),
+        callerClient.rpc("academy_is_school_admin"),
+      ]);
+    if (teacherError || schoolAdminError)
+      return json({ error: "Signup review access could not be verified." }, 500);
+    if (!isTeacher && !isSchoolAdmin)
+      return json({ error: "You are not assigned to review student signups." }, 403);
+
+    const assignmentTable = isTeacher
+      ? "academy_teacher_schools"
+      : "academy_school_admins";
+    const { data: assignment, error: assignmentError } = await service
+      .from(assignmentTable)
+      .select("school_id")
+      .eq("user_id", userResult.user.id)
+      .maybeSingle();
+    if (assignmentError)
+      return json({ error: `Your assigned school could not be verified: ${assignmentError.message}` }, 500);
+    if (!assignment?.school_id)
+      return json({ error: "A school assignment is required to review student signups." }, 403);
+    const { data: activeSchool, error: schoolError } = await service
+      .from("academy_schools")
+      .select("id")
+      .eq("id", assignment.school_id)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (schoolError)
+      return json({ error: `Your assigned school could not be verified: ${schoolError.message}` }, 500);
+    if (!activeSchool)
+      return json({ error: "Signup review is unavailable because your assigned school is inactive." }, 403);
+    assignedSignupSchoolId = assignment.school_id;
+  } else if (!isAdmin) {
+    return json({ error: "Only the primary administrator can manage accounts." }, 403);
+  }
 
   const restoreStudentRequest = async () => {
     if (!requestId) return null;
@@ -130,13 +164,16 @@ Deno.serve(async (request) => {
   };
 
   if (action === "list_student_requests") {
-    const { data, error } = await service
+    let query = service
       .from("academy_student_requests")
       .select(
         "id, display_name, email, course_id, status, created_at, academy_schools(name), academy_courses(title)",
       )
       .eq("status", "pending")
       .order("created_at", { ascending: true });
+    if (assignedSignupSchoolId)
+      query = query.eq("school_id", assignedSignupSchoolId);
+    const { data, error } = await query;
     if (error)
       return json({ error: `Student requests could not be loaded: ${error.message}` }, 500);
     return json({ requests: data ?? [] });
@@ -150,7 +187,21 @@ Deno.serve(async (request) => {
     if (reviewNote.length > 500)
       return json({ error: "Keep the review note under 500 characters." }, 400);
 
-    const { data, error } = await service
+    if (assignedSignupSchoolId) {
+      const { data: scopedRequest, error: scopeError } = await service
+        .from("academy_student_requests")
+        .select("id")
+        .eq("id", id)
+        .eq("school_id", assignedSignupSchoolId)
+        .eq("status", "pending")
+        .maybeSingle();
+      if (scopeError)
+        return json({ error: `The request scope could not be verified: ${scopeError.message}` }, 500);
+      if (!scopedRequest)
+        return json({ error: "That request is not available in your assigned school." }, 403);
+    }
+
+    let rejection = service
       .from("academy_student_requests")
       .update({
         status: "rejected",
@@ -159,9 +210,10 @@ Deno.serve(async (request) => {
         review_note: reviewNote || null,
       })
       .eq("id", id)
-      .eq("status", "pending")
-      .select("id")
-      .maybeSingle();
+      .eq("status", "pending");
+    if (assignedSignupSchoolId)
+      rejection = rejection.eq("school_id", assignedSignupSchoolId);
+    const { data, error } = await rejection.select("id").maybeSingle();
     if (error)
       return json({ error: `The student request could not be rejected: ${error.message}` }, 500);
     if (!data)
@@ -196,12 +248,20 @@ Deno.serve(async (request) => {
       return json({ error: `The student request could not be loaded: ${requestError.message}` }, 500);
     if (!pendingRequest)
       return json({ error: "This request has already been reviewed." }, 409);
+    if (
+      assignedSignupSchoolId &&
+      pendingRequest.school_id !== assignedSignupSchoolId
+    )
+      return json({ error: "That request is not available in your assigned school." }, 403);
 
-    const { data: claimedRequest, error: claimError } = await service
+    let claim = service
       .from("academy_student_requests")
       .update({ status: "processing" })
       .eq("id", requestId)
-      .eq("status", "pending")
+      .eq("status", "pending");
+    if (assignedSignupSchoolId)
+      claim = claim.eq("school_id", assignedSignupSchoolId);
+    const { data: claimedRequest, error: claimError } = await claim
       .select("id")
       .maybeSingle();
     if (claimError)
@@ -251,6 +311,8 @@ Deno.serve(async (request) => {
   }
 
   if (action === "create_student") {
+    if (!isAdmin && !requestId)
+      return json({ error: "Only the primary administrator can create student accounts manually." }, 403);
     const displayName = String(input.display_name ?? "").trim();
     const email = String(input.email ?? "").trim().toLowerCase();
     const password = String(input.temp_password ?? "");
@@ -397,7 +459,7 @@ Deno.serve(async (request) => {
         action: "account_created",
         metadata: {
           source: requestId
-            ? "school_admin_request_approval"
+            ? "school_staff_request_approval"
             : "superadmin_manual_create",
           course_id: courseId,
           school_id: school.id,

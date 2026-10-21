@@ -9,6 +9,10 @@ const manualStudentUi = readFileSync(
   "src/pages/AcademyAdminStudents.jsx",
   "utf8",
 );
+const signupRequestsUi = readFileSync(
+  "src/components/academy/AcademyStudentSignupRequests.jsx",
+  "utf8",
+);
 const manualStudentClient = readFileSync("src/lib/academy.js", "utf8");
 const primaryAdmin = readFileSync(
   "supabase/migrations/20261417000000_academy_school_scoped_admins.sql",
@@ -120,7 +124,9 @@ describe("students cannot harvest other students' addresses", () => {
 describe("only an administrator can manage accounts", () => {
   it("verifies with the caller's own token, not the request body", () => {
     expect(fn).toMatch(/callerClient\.rpc\("academy_is_admin"\)/);
-    expect(fn).toMatch(/Only Academy administrators can manage accounts/);
+    expect(fn).toMatch(
+      /else if \(!isAdmin\)[\s\S]*?Only the primary administrator can manage accounts/,
+    );
   });
 
   it("needs the service role, so the key never reaches the browser", () => {
@@ -168,16 +174,20 @@ describe("manual student accounts are superadmin-only", () => {
   });
 });
 
-describe("school-submitted student requests require primary-admin review", () => {
+describe("school-submitted student requests use school-scoped staff review", () => {
   const requestReview = fn.slice(
     fn.indexOf('if (action === "list_student_requests")'),
     fn.indexOf('// Lets an administrator see'),
   );
 
-  it("restricts listing, approval, and rejection to the pinned primary administrator", () => {
+  it("allows only the primary admin or school-assigned staff to review requests", () => {
     expect(fn).toMatch(
-      /\["list_student_requests", "approve_student_request", "reject_student_request"\][\s\S]*?userResult\.user\.id !== primaryAdminId/,
+      /signupActions\.includes\(action \?\? ""\)[\s\S]*?userResult\.user\.id !== primaryAdminId/,
     );
+    expect(fn).toMatch(/if \(!isTeacher && !isSchoolAdmin\)/);
+    expect(fn).toMatch(/A school assignment is required to review student signups/);
+    expect(fn).toMatch(/query = query\.eq\("school_id", assignedSignupSchoolId\)/);
+    expect(fn).toMatch(/pendingRequest\.school_id !== assignedSignupSchoolId/);
   });
 
   it("claims a pending request before creating an account and records approval", () => {
@@ -200,14 +210,15 @@ describe("school-submitted student requests require primary-admin review", () =>
     );
     expect(approval).toMatch(/input\.temp_password = password/);
     expect(approval).not.toMatch(/\.from\("academy_student_requests"\)[\s\S]{0,500}password/);
-    expect(approval).not.toMatch(/return json\([\s\S]{0,300}temp_password/);
+    expect(approval).not.toMatch(/return json\(\{[^}]*\btemp_password\s*:/);
   });
 
-  it("provides an approval queue and password entry only in the admin student workspace", () => {
-    expect(manualStudentUi).toMatch(/adminGetAcademyStudentRequests/);
-    expect(manualStudentUi).toMatch(/Approve and create account/);
-    expect(manualStudentUi).toMatch(/Reject request/);
-    expect(manualStudentUi).toMatch(/autoComplete="new-password"/);
+  it("provides a shared queue for admin, school-admin, and assigned-teacher workspaces", () => {
+    expect(manualStudentUi).toMatch(/<AcademyStudentSignupRequests/);
+    expect(signupRequestsUi).toMatch(/adminGetAcademyStudentRequests/);
+    expect(signupRequestsUi).toMatch(/Approve and create account/);
+    expect(signupRequestsUi).toMatch(/Reject request/);
+    expect(signupRequestsUi).toMatch(/autoComplete="new-password"/);
     expect(manualStudentClient).toMatch(/academy_request_school_student/);
     expect(manualStudentClient).toMatch(/approve_student_request/);
   });

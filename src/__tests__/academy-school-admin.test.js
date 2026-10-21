@@ -105,7 +105,8 @@ describe("school administrator privacy boundary", () => {
       /request\.school_id = assigned_school_id[\s\S]*?request\.submitted_by = auth\.uid\(\)/,
     );
     expect(schoolDashboard).toMatch(/requestAcademySchoolStudent/);
-    expect(schoolDashboard).toMatch(/The superadmin reviews every request/);
+    expect(schoolDashboard).toMatch(/authorized reviewer approves the request/);
+    expect(schoolDashboard).toMatch(/<AcademyStudentSignupRequests/);
     expect(schoolDashboard).toMatch(/getAcademySchoolAdminStudentRequests/);
   });
 
