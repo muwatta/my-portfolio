@@ -140,7 +140,7 @@ describe("Academy route guards", () => {
     expect(screen.queryByText("School admin home")).toBeNull();
   });
 
-  it("allows the superadmin to open their own learning space", async () => {
+  it("redirects the superadmin to the management dashboard", async () => {
     authState.current = {
       initializing: false,
       isAdmin: true,
@@ -167,8 +167,43 @@ describe("Academy route guards", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText("Student dashboard")).toBeInTheDocument(),
+      expect(screen.getByText("Admin overview")).toBeInTheDocument(),
     );
+    expect(screen.queryByText("Student dashboard")).toBeNull();
+  });
+
+  it("does not treat an unverified admin role as a student during a connection failure", async () => {
+    authState.current = {
+      initializing: false,
+      isAdmin: null,
+      isSchoolAdmin: null,
+      error: new Error("Connection failed"),
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/academy/dashboard"]}>
+        <Routes>
+          <Route
+            path="/academy/dashboard"
+            element={
+              <AcademyStudentGuard>
+                <Outlet />
+              </AcademyStudentGuard>
+            }
+          >
+            <Route path="/academy/dashboard" element={<StudentPage />} />
+          </Route>
+          <Route path="/academy/admin" element={<AdminOverview />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "We couldn’t verify your Academy access",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Student dashboard")).toBeNull();
     expect(screen.queryByText("Admin overview")).toBeNull();
   });
 });

@@ -55,6 +55,10 @@ describe("an administrator can reach the leaderboard", () => {
     expect(at).toBeGreaterThan(0);
     expect(links).toContain("/academy/admin/analytics");
   });
+
+  it("keeps the superadmin in the management workspace instead of course enrollment", () => {
+    expect(extractLinks("ADMIN_LINKS")).not.toContain("/academy/dashboard");
+  });
 });
 
 

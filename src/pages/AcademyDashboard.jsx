@@ -175,7 +175,7 @@ export default function AcademyDashboard() {
                 {profile.academy_registration_codes.registration_number}
               </p>
             )}
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base sm:leading-7">
+            <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-slate-100 sm:text-base sm:leading-7">
               {course?.title
                 ? "Your learning path is ready. Pick up where you left off, one step at a time."
                 : "Choose the learning path you want to explore. Once you pick a course, it becomes your current path."}
@@ -210,7 +210,7 @@ export default function AcademyDashboard() {
               <h2 className="mt-3 text-lg font-bold leading-snug text-white">
                 {course.title}
               </h2>
-              <p className="mt-1 text-sm text-slate-300">
+              <p className="mt-1 text-sm text-slate-200">
                 {course.duration_weeks
                   ? `${course.duration_weeks}-week course`
                   : "Your active course"}
@@ -222,7 +222,7 @@ export default function AcademyDashboard() {
                 />
               </div>
               <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4 text-sm">
-                <span className="text-slate-300">Lessons completed</span>
+                <span className="text-slate-200">Lessons completed</span>
                 <span className="font-bold tabular-nums text-white">
                   {progress == null
                     ? "Loading"
@@ -241,7 +241,7 @@ export default function AcademyDashboard() {
       ].includes("error") && (
         <p
           role="status"
-          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
         >
           Some dashboard sections are temporarily unavailable. The rest of your
           Academy remains usable.
@@ -397,7 +397,7 @@ export default function AcademyDashboard() {
               <p className="mt-4 text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
                 {card.value}
               </p>
-              <p className="mt-1.5 min-h-10 text-xs leading-5 text-slate-600 sm:text-sm dark:text-slate-400">
+              <p className="mt-1.5 min-h-10 text-xs leading-5 text-slate-600 sm:text-sm dark:text-slate-300">
                 {card.detail}
               </p>
             </div>
@@ -461,7 +461,7 @@ export default function AcademyDashboard() {
                   "https://meet.google.com/",
                 ) && (
                   <a
-                    className="mt-4 inline-flex font-semibold text-blue-600"
+                    className="mt-4 inline-flex font-semibold text-blue-700 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200"
                     href={overview.schedules[0].description}
                     target="_blank"
                     rel="noreferrer"
@@ -581,12 +581,12 @@ export default function AcademyDashboard() {
       <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
               Achievements
             </p>
             <h2 className="mt-1 text-xl font-bold">Earned badges</h2>
           </div>
-          <span className="text-sm text-slate-500 dark:text-slate-400">
+          <span className="text-sm text-slate-600 dark:text-slate-300">
             {overview?.badges?.length ?? 0} earned
           </span>
         </div>

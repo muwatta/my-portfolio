@@ -20,7 +20,7 @@ const POLLING_PAGES = [
 ];
 
 describe("Academy pages do not poll in the background", () => {
-  it.each(POLLING_PAGES)("%s loads on entry and refreshes on return", (name) => {
+  it.each(POLLING_PAGES)("%s loads on entry without refreshing on return", (name) => {
     expect(page(name)).toMatch(/useAutoRefresh\(load\)/);
     expect(page(name)).not.toMatch(/interval:\s*\d+/);
   });
@@ -40,9 +40,9 @@ describe("Academy pages do not poll in the background", () => {
 });
 
 describe("the refresh stays out of the reader's way", () => {
-  it("disables periodic refreshes by default but refreshes when returning", () => {
+  it("disables periodic and focus-return refreshes by default", () => {
     expect(hook).toMatch(/DEFAULT_REFRESH_INTERVAL = 0/);
-    expect(hook).toMatch(/refreshOnFocus: true/);
+    expect(hook).toMatch(/refreshOnFocus: false/);
     expect(hook).toMatch(/if \(interval <= 0\) return;/);
   });
 

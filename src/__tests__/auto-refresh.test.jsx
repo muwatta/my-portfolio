@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
 function Harness({ load, refreshOnFocus, interval = 1000 }) {
-  useAutoRefresh(load, { interval, refreshOnFocus, preserveScroll: false });
+  const options = { interval, preserveScroll: false };
+  if (refreshOnFocus !== undefined) options.refreshOnFocus = refreshOnFocus;
+  useAutoRefresh(load, options);
   return null;
 }
 
@@ -36,9 +38,9 @@ describe("useAutoRefresh", () => {
     expect(load).toHaveBeenLastCalledWith(true);
   });
 
-  it("does not poll by default and refreshes once when the app returns", () => {
+  it("does not poll or refresh when the app returns by default", () => {
     const load = vi.fn();
-    render(<Harness load={load} interval={0} refreshOnFocus />);
+    render(<Harness load={load} interval={0} />);
     expect(load).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -48,9 +50,9 @@ describe("useAutoRefresh", () => {
 
     act(() => {
       window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
     });
-    expect(load).toHaveBeenCalledTimes(2);
-    expect(load).toHaveBeenLastCalledWith(true);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it("does not refresh when the tab regains focus or visibility", () => {

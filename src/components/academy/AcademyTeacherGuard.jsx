@@ -1,9 +1,10 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAcademyAuth } from "../../hooks/useAcademyAuth";
+import AcademyAccessUnavailable from "./AcademyAccessUnavailable";
 import AcademyLoadingScreen from "./AcademyLoadingScreen";
 
 export default function AcademyTeacherGuard() {
-  const { initializing, isTeacher, isAdmin } = useAcademyAuth();
+  const { initializing, isTeacher, isAdmin, isSchoolAdmin } = useAcademyAuth();
   if (initializing)
     return (
       <AcademyLoadingScreen
@@ -11,6 +12,8 @@ export default function AcademyTeacherGuard() {
         subtitle="Loading your classes and learners"
       />
     );
+  if (isAdmin === null || isSchoolAdmin === null)
+    return <AcademyAccessUnavailable />;
   if (!isTeacher && !isAdmin)
     return <Navigate to="/academy/dashboard" replace />;
   return <Outlet />;

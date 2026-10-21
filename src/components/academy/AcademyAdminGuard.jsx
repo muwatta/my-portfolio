@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAcademyAuth } from "../../hooks/useAcademyAuth";
+import AcademyAccessUnavailable from "./AcademyAccessUnavailable";
 import AcademyLoadingScreen from "./AcademyLoadingScreen";
 
 export default function AcademyAdminGuard() {
@@ -12,6 +13,7 @@ export default function AcademyAdminGuard() {
       />
     );
   }
+  if (isAdmin === null) return <AcademyAccessUnavailable />;
   if (!isAdmin) return <Navigate to="/academy/dashboard" replace />;
   return <Outlet />;
 }

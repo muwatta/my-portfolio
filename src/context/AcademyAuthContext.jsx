@@ -54,8 +54,8 @@ export function AcademyAuthProvider({ children }) {
     const cached = readCachedProfileHint();
     return cached?.profile ?? null;
   });
-  const [adminStatus, setAdminStatus] = useState(false);
-  const [schoolAdminStatus, setSchoolAdminStatus] = useState(false);
+  const [adminStatus, setAdminStatus] = useState(null);
+  const [schoolAdminStatus, setSchoolAdminStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSettled, setProfileSettled] = useState(false);
@@ -79,16 +79,16 @@ export function AcademyAuthProvider({ children }) {
           clearSessionCache();
           invalidateAcademyCache();
           setProfile(null);
-          setAdminStatus(false);
-          setSchoolAdminStatus(false);
+          setAdminStatus(null);
+          setSchoolAdminStatus(null);
         } else if (hint && hint.userId !== userId) {
           // A different account is taking over this tab. Cached Academy reads
           // belong to the previous user, so drop them before they are served.
           clearSessionCache();
           invalidateAcademyCache();
           setProfile(null);
-          setAdminStatus(false);
-          setSchoolAdminStatus(false);
+          setAdminStatus(null);
+          setSchoolAdminStatus(null);
           setProfileSettled(false);
         }
         setSession(data.session);
@@ -111,14 +111,14 @@ export function AcademyAuthProvider({ children }) {
         clearSessionCache();
         invalidateAcademyCache();
         setProfile(null);
-        setAdminStatus(false);
-        setSchoolAdminStatus(false);
+        setAdminStatus(null);
+        setSchoolAdminStatus(null);
       }
       setSession(nextSession);
       setProfileSettled(!nextSession);
       if (!nextSession) {
-        setAdminStatus(false);
-        setSchoolAdminStatus(false);
+        setAdminStatus(null);
+        setSchoolAdminStatus(null);
         setProfile(null);
       }
       setLoading(false);
@@ -140,6 +140,8 @@ export function AcademyAuthProvider({ children }) {
     let cachedProfile = null;
     setProfileLoading(true);
     setProfileSettled(false);
+    setAdminStatus(null);
+    setSchoolAdminStatus(null);
     void getOfflineRecord(OFFLINE_STORES.profile, session.user.id, "profile")
       .then((cached) => {
         if (!cancelled && cached) {
@@ -180,7 +182,7 @@ export function AcademyAuthProvider({ children }) {
     ])
       .then(async ([
         { data, error: profileError },
-        { data: isAdmin },
+        { data: isAdmin, error: adminError },
         { data: isSchoolAdmin, error: schoolAdminError },
       ]) => {
         const resolved = await hydrateProfile(data);
@@ -189,14 +191,16 @@ export function AcademyAuthProvider({ children }) {
         setProfile(nextProfile);
         if (resolved)
           void putOfflineRecord(OFFLINE_STORES.profile, session.user.id, "profile", resolved);
-        setAdminStatus(Boolean(isAdmin));
-        setSchoolAdminStatus(Boolean(isSchoolAdmin));
+        setAdminStatus(adminError ? null : Boolean(isAdmin));
+        setSchoolAdminStatus(
+          schoolAdminError ? null : Boolean(isSchoolAdmin),
+        );
         if (nextProfile) {
           writeSessionCache(session.user.id, {
             profile: nextProfile,
           });
         }
-        setError(profileError ?? schoolAdminError ?? null);
+        setError(profileError ?? adminError ?? schoolAdminError ?? null);
         setProfileLoading(false);
         setProfileSettled(true);
       })
@@ -318,7 +322,8 @@ export function AcademyAuthProvider({ children }) {
     clearSessionCache();
     invalidateAcademyCache();
     setProfile(null);
-    setAdminStatus(false);
+    setAdminStatus(null);
+    setSchoolAdminStatus(null);
     setProfileSettled(true);
     if (session?.user?.id) {
       try {

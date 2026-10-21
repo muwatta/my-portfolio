@@ -39,7 +39,6 @@ const GRADER_LINKS = [
 
 const ADMIN_LINKS = [
   { label: "Dashboard", to: "/academy/admin" },
-  { label: "Learning space", to: "/academy/dashboard" },
   { label: "Content", to: "/academy/admin/content" },
   { label: "Students", to: "/academy/admin/students" },
   { label: "Registrations", to: "/academy/admin/registrations" },

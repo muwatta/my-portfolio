@@ -4,9 +4,8 @@ export const DEFAULT_REFRESH_INTERVAL = 0;
 
 // A background refresh must not fight the reader. Two things follow from that.
 //
-// Returning to the tab used to refresh twice, because visibilitychange and
-// focus both fire. Polling is now opt-in; return and reconnect refreshes are
-// debounced so views stay current without routine background requests.
+// Polling and focus-return refreshes are opt-in. Returning to the app should
+// not replace the current view or discard the reader's place.
 //
 // A refresh that does happen restores the scroll position, unless the reader
 // scrolled while it was in flight, because then they meant to move and putting
@@ -26,7 +25,7 @@ export function useAutoRefresh(load, options = {}) {
       ? { interval: options }
       : {
           interval: DEFAULT_REFRESH_INTERVAL,
-          refreshOnFocus: true,
+          refreshOnFocus: false,
           preserveScroll: true,
           ...options,
         };
@@ -83,8 +82,8 @@ export function useAutoRefresh(load, options = {}) {
       timer = window.setInterval(() => run(true), interval);
     };
 
-    // Both visibilitychange and focus fire when you come back to a tab. Without
-    // the cooldown that is two refetches for one return.
+    // Focus refresh is opt-in; when enabled, collapse focus and visibilitychange
+    // into one request.
     const onReturn = (event) => {
       if (event.type === "focus") windowBlurred = false;
       if (document.visibilityState === "hidden") {
