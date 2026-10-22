@@ -45,7 +45,15 @@ describe("prepared practice session generation", () => {
     expect(generator).toContain('const PRACTICE_DIFFICULTIES = ["easy", "intermediate", "hard"]');
     expect(generator).toContain("difficultyMatches(question.difficulty, difficulty)");
     expect(generator).toContain('const PRACTICE_DIFFICULTY_MIX: PracticeDifficulty[] = [');
-    expect(generator).toContain('"Create exactly five distinct questions: two easy, two intermediate, and one hard.');
+    expect(generator).toContain(
+      '"Create exactly five distinct questions in this order: two easy questions that check recognition or explanation, two intermediate questions that apply a taught idea to a familiar example, and one hard question requiring careful reasoning. Do not include a difficulty field in the output."',
+    );
+    expect(generator).toContain("difficulty: PRACTICE_DIFFICULTY_MIX[index]");
+    expect(generator).not.toMatch(
+      /required:\s*\[[\s\S]{0,120}"difficulty"/,
+    );
+    expect(generator).toContain("generationResponse.text()");
+    expect(generator).toContain("providerError.code");
     expect(generator).toContain("questionsMatchDifficultyMix(racedQuestions.data)");
     expect(generator).toContain("selectMixedQuestionSet(eligibleQuestions)");
     expect(generator).toContain("difficulty: STORED_DIFFICULTY[question.difficulty]");
