@@ -15,20 +15,7 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_REQUEST_BYTES = 4096;
 const MAX_QUESTION_COUNT = 5;
-const PRACTICE_DIFFICULTIES = ["easy", "intermediate", "hard"] as const;
-type PracticeDifficulty = (typeof PRACTICE_DIFFICULTIES)[number];
-const PRACTICE_DIFFICULTY_MIX: PracticeDifficulty[] = [
-  "easy",
-  "easy",
-  "intermediate",
-  "intermediate",
-  "hard",
-];
-const STORED_DIFFICULTY: Record<PracticeDifficulty, string> = {
-  easy: "beginner",
-  intermediate: "developing",
-  hard: "challenge",
-};
+type PracticeDifficulty = "easy" | "intermediate" | "hard";
 
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -303,45 +290,40 @@ function normaliseDifficulty(value: unknown): PracticeDifficulty | null {
   }
 }
 
-function difficultyMatches(value: unknown, expected: PracticeDifficulty) {
-  return normaliseDifficulty(value) === expected;
-}
-
-function questionsMatchDifficultyMix(questions: Array<Record<string, unknown>>) {
-  return (
-    questions.length > 0 &&
-    questions.length <= MAX_QUESTION_COUNT &&
-    questions.every((question) => normaliseDifficulty(question.difficulty) !== null)
-  );
-}
-
 function selectMixedQuestionSet<T extends Record<string, unknown>>(
   questions: T[],
 ) {
-  const selected: T[] = [];
-  for (const difficulty of PRACTICE_DIFFICULTIES) {
-    const candidates = questions.filter((question) =>
-      difficultyMatches(question.difficulty, difficulty),
-    );
-    for (let index = candidates.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1));
-      [candidates[index], candidates[swapIndex]] = [
-        candidates[swapIndex],
-        candidates[index],
-      ];
-    }
-    const needed = PRACTICE_DIFFICULTY_MIX.filter(
-      (item) => item === difficulty,
-    ).length;
-    selected.push(...candidates.slice(0, needed));
-  }
-  for (let index = selected.length - 1; index > 0; index -= 1) {
+  const candidates = questions.slice();
+  for (let index = candidates.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
-    [selected[index], selected[swapIndex]] = [
-      selected[swapIndex],
-      selected[index],
+    [candidates[index], candidates[swapIndex]] = [
+      candidates[swapIndex],
+      candidates[index],
     ];
   }
+
+  const selected: T[] = [];
+  const selectedIds = new Set<T>();
+  for (const difficulty of ["easy", "intermediate", "hard"] as const) {
+    const candidate = candidates.find(
+      (question) =>
+        !selectedIds.has(question) &&
+        normaliseDifficulty(question.difficulty) === difficulty,
+    );
+    if (candidate) {
+      selected.push(candidate);
+      selectedIds.add(candidate);
+    }
+  }
+
+  for (const question of candidates) {
+    if (selected.length >= MAX_QUESTION_COUNT) break;
+    if (!selectedIds.has(question)) {
+      selected.push(question);
+      selectedIds.add(question);
+    }
+  }
+
   return selected;
 }
 
