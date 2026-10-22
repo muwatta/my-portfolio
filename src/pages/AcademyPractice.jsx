@@ -42,8 +42,8 @@ const DIFFICULTY_LABELS = {
   challenge: "Hard",
   advanced: "Hard",
 };
-const DIFFICULTY_MIX_DESCRIPTION =
-  "Each set mixes easy, intermediate, and hard questions from this lesson.";
+const QUESTION_BANK_DESCRIPTION =
+  "Questions are written by teachers and selected from this lesson’s question bank. No AI generation is used.";
 
 export default function AcademyPractice() {
   const { user } = useAcademyAuth();
@@ -397,13 +397,13 @@ export default function AcademyPractice() {
         </h1>
         <p className="mt-2 text-slate-600 dark:text-slate-300">
           {selectedLessonId
-            ? "Practice questions are prepared for this lesson and saved to your session."
-            : "Choose a lesson to start with its prepared question set."}
+            ? "Practise with teacher-prepared questions for this lesson. Your session is saved as you work."
+            : "Choose a lesson to practise with its teacher-prepared questions."}
         </p>
       </header>
       {selectedLessonId && (
         <p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
-          {DIFFICULTY_MIX_DESCRIPTION}
+          {QUESTION_BANK_DESCRIPTION}
         </p>
       )}
       {offline && (

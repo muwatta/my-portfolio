@@ -20,49 +20,26 @@ const cppLessonPracticeMigration = readFileSync(
 const supabaseConfig = readFileSync("supabase/config.toml", "utf8");
 
 describe("prepared practice session generation", () => {
-  it("uses prepared questions first and grounds generated practice in the selected lesson", () => {
+  it("uses only teacher-prepared questions and has no AI provider dependency", () => {
     expect(generator).toContain('.eq("published", true)');
     expect(generator).toContain('.eq("status", "published")');
-    expect(generator).toContain(".is(\"practice_session_id\", null)");
-    expect(generator).toContain(
-      '["multiple_choice", "true_false", "short_answer"]',
-    );
-    expect(generator).toContain(
-      "if (selectedQuestions.length === QUESTION_COUNT)",
-    );
-    expect(generator).toContain("if (!providerKey)");
-    expect(generator).toContain("if (objectives.length === 0 && !hasLessonContent)");
-    expect(generator).toContain("learn_content: lessonContent");
-    expect(generator).toContain(
-      "Every question and its correct answer must be directly supported by the selected lesson's objectives or Learn content.",
-    );
-    expect(generator).toContain("Use no other source.");
+    expect(generator).toContain('.is("practice_session_id", null)');
+    expect(generator).toContain('["multiple_choice", "true_false", "short_answer"]');
+    expect(generator).toContain("selectMixedQuestionSet(eligibleQuestions)");
+    expect(generator).toContain("No teacher-prepared practice questions are available");
+    expect(generator).not.toContain("AI_PROVIDER_API_KEY");
+    expect(generator).not.toContain("api.openai.com");
     expect(generator).not.toContain("academy_materials");
     expect(generator).not.toContain("input_file");
   });
 
-  it("builds a fixed mixed-difficulty practice set grounded in the lesson", () => {
-    expect(generator).toContain('const PRACTICE_DIFFICULTIES = ["easy", "intermediate", "hard"]');
-    expect(generator).toContain("difficultyMatches(question.difficulty, difficulty)");
-    expect(generator).toContain('const PRACTICE_DIFFICULTY_MIX: PracticeDifficulty[] = [');
-    expect(generator).toContain(
-      '"Create exactly five distinct questions in this order: two easy questions that check recognition or explanation, two intermediate questions that apply a taught idea to a familiar example, and one hard question requiring careful reasoning. Do not include a difficulty field in the output."',
-    );
-    expect(generator).toContain("difficulty: PRACTICE_DIFFICULTY_MIX[index]");
-    expect(generator).not.toMatch(
-      /required:\s*\[[\s\S]{0,120}"difficulty"/,
-    );
-    expect(generator).toContain("generationResponse.text()");
-    expect(generator).toContain("providerError.code");
-    expect(generator).toContain("questionsMatchDifficultyMix(racedQuestions.data)");
-    expect(generator).toContain("selectMixedQuestionSet(eligibleQuestions)");
-    expect(generator).toContain("difficulty: STORED_DIFFICULTY[question.difficulty]");
-    expect(generator).toContain(
-      "Never introduce concepts, vocabulary, syntax, tools, or multi-step reasoning that are not explicitly taught in this lesson.",
-    );
-    expect(generator).toContain(
-      "If only one idea is taught, make the question a deeper application of that idea instead of introducing anything new.",
-    );
+  it("accepts available question counts without requiring a fixed difficulty mix", () => {
+    expect(generator).toContain("const MAX_QUESTION_COUNT = 5");
+    expect(generator).toContain("questions.length <= MAX_QUESTION_COUNT");
+    expect(generator).toContain("const candidates = questions.slice()");
+    expect(generator).not.toContain("PRACTICE_DIFFICULTY_MIX");
+    expect(generator).not.toContain("generationResponse");
+    expect(generator).not.toContain("validateQuestions");
   });
 
   it("creates sessions with the function's own authenticated user check", () => {
