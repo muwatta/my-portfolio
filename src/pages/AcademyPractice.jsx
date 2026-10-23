@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
+  getAcademyLessons,
   getAcademyLesson,
   getNextAcademyLesson,
   generateAcademyPracticeSession,
@@ -52,6 +53,7 @@ export default function AcademyPractice() {
   const selectedLessonId = searchParams.get("lesson");
   const practiceSessionId = searchParams.get("session");
   const [exercises, setExercises] = useState([]);
+  const [practiceCourseLanguage, setPracticeCourseLanguage] = useState(null);
   const [state, setState] = useState("loading");
   const [loadError, setLoadError] = useState(null);
   const [offline, setOffline] = useState(false);
@@ -93,13 +95,15 @@ export default function AcademyPractice() {
       ),
     [exercises, selectedLessonId],
   );
-  const practiceLanguage = visibleExercises[0]?.language || "python";
-  const practiceLanguageLabel =
-    practiceLanguage === "cpp"
+  const practiceLanguage =
+    practiceCourseLanguage || visibleExercises[0]?.language || null;
+  const practiceLanguageLabel = practiceLanguage
+    ? practiceLanguage === "cpp"
       ? "C++"
       : practiceLanguage === "shell"
         ? "Terminal"
-        : "Python";
+        : "Python"
+    : "Practice";
 
   useEffect(() => {
     if (!selectedLessonId) return;
@@ -120,6 +124,7 @@ export default function AcademyPractice() {
     setLoadedDraftKey(null);
     setState("loading");
     async function loadPractice() {
+      setPracticeCourseLanguage(null);
       if (!selectedLessonId) {
         setExercises([]);
         setAnswers({});
@@ -134,6 +139,28 @@ export default function AcademyPractice() {
       }
       if (selectedLessonId && !practiceSessionId) return;
       try {
+        const { data: lessons, error: lessonsError, configured } =
+          await getAcademyLessons(user.id);
+        if (cancelled) return;
+        if (!configured) {
+          setState("unconfigured");
+          return;
+        }
+        const selectedLesson = (lessons ?? []).find(
+          (lesson) => lesson.id === selectedLessonId,
+        );
+        if (!selectedLesson && !lessonsError) {
+          setPracticeCourseLanguage(null);
+          setExercises([]);
+          setLoadError(null);
+          setState("course-mismatch");
+          return;
+        }
+        if (selectedLesson) {
+          setPracticeCourseLanguage(
+            selectedLesson.academy_weeks?.academy_courses?.language ?? null,
+          );
+        }
         const result = await fetchWithOfflineFallback({
           userId: user.id,
           store: OFFLINE_STORES.exercises,
@@ -449,6 +476,20 @@ export default function AcademyPractice() {
             "Practice exercises could not be loaded.",
           )}
         </p>
+      )}
+      {state === "course-mismatch" && (
+        <section
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+        >
+          <p>
+            This lesson is not part of your currently enrolled course. Open your
+            lessons and choose a lesson from that course.
+          </p>
+          <Link to="/academy/lessons" className="button-primary mt-4 inline-flex">
+            Open my lessons
+          </Link>
+        </section>
       )}
       {advanceNotice && (
         <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">

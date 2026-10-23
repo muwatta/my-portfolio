@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const api = vi.hoisted(() => ({
+  getAcademyLessons: vi.fn(),
   getAcademyExercises: vi.fn(),
   generateAcademyPracticeSession: vi.fn(),
   getAcademyLesson: vi.fn(),
@@ -128,6 +129,18 @@ describe("AcademyPractice saved session", () => {
     api.generateAcademyPracticeSession.mockResolvedValue({
       data: { session_id: SESSION_ID, questions: EXERCISES },
       error: null,
+    });
+    api.getAcademyLessons.mockResolvedValue({
+      data: [
+        {
+          id: "lesson-1",
+          academy_weeks: {
+            academy_courses: { language: "python" },
+          },
+        },
+      ],
+      error: null,
+      configured: true,
     });
     api.getAcademyExercises.mockResolvedValue({
       data: EXERCISES,
@@ -259,6 +272,18 @@ describe("AcademyPractice saved session", () => {
   });
 
   it("labels terminal-language practice accurately", async () => {
+    api.getAcademyLessons.mockResolvedValueOnce({
+      data: [
+        {
+          id: "lesson-1",
+          academy_weeks: {
+            academy_courses: { language: "shell" },
+          },
+        },
+      ],
+      error: null,
+      configured: true,
+    });
     api.generateAcademyPracticeSession.mockResolvedValueOnce({
       data: {
         session_id: SESSION_ID,
@@ -271,6 +296,58 @@ describe("AcademyPractice saved session", () => {
     expect(
       await screen.findByRole("heading", { name: "Lesson practice · Terminal" }),
     ).toBeInTheDocument();
+  });
+
+  it("uses the enrolled lesson language when no questions load", async () => {
+    api.getAcademyLessons.mockResolvedValueOnce({
+      data: [
+        {
+          id: "lesson-1",
+          academy_weeks: {
+            academy_courses: { language: "cpp" },
+          },
+        },
+      ],
+      error: null,
+      configured: true,
+    });
+    api.generateAcademyPracticeSession.mockResolvedValueOnce({
+      data: null,
+      error: new Error("No teacher-prepared practice questions are available."),
+    });
+
+    renderPractice();
+
+    expect(
+      await screen.findByRole("heading", { name: "Lesson practice · C++" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("No teacher-prepared practice questions are available."),
+    ).toBeInTheDocument();
+  });
+
+  it("does not load practice for a lesson outside the student's active course", async () => {
+    api.getAcademyLessons.mockResolvedValueOnce({
+      data: [
+        {
+          id: "another-lesson",
+          academy_weeks: {
+            academy_courses: { language: "cpp" },
+          },
+        },
+      ],
+      error: null,
+      configured: true,
+    });
+
+    renderPractice();
+
+    expect(
+      await screen.findByText(
+        "This lesson is not part of your currently enrolled course. Open your lessons and choose a lesson from that course.",
+      ),
+    ).toBeInTheDocument();
+    expect(api.generateAcademyPracticeSession).not.toHaveBeenCalled();
   });
 
   it("uses a saved session's prepared questions without reloading the general exercise list", async () => {
