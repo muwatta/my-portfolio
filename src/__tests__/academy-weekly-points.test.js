@@ -5,6 +5,10 @@ const migration = readFileSync(
   "supabase/migrations/20261441000000_academy_weekly_leaderboard_top_ten.sql",
   "utf8",
 );
+const normalizeCurrentWeek = readFileSync(
+  "supabase/migrations/20261443000000_normalize_current_week_leaderboard_points.sql",
+  "utf8",
+);
 const profile = readFileSync("src/pages/AcademyProfile.jsx", "utf8");
 const academy = readFileSync("src/lib/academy.js", "utf8");
 
@@ -18,6 +22,16 @@ describe("weekly leaderboard and profile points", () => {
   it("limits every viewer, including administrators, to the top ten", () => {
     expect(migration).toMatch(/where ranked\.rank <= 10\s+order by ranked\.rank/i);
     expect(migration).not.toMatch(/or public\.academy_is_admin\(\)/);
+  });
+
+  it("normalizes current-week awards to the points shown in the guide", () => {
+    expect(normalizeCurrentWeek).toMatch(
+      /source_type = 'lesson' then 5[\s\S]*?source_type = 'practice' then 2/,
+    );
+    expect(normalizeCurrentWeek).toMatch(
+      /period\.status = 'active'[\s\S]*?period\.starts_at <= now\(\)[\s\S]*?period\.ends_at > now\(\)/,
+    );
+    expect(normalizeCurrentWeek).toMatch(/verification_status = 'verified'/);
   });
 
   it("keeps historical verified points grouped by week", () => {
