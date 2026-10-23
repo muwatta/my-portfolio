@@ -6,25 +6,15 @@ const studentNavigation = readFileSync(
   "src/components/academy/studentNavigation.js",
   "utf8",
 );
-const studentSections = readFileSync(
-  "src/components/academy/StudentSectionNav.jsx",
-  "utf8",
-);
 const app = readFileSync("src/App.jsx", "utf8");
 
 function extractLinks(constantName) {
   const source =
     constantName === "STUDENT_LINKS"
       ? studentNavigation
-      : constantName === "TEACHER_LINKS" || constantName === "ADMIN_LINKS"
-        ? layout
-        : studentSections;
+      : layout;
   const declaration =
-    constantName === "STUDENT_LINKS"
-      ? "STUDENT_NAVIGATION"
-      : constantName === "STUDENT_SECTION_LINKS"
-        ? "SECTIONS"
-        : constantName;
+    constantName === "STUDENT_LINKS" ? "STUDENT_NAVIGATION" : constantName;
   const block = source.match(
     new RegExp(`(?:const|export const) ${declaration} = \\[([\\s\\S]*?)\\n\\];`),
   )?.[1];
@@ -65,7 +55,6 @@ describe("an administrator can reach the leaderboard", () => {
 describe("every navigation entry points at a real route", () => {
   for (const constantName of [
     "STUDENT_LINKS",
-    "STUDENT_SECTION_LINKS",
     "TEACHER_LINKS",
     "ADMIN_LINKS",
   ]) {

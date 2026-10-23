@@ -374,10 +374,8 @@ describe("results are reachable and the runner is linked", () => {
   });
 
   it("gives students a way to reach their own examinations", () => {
-    const nav = readFileSync("src/components/academy/StudentSectionNav.jsx", "utf8");
-    // The first link of a section is its primary button, so Examinations has to
-    // sit after it or it never renders.
-    expect(nav).toMatch(/\{ label: "Tests", to: "\/academy\/exams"/);
+    const nav = readFileSync("src/components/academy/studentNavigation.js", "utf8");
+    expect(nav).toMatch(/\{\s*label: "Tests",\s*to: "\/academy\/exams"/);
   });
 
   it("uses the results RPC, not the one that publishes the paper", () => {

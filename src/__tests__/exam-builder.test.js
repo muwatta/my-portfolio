@@ -37,7 +37,7 @@ const studentRunner = readFileSync(
   "utf8",
 );
 const studentNav = readFileSync(
-  "src/components/academy/StudentSectionNav.jsx",
+  "src/components/academy/studentNavigation.js",
   "utf8",
 );
 
@@ -261,7 +261,9 @@ describe("tests are scheduled and delivered to the assigned class", () => {
     expect(studentDashboard).toContain("getAcademyAvailableExams");
     expect(studentDashboard).toMatch(/scheduledExams\.map/);
     expect(studentDashboard).toMatch(/\/academy\/exams\?exam=/);
-    expect(studentNav).toMatch(/\{ label: "Tests", to: "\/academy\/exams"/);
+    expect(studentNav).toMatch(
+      /\{\s*label: "Tests",\s*to: "\/academy\/exams"/,
+    );
   });
 
   it("supports immediate or staff-controlled score release", () => {

@@ -18,7 +18,7 @@ export default function AdminContentNav({ active }) {
   return (
     <nav
       aria-label="Academy content sections"
-      className="mb-6 flex flex-wrap justify-center gap-2 border-b border-slate-200 pb-3 dark:border-slate-800"
+      className="mb-6 flex flex-wrap justify-start gap-2 border-b border-slate-200 pb-3 dark:border-slate-800"
     >
       {CONTENT_SECTIONS.map((section) => (
         <NavLink
@@ -26,7 +26,7 @@ export default function AdminContentNav({ active }) {
           to={section.to}
           end={section.end}
           className={({ isActive }) =>
-            `rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+            `rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
               isActive || active === section.to
                 ? "bg-amber-400 text-slate-950"
                 : "bg-white text-slate-700 hover:bg-amber-50 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"

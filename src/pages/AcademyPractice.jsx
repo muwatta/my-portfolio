@@ -43,9 +43,6 @@ const DIFFICULTY_LABELS = {
   challenge: "Hard",
   advanced: "Hard",
 };
-const QUESTION_BANK_DESCRIPTION =
-  "Questions are written by teachers and selected from this lesson’s question bank. No AI generation is used.";
-
 export default function AcademyPractice() {
   const { user } = useAcademyAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -424,15 +421,10 @@ export default function AcademyPractice() {
         </h1>
         <p className="mt-2 text-slate-600 dark:text-slate-300">
           {selectedLessonId
-            ? "Practise with teacher-prepared questions for this lesson. Your session is saved as you work."
-            : "Choose a lesson to practise with its teacher-prepared questions."}
+            ? "Your session is saved as you work."
+            : "Choose a lesson to practise."}
         </p>
       </header>
-      {selectedLessonId && (
-        <p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
-          {QUESTION_BANK_DESCRIPTION}
-        </p>
-      )}
       {offline && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           Offline practice mode. Code runs on this device. Official practice results are checked after reconnecting.

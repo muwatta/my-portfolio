@@ -12,7 +12,6 @@ import { useAcademyAuth } from "../../hooks/useAcademyAuth";
 import { useTheme } from "../../context/useTheme";
 import OfflineStatus from "./OfflineStatus";
 import AcademyFooter from "./AcademyFooter";
-import StudentPrimaryNav from "./StudentPrimaryNav";
 import AcademyAdminSignupAlert from "./AcademyAdminSignupAlert";
 import { STUDENT_NAVIGATION } from "./studentNavigation";
 import {
@@ -196,6 +195,13 @@ export default function AcademyLayout({
       admin: ADMIN_LINKS,
       "school-admin": SCHOOL_ADMIN_LINKS,
     }[workspace] || STUDENT_NAVIGATION;
+  const workspaceLabel = {
+    student: "Learning space",
+    teacher: "Teacher workspace",
+    grader: "Grading workspace",
+    admin: "Administration",
+    "school-admin": "School workspace",
+  }[workspace];
 
   const dashboardPath = {
     student: "/academy/dashboard",
@@ -319,12 +325,8 @@ export default function AcademyLayout({
       )}
 
       <div
-        className={`mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 sm:px-6 ${
-          workspace === "admin"
-            ? "gap-4 py-4 pb-24 lg:flex-col"
-            : workspace === "student"
-              ? "gap-5 py-4 pb-24 lg:flex-row lg:pb-4"
-              : "gap-6 py-6 pb-24 lg:flex-row lg:pb-6"
+        className={`mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 pb-24 sm:px-6 lg:flex-row lg:pb-6 ${
+          workspace === "admin" ? "lg:gap-5" : "lg:gap-6"
         }`}
       >
         <nav
@@ -334,40 +336,25 @@ export default function AcademyLayout({
             navigationOpen
               ? "visible translate-x-0"
               : "invisible -translate-x-full"
-          } fixed inset-y-0 left-0 z-40 w-72 overflow-y-auto bg-white px-4 pb-6 pt-20 shadow-2xl transition-[transform,visibility] dark:bg-slate-950 ${
-            workspace === "student"
-              ? "lg:hidden"
-              : workspace === "admin"
-                ? "lg:visible lg:static lg:z-auto lg:block lg:w-full lg:translate-x-0 lg:overflow-visible lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:p-3 lg:shadow-sm lg:transition-none dark:lg:border-slate-800 dark:lg:bg-slate-950"
-                : "lg:visible lg:static lg:z-auto lg:block lg:w-52 lg:translate-x-0 lg:overflow-visible lg:bg-transparent lg:p-0 lg:shadow-none lg:transition-none"
-          }`}
+          } fixed inset-y-0 left-0 z-40 w-72 overflow-y-auto bg-white px-4 pb-6 pt-20 shadow-2xl transition-[transform,visibility] dark:bg-slate-950 lg:visible lg:sticky lg:top-4 lg:z-auto lg:flex lg:h-[calc(100vh-2rem)] lg:max-h-[calc(100vh-2rem)] lg:w-64 lg:shrink-0 lg:translate-x-0 lg:flex-col lg:overflow-y-auto lg:rounded-2xl lg:border lg:border-slate-200/80 lg:bg-white/95 lg:p-3 lg:shadow-sm lg:transition-none dark:lg:border-slate-800 dark:lg:bg-slate-950/95`}
         >
-          <div className="mb-4 border-b border-slate-200 pb-4 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:border-slate-800 dark:text-slate-400 lg:hidden">
-            Menu
+          <div className="mb-4 border-b border-slate-200 pb-4 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:border-slate-800 dark:text-slate-400 lg:mb-3 lg:pt-1">
+            <span className="lg:hidden">Menu</span>
+            <span className="hidden lg:inline">{workspaceLabel}</span>
           </div>
-          <div
-            className={`flex flex-col items-center gap-1.5 ${
-              workspace === "admin"
-                ? "lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:gap-2"
-                : ""
-            }`}
-          >
+          <div className="flex flex-col gap-1.5">
             {navigationLinks.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
                 end={workspace === "admin" && link.to === "/academy/admin"}
                 className={({ isActive }) =>
-                  `w-full text-center snap-start rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 sm:px-3 sm:text-sm lg:w-auto ${
-                    workspace === "admin"
-                      ? "lg:min-h-11 lg:px-4 lg:py-2.5 lg:text-sm"
-                      : ""
-                  } ${
+                  `flex min-h-11 w-full snap-start items-center rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 ${
                     link.to === "/academy/profile" && profileIncomplete
                       ? "animate-pulse border border-red-400 bg-red-50 text-red-800 motion-reduce:animate-none dark:border-red-700 dark:bg-red-950/50 dark:text-red-200"
                       : isActive
-                        ? "bg-amber-500 text-slate-950 shadow-sm"
-                        : "text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
+                        ? "bg-amber-300 text-slate-950 shadow-sm shadow-amber-950/10 dark:bg-amber-300 dark:text-slate-950"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                   }`
                 }
                 aria-label={
@@ -376,6 +363,9 @@ export default function AcademyLayout({
                     : undefined
                 }
               >
+                {workspace === "student" && link.icon && (
+                  <link.icon aria-hidden="true" className="mr-3 shrink-0" />
+                )}
                 {link.label}
                 {link.to === "/academy/profile" && profileIncomplete && (
                   <span className="ml-2 rounded-full bg-red-200 px-2 py-0.5 text-[0.65rem] font-bold uppercase text-red-900 dark:bg-red-900 dark:text-red-100">
@@ -424,25 +414,19 @@ export default function AcademyLayout({
               : "max-w-full"
           }`}
         >
-          {workspace === "student" && (
-            <>
-              {staffDashboardPath && (
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm dark:border-cyan-900 dark:bg-cyan-950/40">
-                  <span className="text-slate-700 dark:text-slate-200">
-                    You are learning with your staff account. Your progress is
-                    saved to this account only.
-                  </span>
-                  <Link
-                    to={staffDashboardPath}
-                    className="font-bold text-cyan-800 underline underline-offset-2 hover:text-cyan-950 dark:text-cyan-300 dark:hover:text-cyan-100"
-                  >
-                    Return to staff workspace
-                  </Link>
-                </div>
-              )}
-              <StudentPrimaryNav />
-              {aboveOutlet}
-            </>
+          {workspace === "student" && staffDashboardPath && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm dark:border-cyan-900 dark:bg-cyan-950/40">
+              <span className="text-slate-700 dark:text-slate-200">
+                You are learning with your staff account. Your progress is
+                saved to this account only.
+              </span>
+              <Link
+                to={staffDashboardPath}
+                className="font-bold text-cyan-800 underline underline-offset-2 hover:text-cyan-950 dark:text-cyan-300 dark:hover:text-cyan-100"
+              >
+                Return to staff workspace
+              </Link>
+            </div>
           )}
           {profileIncomplete && (
             <p
