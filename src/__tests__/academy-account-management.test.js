@@ -26,6 +26,10 @@ const userDeletionReferences = readFileSync(
   "supabase/migrations/20261432000000_academy_user_deletion_references.sql",
   "utf8",
 );
+const teacherAssignmentDeletion = readFileSync(
+  "supabase/migrations/20261444000000_academy_teacher_assignment_deletion.sql",
+  "utf8",
+);
 const emailSql = readFileSync(
   "supabase/migrations/20261203000000_academy_profile_email.sql",
   "utf8",
@@ -106,6 +110,12 @@ describe("one account per email address", () => {
         ),
       );
     }
+  });
+
+  it("preserves teacher-school assignments if their assigning admin is deleted", () => {
+    expect(teacherAssignmentDeletion).toMatch(
+      /alter table public\.academy_teacher_schools[\s\S]*?alter column assigned_by drop not null[\s\S]*?foreign key \(assigned_by\) references auth\.users\(id\) on delete set null/,
+    );
   });
 
   it("still tells a signing up student an account may exist, without confirming it", () => {

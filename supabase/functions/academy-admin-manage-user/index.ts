@@ -449,7 +449,7 @@ Deno.serve(async (request) => {
       );
     }
 
-    const { error: auditError } = await service
+    const { data: deletionAudit, error: auditError } = await service
       .from("academy_registration_audit")
       .insert({
         actor_id: userResult.user.id,
@@ -559,7 +559,9 @@ Deno.serve(async (request) => {
           role: targetProfile?.role ?? null,
           email: targetAuth?.user?.email ?? null,
         },
-      });
+      })
+      .select("id")
+      .single();
     if (auditError)
       return json(
         { error: `The deletion could not be recorded: ${auditError.message}` },
@@ -567,8 +569,20 @@ Deno.serve(async (request) => {
       );
 
     const { error: deleteError } = await service.auth.admin.deleteUser(target);
-    if (deleteError)
-      return json({ error: `The account could not be deleted: ${deleteError.message}` }, 500);
+    if (deleteError) {
+      const { error: auditCleanupError } = await service
+        .from("academy_registration_audit")
+        .delete()
+        .eq("id", deletionAudit.id);
+      return json(
+        {
+          error: auditCleanupError
+            ? `The account could not be deleted: ${deleteError.message}. The unsuccessful deletion attempt could not be removed from the audit log: ${auditCleanupError.message}`
+            : `The account could not be deleted: ${deleteError.message}`,
+        },
+        500,
+      );
+    }
 
     return json({ deleted: true, user_id: target });
   }
