@@ -18,7 +18,7 @@ const cppLessonPracticeMigration = readFileSync(
   "utf8",
 );
 const cppManualPracticeMigration = readFileSync(
-  "supabase/migrations/20261424000000_cpp_manual_lesson_practice_bank.sql",
+  "supabase/migrations/20261438000000_cpp_manual_lesson_practice_bank.sql",
   "utf8",
 );
 const cppManualQuestions = JSON.parse(
@@ -102,29 +102,36 @@ describe("prepared practice session generation", () => {
     );
   });
 
-  it("provides distinct prepared questions for every published non-checkpoint C++ lesson", () => {
-    expect(cppManualQuestions).toHaveLength(92);
+  it("provides distinct prepared questions for every published C++ lesson", () => {
+    expect(cppManualQuestions).toHaveLength(130);
     expect(cppManualPracticeMigration).toContain(
       "course.slug = 'cpp-embedded-robotics'",
     );
-    expect(cppManualPracticeMigration).toContain(
-      "lesson.lesson_number in (1, 3, 4, 5)",
-    );
+    expect(cppManualPracticeMigration).toContain("lesson.published");
     expect(cppManualPracticeMigration).toContain("lesson.status = 'published'");
     expect(cppManualPracticeMigration).toContain("exercise.practice_session_id is null");
 
     const lessonSlots = new Set();
+    const seededLessonSlots = new Set();
+    for (let week = 1; week <= 24; week += 1) {
+      for (let lesson = 1; lesson <= 5; lesson += 1) {
+        lessonSlots.add(`${week}:${lesson}`);
+      }
+    }
     const titles = new Set();
     for (const question of cppManualQuestions) {
-      lessonSlots.add(`${question.week_number}:${question.lesson_number}`);
-      titles.add(question.title);
+      seededLessonSlots.add(`${question.week_number}:${question.lesson_number}`);
+      titles.add(
+        `${question.week_number}:${question.lesson_number}:${question.title}`,
+      );
       expect(question.instructions.trim()).not.toBe("");
       expect(question.explanation.trim()).not.toBe("");
       expect(question.choices).toHaveLength(4);
       expect(question.choices).toContain(question.correct_answer);
     }
-    expect(lessonSlots).toHaveLength(92);
-    expect(titles).toHaveLength(92);
+    expect(lessonSlots).toHaveLength(120);
+    expect(seededLessonSlots).toEqual(lessonSlots);
+    expect(titles).toHaveLength(130);
     expect(cppManualPracticeMigration).toContain("required_for_completion");
   });
 });
