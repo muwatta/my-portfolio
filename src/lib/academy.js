@@ -687,7 +687,7 @@ export async function getAcademyAdminAccess() {
   ] = await Promise.all([
     supabase
       .from("academy_profiles")
-      .select("id, display_name, role, school_id, updated_at")
+      .select("id, display_name, email, role, school_id, updated_at")
       .order("display_name"),
     supabase.from("academy_admins").select("user_id"),
     supabase.from("academy_graders").select("user_id, appointed_by, created_at"),
@@ -1745,6 +1745,20 @@ export async function getAcademyLessons(studentId) {
   });
 }
 
+export async function getLatestIncompleteAcademyPracticeSession(studentId) {
+  if (!supabase) return unavailable(null);
+  if (!studentId) return { data: null, error: null, configured: true };
+  const { data, error } = await supabase
+    .from("academy_practice_sessions")
+    .select("id, lesson_id, created_at")
+    .eq("student_id", studentId)
+    .is("completed_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return { data, error, configured: true };
+}
+
 export async function getNextAcademyLesson(studentId, completedLessonId) {
   const { data, error } = await getAcademyLessons(studentId);
   if (error) return { data: null, error };
@@ -2142,6 +2156,39 @@ export async function getAcademyExercises(studentId, practiceSessionId = null) {
     error,
     configured: true,
   };
+}
+
+export async function getAcademyPracticeQuestionCounts(studentId) {
+  if (!supabase) return unavailable({});
+  if (!studentId) return { data: {}, error: null, configured: true };
+  const activeCourse = await getActiveCourseForStudent(studentId);
+  if (!activeCourse) return { data: {}, error: null, configured: true };
+  const { data, error } = await supabase
+    .from("academy_exercises")
+    .select(
+      "lesson_id, question_type, choices, correct_answer, academy_lessons!inner(published, academy_weeks!inner(course_id))",
+    )
+    .eq("published", true)
+    .eq("status", "published")
+    .eq("academy_lessons.published", true)
+    .eq("academy_lessons.academy_weeks.course_id", activeCourse.id)
+    .is("practice_session_id", null)
+    .or(`release_at.is.null,release_at.lte.${new Date().toISOString()}`);
+  const counts = {};
+  for (const question of data ?? []) {
+    if (
+      !["multiple_choice", "true_false", "short_answer"].includes(
+        question.question_type,
+      ) ||
+      !question.correct_answer?.trim() ||
+      (question.question_type === "multiple_choice" &&
+        (!Array.isArray(question.choices) || question.choices.length < 2))
+    ) {
+      continue;
+    }
+    counts[question.lesson_id] = (counts[question.lesson_id] ?? 0) + 1;
+  }
+  return { data: counts, error, configured: true };
 }
 
 export async function generateAcademyPracticeSession(lessonId, sessionId) {

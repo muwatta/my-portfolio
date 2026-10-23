@@ -27,7 +27,7 @@ export const STUDENT_NAVIGATION = [
     quickAccess: true,
   },
   {
-    label: "Practice",
+    label: "Practice Lab",
     to: "/academy/practice",
     icon: FiTerminal,
     quickAccess: true,

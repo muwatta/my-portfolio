@@ -182,15 +182,15 @@ describe("the grading screen", () => {
 
   it("cannot publish before a review exists", () => {
     expect(inbox).toMatch(
-      /disabled=\{busy \|\| !\["reviewed", "published"\]\.includes\(current\.review_state\)\}/,
+      /hasUnsavedChanges \|\|[\s\S]*?!\["reviewed", "published"\]\.includes\(current\.review_state\)/,
     );
   });
 
   it("is keyboard friendly but never steals keys while typing", () => {
     expect(inbox).toMatch(/event\.key === "j"/);
     expect(inbox).toMatch(/event\.key === "Enter"/);
-    expect(inbox).toMatch(/const typing = tag === "INPUT"/);
-    expect(inbox).toMatch(/if \(typing\) return/);
+    expect(inbox).toMatch(/"INPUT",\s*"TEXTAREA",\s*"SELECT",\s*"BUTTON"/);
+    expect(inbox).toMatch(/if \(interactive \|\| event\.target\?\.isContentEditable/);
   });
 
   it("tells the teacher that a browser run is only a hint", () => {
@@ -212,6 +212,15 @@ describe("the grading screen", () => {
     expect(inbox).toMatch(/Publish mark and feedback/);
     expect(inbox).toMatch(/Saving keeps it private/);
     expect(inbox).toMatch(/Get optional AI suggestion/);
+  });
+
+  it("adds quick queue stages, rubric totals, score presets, and publish confirmation", () => {
+    expect(inbox).toMatch(/aria-label="Filter by grading status"/);
+    expect(inbox).toMatch(/Use rubric total/);
+    expect(inbox).toMatch(/Quick mark presets/);
+    expect(inbox).toMatch(/role="progressbar"/);
+    expect(inbox).toMatch(/Confirm publish/);
+    expect(inbox).toMatch(/hasUnsavedChanges/);
   });
 
   it("keeps grading controls within narrow mobile layouts", () => {

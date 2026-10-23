@@ -35,7 +35,7 @@ describe("student navigation", () => {
       STUDENT_NAVIGATION.filter(({ quickAccess }) => quickAccess).map(
         ({ label }) => label,
       ),
-    ).toEqual(["Home", "Learn", "Practice", "Assignments", "Progress"]);
+    ).toEqual(["Home", "Learn", "Practice Lab", "Assignments", "Progress"]);
   });
 
   it("uses a persistent left sidebar on desktop", () => {

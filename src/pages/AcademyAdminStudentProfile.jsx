@@ -42,6 +42,11 @@ export default function AcademyAdminStudentProfile() {
         <h1 className="mt-2 text-3xl font-bold">
           {profile?.display_name || "Student"}
         </h1>
+        {profile?.email && (
+          <p className="mt-2 break-all text-sm text-slate-600 dark:text-slate-300">
+            {profile.email}
+          </p>
+        )}
       </header>
       {state === "loading" && <p>Loading profile...</p>}
       {state === "error" && (

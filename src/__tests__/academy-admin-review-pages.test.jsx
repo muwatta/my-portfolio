@@ -94,20 +94,20 @@ describe("superadmin review pages", () => {
     });
   });
 
-  it("keeps the review explanation aligned with the selected sort order", async () => {
+  it("ranks students highest-first and keeps the explanation aligned with sorting", async () => {
     const { container } = render(<AcademyTeacherAnalytics />);
 
     await waitFor(() => {
       const names = [...container.querySelectorAll("tbody tr")].map(
-        (row) => row.cells[0].textContent.trim(),
+        (row) => row.cells[1].textContent.trim(),
       );
-      expect(names).toEqual(["Zainab", "Musa", "Amanda"]);
+      expect(names).toEqual(["Amanda", "Musa", "Zainab"]);
     });
 
     expect(screen.getAllByText("Not recorded")).toHaveLength(2);
     expect(
       screen.getByText(
-        "Fewest completed lessons first; ties use recorded learning time, then name.",
+        "Most completed lessons first; ties use recorded learning time, then name.",
       ),
     ).toBeInTheDocument();
     expect(screen.getAllByText("DGHIA").length).toBeGreaterThan(0);
@@ -116,12 +116,12 @@ describe("superadmin review pages", () => {
     });
 
     const names = [...container.querySelectorAll("tbody tr")].map(
-      (row) => row.cells[0].textContent.trim(),
+      (row) => row.cells[1].textContent.trim(),
     );
-    expect(names).toEqual(["Zainab", "Musa", "Amanda"]);
+    expect(names).toEqual(["Amanda", "Musa", "Zainab"]);
     expect(
       screen.getByText(
-        "Least recorded learning time first; ties use completed lessons, then name.",
+        "Most recorded learning time first; ties use completed lessons, then name.",
       ),
     ).toBeInTheDocument();
 
@@ -130,7 +130,7 @@ describe("superadmin review pages", () => {
     });
     expect(
       screen.getByText(
-        "Oldest activity first; students with no recorded activity appear first.",
+        "Most recently active students first; students with no activity appear last.",
       ),
     ).toBeInTheDocument();
   });

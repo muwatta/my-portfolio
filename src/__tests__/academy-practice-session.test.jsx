@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 const api = vi.hoisted(() => ({
   getAcademyLessons: vi.fn(),
   getAcademyExercises: vi.fn(),
+  getAcademyPracticeQuestionCounts: vi.fn(),
+  getLatestIncompleteAcademyPracticeSession: vi.fn(),
   generateAcademyPracticeSession: vi.fn(),
   getAcademyLesson: vi.fn(),
   markLessonComplete: vi.fn(),
@@ -134,8 +136,12 @@ describe("AcademyPractice saved session", () => {
       data: [
         {
           id: "lesson-1",
+          title: "Python basics",
+          lesson_number: 1,
+          status: "available",
           academy_weeks: {
-            academy_courses: { language: "python" },
+            week_number: 1,
+            academy_courses: { title: "Python for beginners", language: "python" },
           },
         },
       ],
@@ -144,6 +150,16 @@ describe("AcademyPractice saved session", () => {
     });
     api.getAcademyExercises.mockResolvedValue({
       data: EXERCISES,
+      error: null,
+      configured: true,
+    });
+    api.getAcademyPracticeQuestionCounts.mockResolvedValue({
+      data: { "lesson-1": 2 },
+      error: null,
+      configured: true,
+    });
+    api.getLatestIncompleteAcademyPracticeSession.mockResolvedValue({
+      data: null,
       error: null,
       configured: true,
     });
@@ -214,7 +230,7 @@ describe("AcademyPractice saved session", () => {
       "lesson-1",
       expect.any(String),
     );
-    expect(api.getAcademyExercises).not.toHaveBeenCalled();
+    expect(api.getAcademyPracticeQuestionCounts).toHaveBeenCalledWith("student-1");
   });
 
   it("automatically mixes practice difficulty without showing a level chooser", async () => {
@@ -426,14 +442,41 @@ describe("AcademyPractice saved session", () => {
     }
   });
 
-  it("requires a lesson instead of showing the repeated generic question list", async () => {
+  it("shows a Practice Lab with lesson choices and a separate terminal option", async () => {
     renderPractice("/academy/practice");
 
     expect(
-      await screen.findByRole("heading", { name: "Choose a lesson to practice" }),
+      await screen.findByRole("heading", { name: "Practice Lab" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Choose a lesson" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Python basics" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start lesson practice" })).toHaveAttribute(
+      "href",
+      "/academy/practice?lesson=lesson-1",
+    );
+    expect(screen.getByRole("link", { name: "Open terminal" })).toHaveAttribute(
+      "href",
+      "/academy/terminal",
+    );
     expect(api.getAcademyExercises).not.toHaveBeenCalled();
     expect(api.generateAcademyPracticeSession).not.toHaveBeenCalled();
+  });
+
+  it("offers to resume the latest unfinished practice session", async () => {
+    api.getLatestIncompleteAcademyPracticeSession.mockResolvedValue({
+      data: { id: SESSION_ID, lesson_id: "lesson-1" },
+      error: null,
+      configured: true,
+    });
+
+    renderPractice("/academy/practice");
+
+    expect(
+      await screen.findByRole("link", { name: "Resume practice" }),
+    ).toHaveAttribute(
+      "href",
+      `/academy/practice?lesson=lesson-1&session=${SESSION_ID}`,
+    );
   });
 
   it("automatically advances to the Task phase after passing the generated set", async () => {

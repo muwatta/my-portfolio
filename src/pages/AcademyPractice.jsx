@@ -3,8 +3,10 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   getAcademyLessons,
   getAcademyLesson,
+  getAcademyPracticeQuestionCounts,
   getNextAcademyLesson,
   generateAcademyPracticeSession,
+  getLatestIncompleteAcademyPracticeSession,
   markLessonComplete,
   submitObjectiveAnswer,
 } from "../lib/academy";
@@ -63,6 +65,13 @@ export default function AcademyPractice() {
   const [draftSaveState, setDraftSaveState] = useState("idle");
   const [advanceNotice, setAdvanceNotice] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
+  const [hubState, setHubState] = useState("loading");
+  const [hubLessons, setHubLessons] = useState([]);
+  const [practiceCounts, setPracticeCounts] = useState({});
+  const [practiceCountError, setPracticeCountError] = useState(false);
+  const [resumeSession, setResumeSession] = useState(null);
+  const [hubError, setHubError] = useState(null);
+  const [lessonSearch, setLessonSearch] = useState("");
   const advancedSession = useRef(null);
   const network = useNetworkStatus();
   const draftKey = selectedLessonId
@@ -101,6 +110,67 @@ export default function AcademyPractice() {
         ? "Terminal"
         : "Python"
     : "Practice";
+  const resumeLesson = resumeSession
+    ? hubLessons.find((lesson) => lesson.id === resumeSession.lesson_id)
+    : null;
+  const filteredHubLessons = useMemo(() => {
+    const search = lessonSearch.trim().toLocaleLowerCase();
+    if (!search) return hubLessons;
+    return hubLessons.filter((lesson) =>
+      [
+        lesson.title,
+        lesson.academy_weeks?.academy_courses?.title,
+        lesson.academy_weeks?.week_number,
+        lesson.lesson_number,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(search),
+    );
+  }, [hubLessons, lessonSearch]);
+
+  useEffect(() => {
+    if (selectedLessonId) return undefined;
+    let cancelled = false;
+    setHubState("loading");
+    setHubError(null);
+    async function loadPracticeHub() {
+      try {
+        const [lessonResult, exerciseResult, resumeResult] = await Promise.all([
+          getAcademyLessons(user.id),
+          getAcademyPracticeQuestionCounts(user.id),
+          getLatestIncompleteAcademyPracticeSession(user.id),
+        ]);
+        if (cancelled) return;
+        if (!lessonResult.configured) {
+          setHubState("unconfigured");
+          return;
+        }
+        if (lessonResult.error) {
+          setHubError(lessonResult.error);
+          setHubState("error");
+          return;
+        }
+        if (exerciseResult.error || resumeResult.error) {
+          setHubError(exerciseResult.error || resumeResult.error);
+        }
+        setHubLessons(lessonResult.data ?? []);
+        setPracticeCounts(exerciseResult.data ?? {});
+        setPracticeCountError(Boolean(exerciseResult.error));
+        setResumeSession(resumeResult.data ?? null);
+        setHubState("ready");
+      } catch (error) {
+        if (cancelled) return;
+        setHubError(error);
+        setHubState("error");
+      }
+    }
+    void loadPracticeHub();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken, selectedLessonId, user.id]);
 
   useEffect(() => {
     if (!selectedLessonId) return;
@@ -417,14 +487,204 @@ export default function AcademyPractice() {
         <h1 className="mt-2 text-3xl font-bold">
           {selectedLessonId
             ? `Lesson practice · ${practiceLanguageLabel}`
-            : "Practice by lesson"}
+            : "Practice Lab"}
         </h1>
         <p className="mt-2 text-slate-600 dark:text-slate-300">
           {selectedLessonId
             ? "Your session is saved as you work."
-            : "Choose a lesson to practise."}
+            : "Pick up where you left off, choose a lesson, or try a standalone command-line topic."}
         </p>
       </header>
+      {!selectedLessonId && hubState === "loading" && (
+        <AcademyConnectionState
+          loading
+          title=""
+          description=""
+          showChallenge={false}
+        />
+      )}
+      {!selectedLessonId && hubState === "unconfigured" && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          Connect Supabase to load your practice lessons.
+        </p>
+      )}
+      {!selectedLessonId && hubState === "error" && (
+        <section
+          role="alert"
+          className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800"
+        >
+          <p>{friendlyError(hubError, "Practice options could not be loaded.")}</p>
+          <button
+            className="button-secondary mt-3"
+            type="button"
+            onClick={() => setReloadToken((value) => value + 1)}
+          >
+            Try again
+          </button>
+        </section>
+      )}
+      {!selectedLessonId && hubState === "ready" && (
+        <div className="space-y-6">
+          {hubError && (
+            <p
+              role="status"
+              className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+            >
+              Some practice details could not be refreshed:{" "}
+              {friendlyError(hubError, "please try reloading this page.")} You
+              can still choose a lesson.
+            </p>
+          )}
+          {resumeLesson && (
+            <section className="overflow-hidden rounded-2xl border border-cyan-300 bg-gradient-to-br from-cyan-50 to-white shadow-sm dark:border-cyan-900 dark:from-cyan-950/50 dark:to-slate-900">
+              <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-200">
+                    Continue where you left off
+                  </p>
+                  <h2 className="mt-2 text-xl font-bold text-slate-950 dark:text-white">
+                    {resumeLesson.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                    {resumeLesson.academy_weeks?.academy_courses?.title ||
+                      "Your course"}{" "}
+                    · Week {resumeLesson.academy_weeks?.week_number ?? "—"}
+                  </p>
+                </div>
+                <Link
+                  className="button-primary inline-flex min-h-11 items-center justify-center"
+                  to={`/academy/practice?lesson=${encodeURIComponent(resumeLesson.id)}&session=${encodeURIComponent(resumeSession.id)}`}
+                >
+                  Resume practice
+                </Link>
+              </div>
+            </section>
+          )}
+
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/80 p-5 dark:border-slate-800 dark:bg-slate-950/50 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">
+                  Lesson exercises
+                </p>
+                <h2 className="mt-1 text-xl font-bold">Choose a lesson</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                  Practice a lesson from your enrolled course. Your results are
+                  saved to your learning progress.
+                </p>
+              </div>
+              <label className="label w-full sm:max-w-xs">
+                Find a lesson
+                <input
+                  className="field mt-1"
+                  type="search"
+                  value={lessonSearch}
+                  onChange={(event) => setLessonSearch(event.target.value)}
+                  placeholder="Search lessons"
+                />
+              </label>
+            </div>
+            <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+              {filteredHubLessons.map((lesson) => {
+                const isLocked = lesson.status === "locked";
+                const questionCount = practiceCounts[lesson.id] ?? 0;
+                return (
+                  <article
+                    key={lesson.id}
+                    className="flex flex-col rounded-xl border border-slate-200 p-4 transition hover:border-cyan-300 hover:shadow-sm dark:border-slate-700 dark:hover:border-cyan-800"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                        {lesson.academy_weeks?.academy_courses?.language === "cpp"
+                          ? "C++"
+                          : lesson.academy_weeks?.academy_courses?.language === "shell"
+                            ? "Terminal"
+                            : "Python"}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        Week {lesson.academy_weeks?.week_number ?? "—"} · Lesson{" "}
+                        {lesson.lesson_number ?? "—"}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 text-base font-bold text-slate-950 dark:text-white">
+                      {lesson.title}
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                      {lesson.academy_weeks?.academy_courses?.title ||
+                        "Your course"}
+                    </p>
+                    <p className="mt-3 text-xs font-medium text-slate-500">
+                      {practiceCountError
+                        ? "Question availability could not be checked"
+                        : questionCount
+                        ? `${questionCount} practice question${questionCount === 1 ? "" : "s"}`
+                        : "Practice questions not available yet"}
+                      {lesson.status === "completed" && " · Completed"}
+                      {lesson.status === "in-progress" && " · In progress"}
+                    </p>
+                    {isLocked ? (
+                      <button
+                        className="button-secondary mt-4 w-full opacity-60"
+                        type="button"
+                        disabled
+                      >
+                        Complete earlier lessons first
+                      </button>
+                    ) : !questionCount && !practiceCountError ? (
+                      <button
+                        className="button-secondary mt-4 w-full opacity-60"
+                        type="button"
+                        disabled
+                      >
+                        Practice questions coming soon
+                      </button>
+                    ) : (
+                      <Link
+                        className="button-secondary mt-4 inline-flex min-h-11 w-full items-center justify-center"
+                        to={`/academy/practice?lesson=${encodeURIComponent(lesson.id)}`}
+                      >
+                        {lesson.status === "completed"
+                          ? "Practice again"
+                          : lesson.status === "in-progress"
+                            ? "Continue lesson practice"
+                            : "Start lesson practice"}
+                      </Link>
+                    )}
+                  </article>
+                );
+              })}
+              {!filteredHubLessons.length && (
+                <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300 sm:col-span-2 xl:col-span-3">
+                  {lessonSearch
+                    ? "No lessons match your search."
+                    : "No lessons are available in your course yet."}
+                </p>
+              )}
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-950 dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800 dark:text-emerald-300">
+                Standalone topic
+              </p>
+              <h2 className="mt-1 text-lg font-bold text-slate-950 dark:text-white">
+                Command-line terminal
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                Try shell-style commands in a safe browser simulator, separate
+                from lesson progress and leaderboard points.
+              </p>
+            </div>
+            <Link
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-700 dark:text-emerald-200 dark:hover:bg-emerald-950"
+              to="/academy/terminal"
+            >
+              Open terminal
+            </Link>
+          </section>
+        </div>
+      )}
       {offline && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           Offline practice mode. Code runs on this device. Official practice results are checked after reconnecting.
@@ -445,14 +705,7 @@ export default function AcademyPractice() {
           <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">
             Loading prepared practice questions for this lesson.
           </p>
-        ) : (
-          <AcademyConnectionState
-            loading
-            title=""
-            description=""
-            showChallenge={false}
-          />
-        ))}
+        ) : null)}
       {state === "unconfigured" && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           Connect Supabase to load practice exercises.
@@ -524,20 +777,7 @@ export default function AcademyPractice() {
               </Link>
             </div>
           </AcademyConnectionState>
-        ) : (
-          <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-lg font-bold">Choose a lesson to practice</h2>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              Practice uses prepared questions from the teacher-authored Academy question bank for this lesson.
-            </p>
-            <Link
-              to="/academy/lessons"
-              className="button-primary mt-4 inline-flex"
-            >
-              Open my lessons
-            </Link>
-          </section>
-        )
+        ) : null
       )}
       {visibleExercises.map((exercise) => (
         <article

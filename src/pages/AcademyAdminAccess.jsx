@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import {
   getAcademyAdminAccess,
   setAcademyGrader,
@@ -152,7 +153,14 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                 className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 className="break-words font-semibold">{name}</h2>
+                  <div className="min-w-0">
+                    <h2 className="break-words font-semibold">{name}</h2>
+                    {profile.email && (
+                      <p className="mt-1 break-all text-sm text-slate-500">
+                        {profile.email}
+                      </p>
+                    )}
+                  </div>
                   {isPrimaryAdmin && (
                     <span className="rounded-full bg-cyan-100 px-2.5 py-1 text-xs font-semibold text-cyan-900 dark:bg-cyan-900/60 dark:text-cyan-100">
                       Superadmin
@@ -249,6 +257,14 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                     </span>
                   </label>
                 )}
+                {profile.role === "student" && !isPrimaryAdmin && (
+                  <Link
+                    className="button-secondary mt-4 inline-flex min-h-11 items-center justify-center"
+                    to={`/academy/admin/students/${profile.id}`}
+                  >
+                    Manage account
+                  </Link>
+                )}
               </article>
             );
           })}
@@ -267,6 +283,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                 <th className="px-5 py-4">Grading editor</th>
                 <th className="px-5 py-4">School viewer</th>
                 <th className="px-5 py-4">Signup review school</th>
+                <th className="px-5 py-4">Account</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -275,10 +292,17 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                 return (
                   <tr key={profile.id}>
                     <td className="px-5 py-4 font-semibold">
-                      {profile.display_name ||
-                        (isPrimaryAdmin
-                          ? "Abdullahi Musliudeen"
-                          : "Unnamed user")}
+                      <div>
+                        {profile.display_name ||
+                          (isPrimaryAdmin
+                            ? "Abdullahi Musliudeen"
+                            : "Unnamed user")}
+                      </div>
+                      {profile.email && (
+                        <div className="mt-1 break-all text-xs font-normal text-slate-500">
+                          {profile.email}
+                        </div>
+                      )}
                     </td>
                     <td className="px-5 py-4">
                       <select
@@ -366,6 +390,18 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                         </select>
                       ) : (
                         <span className="text-slate-400">Not a teacher</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-4">
+                      {profile.role === "student" && !isPrimaryAdmin ? (
+                        <Link
+                          className="button-secondary inline-flex min-h-10 items-center justify-center whitespace-nowrap"
+                          to={`/academy/admin/students/${profile.id}`}
+                        >
+                          Manage account
+                        </Link>
+                      ) : (
+                        <span className="text-slate-400">—</span>
                       )}
                     </td>
                   </tr>

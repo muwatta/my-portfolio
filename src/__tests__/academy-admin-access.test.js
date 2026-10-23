@@ -71,6 +71,9 @@ describe("school administrators have a separate, scoped role", () => {
     expect(accessPage).toContain('"No school viewer access"');
     expect(accessPage).toContain('"Appoint grading editor"');
     expect(accessPage).toMatch(/across schools/);
+    expect(accessPage).toContain('to={`/academy/admin/students/${profile.id}`}');
+    expect(accessPage).toContain("{profile.email}");
+    expect(accessPage).toContain("Manage account");
   });
 
   it("is executable only by a signed in user, and still requires an administrator", () => {
