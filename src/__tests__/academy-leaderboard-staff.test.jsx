@@ -41,7 +41,7 @@ describe("an administrator reading the leaderboard", () => {
     }));
   });
 
-  it("sees the whole cohort, not just a personal rank", async () => {
+  it("sees the top ten, not a personal rank", async () => {
     // Staff never appear on the board themselves, so there is no row for them.
     useAcademyAuth.mockReturnValue({
       user: { id: "admin-1" },
@@ -115,7 +115,7 @@ describe("an administrator reading the leaderboard", () => {
     );
   });
 
-  it("highlights the top finishers with a podium and point progress", async () => {
+  it("limits the administrator's podium and rankings to the top ten", async () => {
     useAcademyAuth.mockReturnValue({
       user: { id: "admin-1" },
       isAdmin: true,
@@ -148,8 +148,9 @@ describe("an administrator reading the leaderboard", () => {
     );
     expect(screen.getByText(/dee/i)).toBeInTheDocument();
     expect(screen.getByText(/student 10/i)).toBeInTheDocument();
-    expect(screen.getByText(/student 12/i)).toBeInTheDocument();
-    expect(screen.getByText(/12 students ranked/i)).toBeInTheDocument();
+    expect(screen.queryByText(/student 11/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/student 12/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/10 students ranked/i)).toBeInTheDocument();
   });
 
   it("limits teachers to the same top ten students as learners", async () => {

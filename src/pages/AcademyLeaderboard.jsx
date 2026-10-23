@@ -62,7 +62,14 @@ export default function AcademyLeaderboard() {
         if (!mounted) return;
         setOffline(Boolean(result.offline));
         setRows(
-          isAdmin ? result.data ?? [] : (result.data ?? []).slice(0, 10),
+          [...(result.data ?? [])]
+            .sort(
+              (left, right) =>
+                (left.rank ?? Number.MAX_SAFE_INTEGER) -
+                  (right.rank ?? Number.MAX_SAFE_INTEGER) ||
+                right.points - left.points,
+            )
+            .slice(0, 10),
         );
         setState(result.error ? "error" : result.configured ? "ready" : "unconfigured");
       }, delay);
@@ -88,7 +95,7 @@ export default function AcademyLeaderboard() {
       window.clearTimeout(refreshTimer);
       void supabase.removeChannel(channel);
     };
-  }, [user?.id, isAdmin]);
+  }, [user?.id]);
   const currentUserRow = rows.find((row) => row.student_id === user?.id);
   const rankedRows = [...rows].sort(
     (left, right) =>
