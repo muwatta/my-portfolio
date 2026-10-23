@@ -20,10 +20,13 @@ describe("student navigation", () => {
       "/academy/profile",
       "/academy/courses",
       "/academy/materials",
-      "/academy/projects",
       "/academy/exams",
       "/academy/leaderboard",
     ]);
+  });
+
+  it("does not expose projects to students", () => {
+    expect(STUDENT_NAVIGATION.some(({ to }) => to === "/academy/projects")).toBe(false);
   });
 
   it("keeps the five most-used actions in the mobile quick bar", () => {

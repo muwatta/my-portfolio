@@ -3,7 +3,6 @@ import {
   FiAward,
   FiBell,
   FiBookOpen,
-  FiBriefcase,
   FiClipboard,
   FiFileText,
   FiHome,
@@ -73,12 +72,6 @@ export const STUDENT_NAVIGATION = [
     label: "Materials",
     to: "/academy/materials",
     icon: FiBookOpen,
-    quickAccess: false,
-  },
-  {
-    label: "Projects",
-    to: "/academy/projects",
-    icon: FiBriefcase,
     quickAccess: false,
   },
   {

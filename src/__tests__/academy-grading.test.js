@@ -175,6 +175,10 @@ describe("the grading screen", () => {
     "src/components/academy/GradingInbox.jsx",
     "utf8",
   );
+  const submissions = readFileSync(
+    "src/pages/AcademyTeacherSubmissions.jsx",
+    "utf8",
+  );
 
   it("cannot publish before a review exists", () => {
     expect(inbox).toMatch(
@@ -208,5 +212,12 @@ describe("the grading screen", () => {
     expect(inbox).toMatch(/Publish mark and feedback/);
     expect(inbox).toMatch(/Saving keeps it private/);
     expect(inbox).toMatch(/Get optional AI suggestion/);
+  });
+
+  it("keeps grading controls within narrow mobile layouts", () => {
+    expect(inbox).toMatch(/flex w-full min-w-0 items-center gap-2 sm:w-auto/);
+    expect(inbox).toMatch(/button-primary w-full whitespace-normal break-words/);
+    expect(inbox).toMatch(/grid min-w-0 items-start gap-4/);
+    expect(submissions).toMatch(/button-primary mt-4 w-full whitespace-normal break-words/);
   });
 });

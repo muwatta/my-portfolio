@@ -223,21 +223,6 @@ export default function AcademyProgress() {
 
       <section className="rounded-2xl border border-slate-200 p-6 dark:border-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-bold">Project milestones</h2>
-          <Link
-            to="/academy/projects"
-            className="text-sm font-semibold text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300"
-          >
-            Open projects
-          </Link>
-        </div>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Track the milestones you have finished in your current project.
-        </p>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 p-6 dark:border-slate-800">
-        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-bold">Achievements</h2>
           <Link
             to="/academy/leaderboard"

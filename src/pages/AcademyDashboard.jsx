@@ -421,7 +421,7 @@ export default function AcademyDashboard() {
                   ? course.duration_weeks
                     ? `A ${course.duration_weeks}-week hands-on path. This is your current path. Switching requires your teacher.`
                     : "A hands-on path. This is your current path. Switching requires your teacher."
-                  : "Choose your first path to start learning with hands-on lessons and projects."}
+                  : "Choose your first path to start learning with hands-on lessons."}
               </p>
             </div>
           </div>

@@ -140,11 +140,11 @@ export default function AcademyTeacherSubmissions() {
           return (
             <article
               key={submission.id}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-bold">
+                  <h2 className="break-words font-bold">
                     {submission.academy_assignments?.title || "Assignment"}
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
@@ -232,7 +232,7 @@ export default function AcademyTeacherSubmissions() {
                 </label>
               </div>
               <button
-                className="button-primary mt-4"
+                className="button-primary mt-4 w-full whitespace-normal break-words leading-tight sm:w-auto"
                 type="button"
                 disabled={gradingId === submission.id}
                 onClick={() => grade(submission)}

@@ -205,7 +205,6 @@ describe("AcademyFooter", () => {
       "/academy/live",
       "/academy/lessons",
       "/academy/assignments",
-      "/academy/projects",
       "/academy/materials",
       "/academy/leaderboard",
       "/academy/notifications",

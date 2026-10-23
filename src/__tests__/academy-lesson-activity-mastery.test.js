@@ -11,6 +11,10 @@ const cppPracticeGuard = readFileSync(
   "supabase/migrations/20261420000000_cpp_generated_practice_completion_guard.sql",
   "utf8",
 );
+const removeProjectPoints = readFileSync(
+  "supabase/migrations/20261442000000_remove_student_project_points.sql",
+  "utf8",
+);
 
 describe("lesson activity provisioning", () => {
   it("fills published Python and Embedded lessons to three scored questions", () => {
@@ -34,11 +38,14 @@ describe("lesson activity provisioning", () => {
     expect(migration).toMatch(/create trigger academy_require_lesson_activities/);
   });
 
-  it("awards points for passing practice, published grades, and project milestones", () => {
+  it("awards points for passing practice and published grades", () => {
     expect(migration).toMatch(/'practice',\s+new\.exercise_id,\s+5/);
     expect(migration).toMatch(/new\.review_state <> 'published'/);
     expect(migration).toMatch(/'assignment',\s+new\.assignment_id,\s+points_to_award/);
-    expect(migration).toMatch(/'project',\s+new\.milestone_id,\s+10/);
+    expect(removeProjectPoints).toMatch(/drop trigger if exists academy_project_points/);
+    expect(removeProjectPoints).toMatch(/drop function if exists public\.academy_award_project_points/);
+    expect(removeProjectPoints).toMatch(/revoke execute on function public\.academy_complete_project_milestone\(uuid, text\)\s+from authenticated/);
+    expect(removeProjectPoints).toMatch(/delete from public\.academy_leaderboard_points\s+where source_type = 'project'/);
   });
 
   it("shows practice completion and links students to the current lesson's questions", () => {

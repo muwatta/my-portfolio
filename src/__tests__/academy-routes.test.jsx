@@ -157,16 +157,10 @@ describe("Academy routes", () => {
     ).toBeInTheDocument();
   });
 
-  it("protects the student projects route", async () => {
-    render(
-      <MemoryRouter initialEntries={["/academy/projects"]}>
-        <App />
-      </MemoryRouter>,
-    );
-
-    expect(
-      await screen.findByText(/Academy sign-in is not configured/i),
-    ).toBeInTheDocument();
+  it("removes the student projects route", () => {
+    const source = readFileSync("src/App.jsx", "utf8");
+    expect(source).not.toMatch(/path="\/academy\/projects"/);
+    expect(source).not.toMatch(/import\("\.\/pages\/AcademyProjects"\)/);
   });
 
   it.each([

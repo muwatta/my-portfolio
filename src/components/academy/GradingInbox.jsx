@@ -294,15 +294,15 @@ export default function GradingInbox() {
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm font-semibold">
           {queue.length} submission{queue.length === 1 ? "" : "s"}
           {current ? ` · showing ${index + 1}` : ""}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
           <button
             type="button"
-            className="button-secondary"
+            className="button-secondary min-w-0 flex-1 whitespace-normal px-3 leading-tight sm:flex-none"
             onClick={() => move(-1)}
             disabled={index === 0}
           >
@@ -310,7 +310,7 @@ export default function GradingInbox() {
           </button>
           <button
             type="button"
-            className="button-secondary"
+            className="button-secondary min-w-0 flex-1 whitespace-normal px-3 leading-tight sm:flex-none"
             onClick={() => move(1)}
             disabled={index >= queue.length - 1}
           >
@@ -333,9 +333,9 @@ export default function GradingInbox() {
           Nothing here with these filters.
         </p>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
-          <section className="space-y-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
+          <section className="min-w-0 space-y-4">
+            <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-blue-600 dark:text-blue-400">
@@ -455,7 +455,7 @@ export default function GradingInbox() {
             ) : null}
           </section>
 
-          <section className="rounded-xl border border-blue-200 bg-blue-50/70 p-5 dark:border-blue-900 dark:bg-blue-950/30">
+          <section className="min-w-0 rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/30 sm:p-5">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">
                 Manual grading
@@ -507,7 +507,7 @@ export default function GradingInbox() {
             <div className="mt-5 flex flex-col gap-3">
               <button
                 type="button"
-                className="button-primary w-full"
+                className="button-primary w-full whitespace-normal break-words leading-tight"
                 onClick={save}
                 disabled={busy}
               >
@@ -515,7 +515,7 @@ export default function GradingInbox() {
               </button>
               <button
                 type="button"
-                className="button-secondary w-full"
+                className="button-secondary w-full whitespace-normal break-words leading-tight"
                 onClick={publish}
                 disabled={busy || !["reviewed", "published"].includes(current.review_state)}
                 title={
@@ -528,7 +528,7 @@ export default function GradingInbox() {
               </button>
               <button
                 type="button"
-                className="button-secondary w-full"
+                className="button-secondary w-full whitespace-normal break-words leading-tight"
                 onClick={suggestGrade}
                 disabled={busy || aiBusy}
               >

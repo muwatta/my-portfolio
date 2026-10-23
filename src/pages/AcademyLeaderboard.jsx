@@ -166,7 +166,7 @@ export default function AcademyLeaderboard() {
         <h2 id="points-guide-heading" className="text-base font-bold">
           How points are counted
         </h2>
-        <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
             <dt className="text-sm text-slate-600 dark:text-slate-300">
               Completed lesson
@@ -190,12 +190,6 @@ export default function AcademyLeaderboard() {
               Published assignment
             </dt>
             <dd className="mt-1 font-bold">Configured points and mark</dd>
-          </div>
-          <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-            <dt className="text-sm text-slate-600 dark:text-slate-300">
-              Project milestone
-            </dt>
-            <dd className="mt-1 font-bold">10 points</dd>
           </div>
         </dl>
         <p className="mt-3 text-xs leading-5 text-slate-500">
