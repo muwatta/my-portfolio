@@ -96,6 +96,8 @@ Deno.serve(async (request) => {
   )
     return json({ error: "This practice session is not available." }, 409);
 
+  let existingQuestionCount = 0;
+  const existingQuestionKeys = new Set<string>();
   if (existingSession) {
     const existingQuestions = await readSessionQuestions(
       serviceClient,
@@ -103,8 +105,13 @@ Deno.serve(async (request) => {
     );
     if (existingQuestions.error)
       return json({ error: "Could not load saved practice questions." }, 500);
-    if (existingQuestions.data.length > 0 && existingQuestions.data.length <= MAX_QUESTION_COUNT)
+    if (existingQuestions.data.length === MAX_QUESTION_COUNT)
       return json({ session_id: input.session_id, questions: existingQuestions.data });
+    if (existingQuestions.data.length > 0 && existingQuestions.data.length < MAX_QUESTION_COUNT) {
+      existingQuestionCount = existingQuestions.data.length;
+      for (const question of existingQuestions.data)
+        existingQuestionKeys.add(questionIdentity(question));
+    }
     if (existingQuestions.data.length > MAX_QUESTION_COUNT) {
       return json({ error: "This practice session contains an invalid number of questions." }, 409);
     }
@@ -176,11 +183,55 @@ Deno.serve(async (request) => {
       (Array.isArray(question.choices) && question.choices.length >= 2)
     );
   });
-  const selectedQuestions = selectMixedQuestionSet(eligibleQuestions);
+  const usedQuestionKeys = new Set<string>();
+  for (const questionKey of existingQuestionKeys)
+    usedQuestionKeys.add(questionKey);
+  let sessionOffset = 0;
+  const sessionPageSize = 500;
+  while (true) {
+    const { data: previousSessions, error: previousSessionsError } =
+      await serviceClient
+        .from("academy_practice_sessions")
+        .select("id")
+        .eq("student_id", authResult.user.id)
+        .eq("lesson_id", input.lesson_id)
+        .neq("id", input.session_id)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(sessionOffset, sessionOffset + sessionPageSize - 1);
+    if (previousSessionsError)
+      return json({ error: "Could not check your previous practice questions." }, 500);
+
+    const sessionIds = (previousSessions ?? []).map((session) => session.id);
+    for (let index = 0; index < sessionIds.length; index += 100) {
+      const { data: previousQuestions, error: previousQuestionsError } =
+        await serviceClient
+          .from("academy_exercises")
+          .select("title, instructions")
+          .in("practice_session_id", sessionIds.slice(index, index + 100));
+      if (previousQuestionsError)
+        return json({ error: "Could not check your previous practice questions." }, 500);
+      for (const question of previousQuestions ?? [])
+        usedQuestionKeys.add(questionIdentity(question));
+    }
+
+    if (sessionIds.length < sessionPageSize) break;
+    sessionOffset += sessionIds.length;
+  }
+
+  const unseenQuestions = eligibleQuestions.filter(
+    (question) => !usedQuestionKeys.has(questionIdentity(question)),
+  );
+  const selectedQuestions = selectMixedQuestionSet(
+    unseenQuestions,
+    MAX_QUESTION_COUNT - existingQuestionCount,
+  );
   if (selectedQuestions.length === 0) {
     return json({
       error:
-        "No teacher-prepared practice questions are available for this lesson yet. Please ask your teacher to add questions.",
+        eligibleQuestions.length === 0
+          ? "No teacher-prepared practice questions are available for this lesson yet. Please ask your teacher to add questions."
+          : "You have practised all available questions for this lesson. Ask your teacher for more questions.",
     }, 422);
   }
 
@@ -205,19 +256,22 @@ Deno.serve(async (request) => {
         published: true,
         status: "published",
         practice_session_id: input.session_id,
-        practice_question_number: index + 1,
+        practice_question_number: existingQuestionCount + index + 1,
       })),
     );
   if (insertPreparedError) {
     const racedQuestions = await readSessionQuestions(serviceClient, input.session_id);
-    if (!racedQuestions.error && racedQuestions.data.length === selectedQuestions.length)
+    if (
+      !racedQuestions.error &&
+      racedQuestions.data.length === existingQuestionCount + selectedQuestions.length
+    )
       return json({ session_id: input.session_id, questions: racedQuestions.data });
     console.error("Prepared practice questions could not be saved", insertPreparedError);
     return json({ error: "The prepared questions could not be loaded for this practice session." }, 500);
   }
 
   const saved = await readSessionQuestions(serviceClient, input.session_id);
-  if (saved.error || saved.data.length !== selectedQuestions.length)
+  if (saved.error || saved.data.length !== existingQuestionCount + selectedQuestions.length)
     return json({ error: "The prepared practice questions could not be loaded. Please retry." }, 500);
   return json({ session_id: input.session_id, questions: saved.data });
 });
@@ -268,6 +322,13 @@ function normaliseQuestionText(value: unknown) {
     .trim();
 }
 
+function questionIdentity(question: {
+  title?: unknown;
+  instructions?: unknown;
+}) {
+  return `${normaliseQuestionText(question.title)}::${normaliseQuestionText(question.instructions)}`;
+}
+
 function normaliseDifficulty(value: unknown): PracticeDifficulty | null {
   switch (String(value ?? "").trim().toLocaleLowerCase()) {
     case "easy":
@@ -292,6 +353,7 @@ function normaliseDifficulty(value: unknown): PracticeDifficulty | null {
 
 function selectMixedQuestionSet<T extends Record<string, unknown>>(
   questions: T[],
+  questionCount = MAX_QUESTION_COUNT,
 ) {
   const candidates = questions.slice();
   for (let index = candidates.length - 1; index > 0; index -= 1) {
@@ -305,6 +367,7 @@ function selectMixedQuestionSet<T extends Record<string, unknown>>(
   const selected: T[] = [];
   const selectedIds = new Set<T>();
   for (const difficulty of ["easy", "intermediate", "hard"] as const) {
+    if (selected.length >= questionCount) break;
     const candidate = candidates.find(
       (question) =>
         !selectedIds.has(question) &&
@@ -317,11 +380,19 @@ function selectMixedQuestionSet<T extends Record<string, unknown>>(
   }
 
   for (const question of candidates) {
-    if (selected.length >= MAX_QUESTION_COUNT) break;
+    if (selected.length >= questionCount) break;
     if (!selectedIds.has(question)) {
       selected.push(question);
       selectedIds.add(question);
     }
+  }
+
+  for (let index = selected.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [selected[index], selected[swapIndex]] = [
+      selected[swapIndex],
+      selected[index],
+    ];
   }
 
   return selected;

@@ -21,6 +21,10 @@ const cppManualPracticeMigration = readFileSync(
   "supabase/migrations/20261438000000_cpp_manual_lesson_practice_bank.sql",
   "utf8",
 );
+const unitConversionPracticeMigration = readFileSync(
+  "supabase/migrations/20261439000000_cpp_unit_conversion_practice_bank.sql",
+  "utf8",
+);
 const cppManualQuestions = JSON.parse(
   cppManualPracticeMigration.match(/\$questions\$([\s\S]*?)\$questions\$/)?.[1] ??
     "null",
@@ -48,6 +52,19 @@ describe("prepared practice session generation", () => {
     expect(generator).not.toContain("PRACTICE_DIFFICULTY_MIX");
     expect(generator).not.toContain("generationResponse");
     expect(generator).not.toContain("validateQuestions");
+  });
+
+  it("randomizes five unseen questions and excludes previously served questions", () => {
+    expect(generator).toContain("const sessionPageSize = 500");
+    expect(generator).toContain('.eq("student_id", authResult.user.id)');
+    expect(generator).toContain('.eq("lesson_id", input.lesson_id)');
+    expect(generator).toContain("usedQuestionKeys.add(questionIdentity(question))");
+    expect(generator).toContain("!usedQuestionKeys.has(questionIdentity(question))");
+    expect(generator).toContain("You have practised all available questions for this lesson.");
+    expect(generator).toContain("for (let index = selected.length - 1; index > 0; index -= 1)");
+    expect(generator).toContain("MAX_QUESTION_COUNT - existingQuestionCount");
+    expect(generator).toContain("existingQuestionCount + index + 1");
+    expect(generator).toContain("existingQuestionKeys.add(questionIdentity(question))");
   });
 
   it("creates sessions with the function's own authenticated user check", () => {
@@ -133,5 +150,26 @@ describe("prepared practice session generation", () => {
     expect(seededLessonSlots).toEqual(lessonSlots);
     expect(titles).toHaveLength(130);
     expect(cppManualPracticeMigration).toContain("required_for_completion");
+  });
+
+  it("provides a randomized five-session bank for the affected unit-conversion lesson", () => {
+    const questions = JSON.parse(
+      unitConversionPracticeMigration.match(/\$questions\$([\s\S]*?)\$questions\$/)?.[1] ??
+        "null",
+    );
+    expect(questions).toHaveLength(25);
+    expect(unitConversionPracticeMigration).toContain("lesson.title = 'Drill: Unit Conversion'");
+    expect(unitConversionPracticeMigration).toContain(
+      "Week 2 · Lesson 4 · Include the threshold",
+    );
+
+    const titles = new Set(questions.map((question) => question.title));
+    expect(titles).toHaveLength(25);
+    for (const question of questions) {
+      expect(question.instructions.trim()).not.toBe("");
+      expect(question.explanation.trim()).not.toBe("");
+      expect(question.choices).toHaveLength(4);
+      expect(question.choices).toContain(question.correct_answer);
+    }
   });
 });
