@@ -3,12 +3,17 @@ import { useEffect, useState } from "react";
 import {
   FiCheck,
   FiCloud,
+  FiAward,
   FiHash,
   FiMapPin,
   FiShield,
   FiUser,
 } from "react-icons/fi";
-import { getAcademySchools, updateAcademyStudentProfile } from "../lib/academy";
+import {
+  getAcademySchools,
+  getAcademyStudentWeeklyPoints,
+  updateAcademyStudentProfile,
+} from "../lib/academy";
 import { friendlyError } from "../lib/utils";
 import {
   clearOfflineDownloads,
@@ -43,6 +48,9 @@ export default function AcademyProfile() {
   const [downloads, setDownloads] = useState([]);
   const [storageMessage, setStorageMessage] = useState("");
   const [clearing, setClearing] = useState(false);
+  const [weeklyPoints, setWeeklyPoints] = useState([]);
+  const [pointsLoading, setPointsLoading] = useState(true);
+  const [pointsError, setPointsError] = useState("");
 
   useEffect(() => {
     const savedForm = {
@@ -135,12 +143,41 @@ export default function AcademyProfile() {
     };
   }, [user?.id]);
 
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    getAcademyStudentWeeklyPoints(user.id)
+      .then(({ data, error: loadError }) => {
+        if (cancelled) return;
+        if (loadError) {
+          setPointsError("Your weekly points could not be loaded.");
+        } else {
+          setWeeklyPoints(data ?? []);
+        }
+        setPointsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPointsError("Your weekly points could not be loaded.");
+        setPointsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
   const isDirty = Object.keys(form).some(
     (key) => form[key] !== initialForm[key],
   );
   const selectedSchool = schools.find((school) => school.id === form.schoolId);
   const profileIncomplete =
     !form.displayName.trim() || !form.schoolId || !form.state;
+  const totalPoints = weeklyPoints.reduce(
+    (total, week) => total + Number(week.points ?? 0),
+    0,
+  );
+  const currentWeekPoints =
+    weeklyPoints.find((week) => week.status === "active")?.points ?? 0;
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
     setMessage("");
@@ -284,6 +321,76 @@ export default function AcademyProfile() {
           </div>
         </div>
       </header>
+
+      <section
+        aria-labelledby="profile-points-heading"
+        className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 p-4 shadow-sm dark:border-amber-900 dark:from-amber-950/40 dark:via-slate-900 dark:to-orange-950/30 sm:p-6"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
+              <FiAward aria-hidden="true" />
+              Your learning points
+            </p>
+            <h2 id="profile-points-heading" className="mt-1 text-xl font-bold">
+              Points earned by week
+            </h2>
+          </div>
+          <div className="flex gap-3">
+            <div className="rounded-xl bg-white/80 px-4 py-3 dark:bg-slate-950/60">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                All-time
+              </p>
+              <p className="mt-1 text-xl font-extrabold tabular-nums">
+                {pointsLoading ? "…" : totalPoints}
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/80 px-4 py-3 dark:bg-slate-950/60">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                This week
+              </p>
+              <p className="mt-1 text-xl font-extrabold tabular-nums">
+                {pointsLoading ? "…" : currentWeekPoints}
+              </p>
+            </div>
+          </div>
+        </div>
+        {pointsError ? (
+          <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-300">
+            {pointsError}
+          </p>
+        ) : pointsLoading ? (
+          <p role="status" className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+            Loading your weekly points…
+          </p>
+        ) : weeklyPoints.length > 0 ? (
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {weeklyPoints.map((week) => (
+              <li
+                key={week.period_id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/80 bg-white/80 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950/50"
+              >
+                <span className="font-medium text-slate-700 dark:text-slate-200">
+                  {week.status === "active"
+                    ? "This week"
+                    : `Week of ${new Date(week.starts_at).toLocaleDateString(undefined, {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}`}
+                </span>
+                <span className="shrink-0 font-extrabold tabular-nums">
+                  {Number(week.points ?? 0)} pts
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
+            Points from verified learning activity will appear here.
+          </p>
+        )}
+      </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start justify-between gap-3">

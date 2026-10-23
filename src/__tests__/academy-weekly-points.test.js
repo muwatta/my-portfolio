@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const migration = readFileSync(
+  "supabase/migrations/20261440000000_academy_weekly_points_history.sql",
+  "utf8",
+);
+const profile = readFileSync("src/pages/AcademyProfile.jsx", "utf8");
+const academy = readFileSync("src/lib/academy.js", "utf8");
+
+describe("weekly leaderboard and profile points", () => {
+  it("starts the active week when the leaderboard is opened", () => {
+    expect(migration).toMatch(
+      /academy_weekly_leaderboard[\s\S]*?perform public\.academy_ensure_active_week_period\(\)/,
+    );
+  });
+
+  it("limits non-admins to the top ten but lets the admin inspect every rank", () => {
+    expect(migration).toMatch(
+      /where ranked\.rank <= 10 or public\.academy_is_admin\(\)/,
+    );
+  });
+
+  it("keeps historical verified points grouped by week", () => {
+    expect(migration).toMatch(/academy_student_weekly_points/);
+    expect(migration).toMatch(/points\.verification_status = 'verified'/);
+    expect(migration).toMatch(/period\.status = 'active'[\s\S]*?points\.id is not null/);
+    expect(migration).toMatch(/sum\(points\.points\)/);
+    expect(migration).toMatch(
+      /p_student_id <> auth\.uid\(\)[\s\S]*?academy_is_admin\(\)/,
+    );
+  });
+
+  it("loads and displays weekly and lifetime points on the learner profile", () => {
+    expect(academy).toMatch(
+      /export async function getAcademyStudentWeeklyPoints[\s\S]*?academy_student_weekly_points/,
+    );
+    expect(profile).toContain("Points earned by week");
+    expect(profile).toContain("All-time");
+    expect(profile).toContain("This week");
+    expect(profile).toContain("weeklyPoints.map((week)");
+  });
+});

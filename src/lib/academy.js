@@ -248,6 +248,14 @@ export async function getAcademyWeeklyLeaderboard(viewerId = "current") {
   );
 }
 
+export async function getAcademyStudentWeeklyPoints(studentId) {
+  if (!supabase) return unavailable([]);
+  const { data, error } = await supabase.rpc("academy_student_weekly_points", {
+    p_student_id: studentId,
+  });
+  return { data: data ?? [], error, configured: true };
+}
+
 export async function getAcademyNotifications(studentId) {
   if (!supabase) return unavailable([]);
   return withAcademyCache(`notifications:${studentId}`, 15 * 1000, async () => {
