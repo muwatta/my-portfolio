@@ -13,6 +13,7 @@ describe("student navigation", () => {
       "/academy/dashboard",
       "/academy/lessons",
       "/academy/practice",
+      "/academy/terminal",
       "/academy/assignments",
       "/academy/progress",
       "/academy/messages",

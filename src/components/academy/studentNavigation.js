@@ -33,6 +33,12 @@ export const STUDENT_NAVIGATION = [
     quickAccess: true,
   },
   {
+    label: "Terminal",
+    to: "/academy/terminal",
+    icon: FiTerminal,
+    quickAccess: false,
+  },
+  {
     label: "Assignments",
     to: "/academy/assignments",
     icon: FiClipboard,
