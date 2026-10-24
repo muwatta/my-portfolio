@@ -118,6 +118,8 @@ describe("school administrator privacy boundary", () => {
     expect(schoolDashboard).toMatch(
       /grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-5/,
     );
+    expect(schoolDashboard).toMatch(/grid gap-3 sm:grid-cols-2 2xl:grid-cols-3/);
+    expect(schoolDashboard).not.toMatch(/<table className="min-w-full text-left text-sm">/);
     expect(schoolDashboard).toMatch(/hover:-translate-y-0\.5 hover:shadow-md/);
   });
 });

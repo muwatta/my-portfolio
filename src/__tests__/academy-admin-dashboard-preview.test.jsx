@@ -1,8 +1,14 @@
+import { readFileSync } from "node:fs";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getAcademyAdminOverview } from "../lib/academy";
+
+const adminDashboard = readFileSync(
+  "src/pages/AcademyAdminDashboard.jsx",
+  "utf8",
+);
 
 vi.mock("../lib/academy", () => ({
   getAcademyAdminOverview: vi.fn().mockResolvedValue({
@@ -139,6 +145,16 @@ describe("admin course preview shortcuts", () => {
         }),
       ).toHaveAttribute("href", destination);
     }
+  });
+
+  it("keeps the superadmin overview readable from phone through wide desktop", () => {
+    expect(adminDashboard).toMatch(
+      /grid gap-3 sm:grid-cols-2 2xl:grid-cols-4/,
+    );
+    expect(adminDashboard).toMatch(
+      /mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-5/,
+    );
+    expect(adminDashboard).toMatch(/p-4 text-white shadow-xl sm:p-8/);
   });
 
   it("keeps course previews available if the admin metrics fail", async () => {

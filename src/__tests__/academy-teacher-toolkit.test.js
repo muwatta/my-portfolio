@@ -203,5 +203,8 @@ describe("the teacher dashboard page replaced the placeholder", () => {
   it("links the grading queue from the dashboard", () => {
     const page = readFileSync("src/pages/AcademyTeacherDashboard.jsx", "utf8");
     expect(page).toMatch(/to="\/academy\/admin\/submissions"/);
+    expect(page).toMatch(/grid grid-cols-1 gap-3 min-\[420px\]:grid-cols-2 2xl:grid-cols-4/);
+    expect(page).toMatch(/p-4 text-white shadow-xl sm:p-8/);
+    expect(page).toMatch(/gap-5 2xl:flex-row 2xl:items-end/);
   });
 });

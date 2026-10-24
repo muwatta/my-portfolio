@@ -182,8 +182,8 @@ export default function AcademySchoolAdminDashboard() {
   };
 
   return (
-    <div className="space-y-8">
-      <header className="always-dark relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-5 text-white shadow-xl sm:p-8">
+    <div className="space-y-6 sm:space-y-8">
+      <header className="always-dark relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-4 text-white shadow-xl sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border-[28px] border-cyan-100/10 sm:-right-10 sm:-top-28 sm:h-80 sm:w-80 sm:border-[36px]"
@@ -196,7 +196,7 @@ export default function AcademySchoolAdminDashboard() {
           <p className="inline-flex items-center rounded-full border border-cyan-100/20 bg-white/10 px-3 py-1.5 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-cyan-100 sm:text-xs sm:tracking-[0.16em]">
             School administrator dashboard
           </p>
-          <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-white sm:mt-5 sm:text-4xl">
+          <h1 className="mt-4 break-words text-3xl font-extrabold leading-tight tracking-tight text-white sm:mt-5 sm:text-4xl">
             {data?.school?.name || "Your school"}
           </h1>
           {data?.school && (
@@ -431,71 +431,99 @@ export default function AcademySchoolAdminDashboard() {
                 </p>
               </div>
               {!students.length ? (
-                <p className="rounded-xl border border-dashed border-slate-300 p-5 text-sm dark:border-slate-700">
+                <p className="rounded-2xl border border-dashed border-slate-300 p-5 text-sm dark:border-slate-700">
                   No students are currently registered to this school.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                  <table className="min-w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-800">
-                      <tr>
-                        <th className="px-4 py-3">Student</th>
-                        <th className="px-4 py-3">Progress</th>
-                        <th className="px-4 py-3">Achievements</th>
-                        <th className="px-4 py-3">Last active</th>
-                        <th className="px-4 py-3">Course</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {students.map((student) => (
-                        <tr key={student.id}>
-                          <td className="min-w-56 px-4 py-4">
-                            <p className="font-semibold">
-                              {student.display_name || "Unnamed student"}
+                <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                  {students.map((student) => (
+                    <article
+                      key={student.id}
+                      className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-cyan-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-cyan-900 sm:p-5"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-cyan-100 to-indigo-100 text-sm font-extrabold uppercase text-indigo-900 dark:from-cyan-950 dark:to-indigo-950 dark:text-cyan-100"
+                        >
+                          {(student.display_name || "S")
+                            .trim()
+                            .slice(0, 1)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words font-bold leading-5">
+                            {student.display_name || "Unnamed student"}
+                          </p>
+                          <p className="mt-1 break-all text-xs text-slate-500 dark:text-slate-400">
+                            {student.email || "No email on file"}
+                          </p>
+                          {student.registration_number && (
+                            <p className="mt-1 text-xs font-semibold text-cyan-800 dark:text-cyan-300">
+                              {student.registration_number}
                             </p>
-                            <p className="mt-1 break-all text-xs text-slate-500">
-                              {student.email || "No email on file"}
-                            </p>
-                            {student.registration_number && (
-                              <p className="mt-1 text-xs text-cyan-800 dark:text-cyan-300">
-                                {student.registration_number}
-                              </p>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-4">
-                            <p>{Number(student.completed_lessons ?? 0)} lessons</p>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {formatLearningTime(student.learning_seconds)} learning
-                            </p>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-4 font-semibold">
-                            {Number(student.verified_points ?? 0)} points
-                          </td>
-                          <td className="min-w-40 px-4 py-4 text-xs text-slate-600 dark:text-slate-300">
+                          )}
+                        </div>
+                      </div>
+                      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-950/60">
+                        <div>
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">
+                            Lessons completed
+                          </dt>
+                          <dd className="mt-1 font-bold tabular-nums">
+                            {Number(student.completed_lessons ?? 0)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">
+                            Verified points
+                          </dt>
+                          <dd className="mt-1 font-bold tabular-nums">
+                            {Number(student.verified_points ?? 0)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">
+                            Learning time
+                          </dt>
+                          <dd className="mt-1 text-sm font-semibold">
+                            {formatLearningTime(student.learning_seconds)}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">
+                            Last active
+                          </dt>
+                          <dd className="mt-1 break-words text-xs font-medium text-slate-700 dark:text-slate-300">
                             {formatActivity(student.last_active_at)}
-                          </td>
-                          <td className="min-w-64 px-4 py-4">
-                            <select
-                              className="field"
-                              value={student.current_course_id || ""}
-                              aria-label={`Course for ${student.display_name || "student"}`}
-                              disabled={busyStudent === student.id}
-                              onChange={(event) =>
-                                changeCourse(student.id, event.target.value)
-                              }
-                            >
-                              <option value="">No active course</option>
-                              {courses.map((course) => (
-                                <option key={course.id} value={course.id}>
-                                  {course.title}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          </dd>
+                        </div>
+                      </dl>
+                      <label className="label mt-4 block">
+                        Learning course
+                        <select
+                          className="field mt-1"
+                          value={student.current_course_id || ""}
+                          aria-label={`Course for ${student.display_name || "student"}`}
+                          disabled={busyStudent === student.id}
+                          onChange={(event) =>
+                            changeCourse(student.id, event.target.value)
+                          }
+                        >
+                          <option value="">No active course</option>
+                          {courses.map((course) => (
+                            <option key={course.id} value={course.id}>
+                              {course.title}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {busyStudent === student.id && (
+                        <p className="mt-2 text-xs font-medium text-cyan-800 dark:text-cyan-300">
+                          Updating course…
+                        </p>
+                      )}
+                    </article>
+                  ))}
                 </div>
               )}
             </section>

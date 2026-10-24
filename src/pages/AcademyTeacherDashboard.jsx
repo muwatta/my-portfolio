@@ -62,8 +62,8 @@ export default function AcademyTeacherDashboard() {
   const completion = data?.completion ?? [];
 
   return (
-    <div className="space-y-7">
-      <header className="always-dark relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-5 text-white shadow-xl sm:p-8">
+    <div className="space-y-6 sm:space-y-7">
+      <header className="always-dark relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-4 text-white shadow-xl sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border-[30px] border-cyan-200/10 sm:h-80 sm:w-80"
@@ -75,7 +75,7 @@ export default function AcademyTeacherDashboard() {
             </p>
             <RefreshControl onRefresh={() => load(false)} busy={busy} updatedAt={updatedAt} onDark />
           </div>
-          <div className="mt-5 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div className="mt-5 flex flex-col justify-between gap-5 2xl:flex-row 2xl:items-end">
             <div>
               <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
                 Your teaching, at a glance
@@ -103,7 +103,7 @@ export default function AcademyTeacherDashboard() {
         </p>
       ) : null}
 
-      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 2xl:grid-cols-4">
         <Stat label="Students" value={totals.students} Icon={FiUsers} detail="In your teaching scope" />
         <Stat label="Courses" value={totals.courses} Icon={FiBookOpen} detail="Learning paths" />
         <Stat label="Topics" value={totals.lessons} Icon={FiActivity} detail="Across your courses" />

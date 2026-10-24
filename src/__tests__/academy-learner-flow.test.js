@@ -154,6 +154,13 @@ describe("the learner pages use the server answer", () => {
     expect(dashboard).not.toMatch(/Open lesson/);
   });
 
+  it("keeps student dashboard actions readable at narrow phone widths", () => {
+    expect(dashboard).toMatch(/break-words text-3xl font-extrabold tracking-tight/);
+    expect(dashboard).toMatch(/items-start justify-between gap-3 sm:items-center/);
+    expect(dashboard).toMatch(/w-full items-center justify-center rounded-xl[^"]*sm:w-auto/);
+    expect(dashboard).toMatch(/grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 2xl:grid-cols-5/);
+  });
+
   it("uses existing progress and earned badges for the student journey UI", () => {
     expect(dashboard).toMatch(/Your learning journey/);
     expect(dashboard).toMatch(/overview\?\.badges\?\.length/);

@@ -139,7 +139,7 @@ export default function AcademyDashboard() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {anyFailed && (
         <NetworkRescue onRetry={() => setReload((value) => value + 1)} />
       )}
@@ -163,10 +163,10 @@ export default function AcademyDashboard() {
             <p className="inline-flex items-center rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-cyan-200">
               Your learning journey
             </p>
-            <p className="mt-4 text-sm font-semibold text-indigo-200">
+            <p className="mt-4 break-words text-sm font-semibold text-indigo-200">
               {course?.title || "Academy learning path"}
             </p>
-            <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+            <h1 className="mt-3 break-words text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
               Good to see you, {name}.
             </h1>
             {profile?.academy_registration_codes?.registration_number && (
@@ -305,7 +305,7 @@ export default function AcademyDashboard() {
       )}
       <section
         aria-label="Learning at a glance"
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 2xl:grid-cols-5"
       >
         {[
           {
@@ -494,8 +494,8 @@ export default function AcademyDashboard() {
         </section>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between gap-4">
+      <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
           <div>
             <p className="text-sm font-semibold text-cyan-700 dark:text-cyan-300">
               Your quest board
@@ -503,7 +503,7 @@ export default function AcademyDashboard() {
             <h2 className="mt-1 text-xl font-bold">Tasks to tackle</h2>
           </div>
           <Link
-            className="inline-flex min-h-11 items-center rounded-full bg-slate-100 px-4 text-sm font-semibold text-slate-700 hover:bg-amber-100 hover:text-amber-900 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-amber-950 dark:hover:text-amber-200"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-700 transition hover:bg-amber-100 hover:text-amber-900 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-amber-950 dark:hover:text-amber-200 sm:w-auto"
             to="/academy/assignments"
           >
             Quest board
@@ -517,7 +517,7 @@ export default function AcademyDashboard() {
               <Link
                 key={assignmentId}
                 to={`/academy/assignments/${assignmentId}`}
-                className="group rounded-2xl border border-slate-200 p-4 transition hover:border-amber-400 hover:bg-amber-50/60 dark:border-slate-800 dark:hover:bg-amber-950/20"
+                className="group min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-amber-400 hover:bg-amber-50/60 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:bg-amber-950/20"
               >
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-semibold">{assignment.title}</p>
@@ -542,15 +542,15 @@ export default function AcademyDashboard() {
           )}
         </div>
       </section>
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between gap-4">
+      <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
           <div>
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
               Achievements
             </p>
             <h2 className="mt-1 text-xl font-bold">Earned badges</h2>
           </div>
-          <span className="text-sm text-slate-600 dark:text-slate-300">
+          <span className="shrink-0 text-sm text-slate-600 dark:text-slate-300">
             {overview?.badges?.length ?? 0} earned
           </span>
         </div>

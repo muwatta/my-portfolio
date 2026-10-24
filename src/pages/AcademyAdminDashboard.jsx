@@ -115,8 +115,8 @@ export default function AcademyAdminDashboard() {
     },
   ];
   return (
-    <div className="space-y-8">
-      <header className="always-dark relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-6 text-white shadow-xl sm:p-8">
+    <div className="space-y-6 sm:space-y-8">
+      <header className="always-dark relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-4 text-white shadow-xl sm:p-8">
         <div className="pointer-events-none absolute -right-14 -top-24 h-72 w-72 rounded-full border-[32px] border-cyan-200/10" />
         <div className="relative">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -166,7 +166,7 @@ export default function AcademyAdminDashboard() {
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className="space-y-8"
+          className="space-y-6 sm:space-y-8"
         >
           <section aria-labelledby="admin-statistics-heading">
             <div className="mb-4">
@@ -181,7 +181,7 @@ export default function AcademyAdminDashboard() {
                 assessment workload at a glance.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
               {cards
                 .filter(({ label }) =>
                   ["Students", "Active learners", "Pending submissions", "Past-due assignments"].includes(label),
@@ -210,7 +210,7 @@ export default function AcademyAdminDashboard() {
                 </Link>
                 ))}
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-5">
               {cards
                 .filter(({ label }) =>
                   !["Students", "Active learners", "Pending submissions", "Past-due assignments"].includes(label),
@@ -237,7 +237,7 @@ export default function AcademyAdminDashboard() {
                 ))}
             </div>
           </section>
-          <section aria-label="Admin shortcuts" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <section aria-label="Admin shortcuts" className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             {[
               { label: "Course content", to: "/academy/admin/content", Icon: FiBookOpen },
               { label: "Manage students", to: "/academy/admin/students", Icon: FiUsers },
