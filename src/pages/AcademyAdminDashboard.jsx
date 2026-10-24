@@ -140,48 +140,6 @@ export default function AcademyAdminDashboard() {
           </p>
         </div>
       </header>
-      <section
-        aria-labelledby="course-previews-heading"
-        className="rounded-3xl border border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-indigo-50 p-5 dark:border-cyan-900 dark:from-cyan-950/30 dark:via-slate-900 dark:to-indigo-950/30 sm:p-6"
-      >
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-200">
-            Preview as a learner
-          </p>
-          <h2
-            id="course-previews-heading"
-            className="mt-1 text-xl font-extrabold tracking-tight"
-          >
-            See what students see
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-            Browse the published weeks, lessons, practice and assignments
-            without creating a student account or changing anyone’s progress.
-          </p>
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {COURSE_PREVIEWS.map(({ title, subtitle, slug }) => (
-            <Link
-              key={slug}
-              to={`/academy/admin/previews/${slug}`}
-              className="group flex min-h-20 items-center justify-between gap-4 rounded-2xl border border-white bg-white/90 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-cyan-700"
-            >
-              <span>
-                <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">
-                  {subtitle}
-                </span>
-                <span className="mt-1 block font-bold text-slate-900 dark:text-slate-100">
-                  {title}
-                </span>
-              </span>
-              <FiEye
-                aria-hidden="true"
-                className="shrink-0 text-xl text-cyan-700 transition group-hover:scale-110 dark:text-cyan-300"
-              />
-            </Link>
-          ))}
-        </div>
-      </section>
       {state === "loading" && (
         <div className="space-y-6">
           <SkeletonStatCards count={9} />
@@ -192,13 +150,16 @@ export default function AcademyAdminDashboard() {
         </div>
       )}
       {state === "error" && (
-        <p
-          role="alert"
-          className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
-        >
-          Admin data could not be loaded. Check the Academy database migration
-          status and administrator permissions.
-        </p>
+        <div className="space-y-6">
+          <p
+            role="alert"
+            className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
+          >
+            Admin data could not be loaded. Check the Academy database migration
+            status and administrator permissions.
+          </p>
+          <CoursePreviewSection />
+        </div>
       )}
       {state === "ready" && (
         <motion.div
@@ -220,30 +181,60 @@ export default function AcademyAdminDashboard() {
                 assessment workload at a glance.
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {cards.map(({ label, value, detail, to, Icon }) => (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {cards
+                .filter(({ label }) =>
+                  ["Students", "Active learners", "Pending submissions", "Past-due assignments"].includes(label),
+                )
+                .map(({ label, value, detail, to, Icon }) => (
                 <Link
                   key={label}
                   to={to}
                   aria-label={`${label}: ${value}. ${detail}`}
-                  className="group flex min-h-36 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-cyan-800"
+                  className="group relative flex min-h-36 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-cyan-800 sm:p-5"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                       {label}
                     </p>
-                    <span className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-lg text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-200">
                       <Icon aria-hidden="true" />
                     </span>
                   </div>
-                  <p className="mt-4 text-3xl font-extrabold tracking-tight tabular-nums">
+                  <p className="mt-4 text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">
                     {value}
                   </p>
                   <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
                     {detail}
                   </p>
                 </Link>
-              ))}
+                ))}
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              {cards
+                .filter(({ label }) =>
+                  !["Students", "Active learners", "Pending submissions", "Past-due assignments"].includes(label),
+                )
+                .map(({ label, value, detail, to, Icon }) => (
+                  <Link
+                    key={label}
+                    to={to}
+                    aria-label={`${label}: ${value}. ${detail}`}
+                    className="group flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-cyan-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-cyan-800"
+                  >
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg text-slate-700 dark:bg-slate-800 dark:text-cyan-200">
+                      <Icon aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        {label}
+                      </span>
+                      <span className="mt-0.5 block truncate text-lg font-extrabold tabular-nums">
+                        {value}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
             </div>
           </section>
           <section aria-label="Admin shortcuts" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -295,8 +286,56 @@ export default function AcademyAdminDashboard() {
               </p>
             </div>
           </section>
+          <CoursePreviewSection />
         </motion.div>
       )}
     </div>
+  );
+}
+
+function CoursePreviewSection() {
+  return (
+    <section
+      aria-labelledby="course-previews-heading"
+      className="rounded-3xl border border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-indigo-50 p-5 dark:border-cyan-900 dark:from-cyan-950/30 dark:via-slate-900 dark:to-indigo-950/30 sm:p-6"
+    >
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-200">
+          Preview as a learner
+        </p>
+        <h2
+          id="course-previews-heading"
+          className="mt-1 text-xl font-extrabold tracking-tight"
+        >
+          See what students see
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+          Browse published lessons and practice without changing a student’s
+          progress.
+        </p>
+      </div>
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        {COURSE_PREVIEWS.map(({ title, subtitle, slug }) => (
+          <Link
+            key={slug}
+            to={`/academy/admin/previews/${slug}`}
+            className="group flex min-h-20 items-center justify-between gap-4 rounded-2xl border border-white bg-white/90 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-cyan-700"
+          >
+            <span>
+              <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">
+                {subtitle}
+              </span>
+              <span className="mt-1 block font-bold text-slate-900 dark:text-slate-100">
+                {title}
+              </span>
+            </span>
+            <FiEye
+              aria-hidden="true"
+              className="shrink-0 text-xl text-cyan-700 transition group-hover:scale-110 dark:text-cyan-300"
+            />
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

@@ -404,85 +404,49 @@ export default function AcademyDashboard() {
           );
         })}
       </section>
-      <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm sm:p-7 dark:border-slate-800 dark:from-slate-900 dark:to-slate-900/70">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800 dark:text-cyan-300">
-                Your learning path
-              </p>
-
-              <h2 className="mt-2 text-xl font-bold">
-                {course?.title || "Path pending"}
-              </h2>
-
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                {course?.title
-                  ? course.duration_weeks
-                    ? `A ${course.duration_weeks}-week hands-on path. This is your current path. Switching requires your teacher.`
-                    : "A hands-on path. This is your current path. Switching requires your teacher."
-                  : "Choose your first path to start learning with hands-on lessons."}
-              </p>
-            </div>
-          </div>
-
-          {hasCourse ? (
-            <div className="mt-5">
-              <ProgressBar
-                value={progress?.completionPercent ?? 0}
-                label="Course progress"
-              />
-            </div>
-          ) : (
-            <Link
-              to="/academy/courses"
-              className="button-primary mt-5 inline-flex w-full justify-center sm:w-auto"
-            >
-              Choose a learning path
-            </Link>
-          )}
-        </div>
-
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-300">
-            Upcoming
-          </p>
-
-          {overview?.schedules?.[0] ? (
-            <>
-              <p className="mt-2 font-bold">{overview.schedules[0].title}</p>
-
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                {new Date(overview.schedules[0].starts_at).toLocaleString()}
-              </p>
-
-              {overview.schedules[0].activity_type === "live_class" &&
-                overview.schedules[0].description?.startsWith(
-                  "https://meet.google.com/",
-                ) && (
-                  <a
-                    className="mt-4 inline-flex font-semibold text-blue-700 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200"
-                    href={overview.schedules[0].description}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Join live class
-                  </a>
-                )}
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              No scheduled activities yet.
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-300">
+              On your calendar
             </p>
-          )}
-
+            <h2 className="mt-1 text-xl font-bold">Upcoming activity</h2>
+          </div>
           <Link
             to="/academy/live"
-            className="mt-4 inline-flex text-sm font-semibold text-cyan-700 hover:text-cyan-600 dark:text-cyan-300"
+            className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-cyan-300 hover:bg-cyan-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Open live classroom
           </Link>
         </div>
+
+        {overview?.schedules?.[0] ? (
+          <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 to-cyan-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700 dark:from-indigo-950/40 dark:to-cyan-950/30">
+            <div>
+              <p className="font-bold">{overview.schedules[0].title}</p>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                {new Date(overview.schedules[0].starts_at).toLocaleString()}
+              </p>
+            </div>
+            {overview.schedules[0].activity_type === "live_class" &&
+              overview.schedules[0].description?.startsWith(
+                "https://meet.google.com/",
+              ) && (
+                <a
+                  className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-indigo-700 px-4 text-sm font-bold text-white transition hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  href={overview.schedules[0].description}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Join live class
+                </a>
+              )}
+          </div>
+        ) : (
+          <p className="mt-4 rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+            No scheduled activities yet. Your next lesson is ready whenever you are.
+          </p>
+        )}
       </section>
       {hasCourse && (
         <section className="rounded-3xl border border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-indigo-50 p-6 shadow-sm dark:border-cyan-900 dark:from-cyan-950/50 dark:via-slate-900 dark:to-indigo-950/40">

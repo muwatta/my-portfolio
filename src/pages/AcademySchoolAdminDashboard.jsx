@@ -231,9 +231,53 @@ export default function AcademySchoolAdminDashboard() {
         )}
         {state === "ready" && (
           <>
+            <section aria-labelledby="school-overview-heading" className="space-y-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-300">
+                  School snapshot
+                </p>
+                <h2 id="school-overview-heading" className="mt-1 text-xl font-extrabold tracking-tight">
+                  Learning at a glance
+                </h2>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-5">
+                {stats.map(({ label, detail, value, Icon, tone }) => (
+                  <article
+                    key={label}
+                    className="group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 sm:rounded-3xl sm:p-5"
+                  >
+                    <div className="flex items-start justify-between gap-2 sm:gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold leading-5 text-slate-600 dark:text-slate-300 sm:text-sm">
+                          {label}
+                        </p>
+                        {detail && (
+                          <p className="mt-0.5 hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
+                            {detail}
+                          </p>
+                        )}
+                      </div>
+                      <span
+                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10 ${statToneClasses[tone]}`}
+                      >
+                        <Icon aria-hidden="true" className="text-lg sm:text-xl" />
+                      </span>
+                    </div>
+                    <p className="mt-4 truncate text-2xl font-extrabold leading-none tabular-nums tracking-tight text-slate-950 dark:text-white sm:mt-5 sm:text-3xl">
+                      {value}
+                    </p>
+                  </article>
+                ))}
+              </div>
+              <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                Learning time counts visible, recently active study time and is
+                shown to the minute. Verified points are awarded separately for
+                completed work. “Active in last 15 min” reflects recent session activity.
+              </p>
+            </section>
             <section
               aria-labelledby="request-student-heading"
-              className="grid gap-6 rounded-2xl border border-cyan-200 bg-white p-5 shadow-sm dark:border-cyan-900 dark:bg-slate-900 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.85fr)]"
+              className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.85fr)]"
             >
               <div>
                 <div className="flex items-center gap-3">
@@ -333,7 +377,7 @@ export default function AcademySchoolAdminDashboard() {
                     {requests.map((request) => (
                       <li
                         key={request.request_id}
-                        className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"
+                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-950/40"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
@@ -377,49 +421,9 @@ export default function AcademySchoolAdminDashboard() {
               scopeLabel="Your school"
               onReviewed={() => load(true)}
             />
-            <section
-              aria-label="School progress summary"
-              className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-5"
-            >
-              {stats.map(({ label, detail, value, Icon, tone }) => (
-                <article
-                  key={label}
-                  className="group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50 p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 sm:rounded-3xl sm:p-5"
-                >
-                  <div className="flex items-start justify-between gap-2 sm:gap-3">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold leading-5 text-slate-600 dark:text-slate-300 sm:text-sm">
-                        {label}
-                      </p>
-                      {detail && (
-                        <p className="mt-0.5 hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
-                          {detail}
-                        </p>
-                      )}
-                    </div>
-                    <span
-                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10 ${statToneClasses[tone]}`}
-                    >
-                      <Icon aria-hidden="true" className="text-lg sm:text-xl" />
-                    </span>
-                  </div>
-                  <p className="mt-4 truncate text-2xl font-extrabold leading-none tabular-nums tracking-tight text-slate-950 dark:text-white sm:mt-5 sm:text-3xl">
-                    {value}
-                  </p>
-                  <div className="mt-4 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 opacity-80 transition-all group-hover:w-16" />
-                </article>
-              ))}
-            </section>
-            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
-              Learning time counts visible, recently active study time and is
-              shown to the minute. Verified points are awarded separately for
-              completed work, so points do not necessarily match recorded time.
-              “Active in last 15 min” reflects recent session activity.
-            </p>
-
             <section aria-labelledby="school-students-heading" className="space-y-4">
               <div>
-                <h2 id="school-students-heading" className="text-2xl font-bold">
+                <h2 id="school-students-heading" className="text-xl font-extrabold tracking-tight sm:text-2xl">
                   Your students
                 </h2>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">

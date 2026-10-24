@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  FiActivity,
+  FiArrowUpRight,
+  FiBookOpen,
+  FiFileText,
+  FiInbox,
+  FiUsers,
+} from "react-icons/fi";
 import { getTeacherDashboard } from "../lib/academyTeacher";
 import { friendlyError } from "../lib/utils";
 import ProgressBar from "../components/academy/ProgressBar";
@@ -54,19 +62,39 @@ export default function AcademyTeacherDashboard() {
   const completion = data?.completion ?? [];
 
   return (
-    <div className="space-y-6">
-      <header>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-600 dark:text-cyan-300">
-            Teacher workspace
-          </p>
-          <RefreshControl onRefresh={() => load(false)} busy={busy} updatedAt={updatedAt} />
+    <div className="space-y-7">
+      <header className="always-dark relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-cyan-950 p-5 text-white shadow-xl sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border-[30px] border-cyan-200/10 sm:h-80 sm:w-80"
+        />
+        <div className="relative">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="inline-flex items-center rounded-full border border-cyan-100/15 bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-cyan-100">
+              Teacher workspace
+            </p>
+            <RefreshControl onRefresh={() => load(false)} busy={busy} updatedAt={updatedAt} onDark />
+          </div>
+          <div className="mt-5 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+            <div>
+              <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                Your teaching, at a glance
+              </h1>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
+                See what needs attention, support learners, and keep your
+                classes moving forward.
+              </p>
+            </div>
+            <Link
+              to="/academy/admin/submissions"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:w-auto"
+            >
+              <FiInbox aria-hidden="true" />
+              Open grading inbox
+              <FiArrowUpRight aria-hidden="true" />
+            </Link>
+          </div>
         </div>
-        <h1 className="mt-2 text-3xl font-bold">What needs you today</h1>
-        <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">
-          Grading, deadlines, and who has gone quiet, resolved in one call so
-          the page is useful on a phone straight away.
-        </p>
       </header>
 
       {error ? (
@@ -75,24 +103,27 @@ export default function AcademyTeacherDashboard() {
         </p>
       ) : null}
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Students" value={totals.students} />
-        <Stat label="Courses" value={totals.courses} />
-        <Stat label="Topics" value={totals.lessons} />
-        <Stat label="Submissions" value={totals.submissions} />
+      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Stat label="Students" value={totals.students} Icon={FiUsers} detail="In your teaching scope" />
+        <Stat label="Courses" value={totals.courses} Icon={FiBookOpen} detail="Learning paths" />
+        <Stat label="Topics" value={totals.lessons} Icon={FiActivity} detail="Across your courses" />
+        <Stat label="Submissions" value={totals.submissions} Icon={FiFileText} detail="Student work submitted" />
       </dl>
 
-      <nav aria-label="Teacher dashboard sections" className="flex flex-wrap gap-2">
+      <nav
+        aria-label="Teacher dashboard sections"
+        className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1.5 dark:border-slate-800 dark:bg-slate-900"
+      >
         {TABS.map((entry) => (
           <button
             key={entry.id}
             type="button"
             onClick={() => setTab(entry.id)}
             aria-current={tab === entry.id ? "page" : undefined}
-            className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${
+            className={`min-h-10 rounded-xl px-4 text-sm font-semibold transition ${
               tab === entry.id
-                ? "border-cyan-500 bg-cyan-50 dark:bg-cyan-950/40"
-                : "border-slate-200 dark:border-slate-800"
+                ? "bg-white text-slate-950 shadow-sm dark:bg-slate-700 dark:text-white"
+                : "text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800"
             }`}
           >
             {entry.label}
@@ -121,7 +152,7 @@ export default function AcademyTeacherDashboard() {
                 {grading.map((item) => (
                   <li
                     key={item.submission_id}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-800"
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition hover:border-cyan-300 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:border-cyan-900"
                   >
                     <span className="font-semibold">{item.assignment_title}</span>
                     <span className="block text-slate-600 dark:text-slate-300">
@@ -143,7 +174,7 @@ export default function AcademyTeacherDashboard() {
                 {due.map((item) => (
                   <li
                     key={item.assignment_id}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-800"
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:border-indigo-900"
                   >
                     <span className="font-semibold">{item.title}</span>
                     <span className="block text-slate-600 dark:text-slate-300">
@@ -166,7 +197,7 @@ export default function AcademyTeacherDashboard() {
                 {inactive.map((item) => (
                   <li
                     key={item.student_id}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-800"
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition hover:border-amber-300 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:border-amber-900"
                   >
                     <span className="font-semibold">{item.name}</span>
                     <span className="block text-slate-600 dark:text-slate-300">
@@ -206,25 +237,33 @@ export default function AcademyTeacherDashboard() {
   );
 }
 
-function Stat({ label, value }) {
+function Stat({ label, value, Icon, detail }) {
   return (
-    <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        {label}
-      </dt>
-      <dd className="mt-1 text-2xl font-bold">{value ?? 0}</dd>
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <dt className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+          {label}
+        </dt>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-lg text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-200">
+          <Icon aria-hidden="true" />
+        </span>
+      </div>
+      <dd className="mt-4 text-3xl font-extrabold tracking-tight tabular-nums">
+        {value ?? 0}
+      </dd>
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{detail}</p>
     </div>
   );
 }
 
 function Panel({ title, action, children }) {
   return (
-    <section className="rounded-xl border border-slate-200 p-5 dark:border-slate-800">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{title}</h2>
-        {action}
+        <h2 className="text-base font-bold sm:text-lg">{title}</h2>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      <div className="mt-3">{children}</div>
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
