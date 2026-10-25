@@ -439,7 +439,7 @@ export async function getAcademyTeacherStudents() {
     supabase
       .from("academy_profiles")
       .select(
-        "id, display_name, email, role, current_course_id, school_id, state, city, student_level, registration_code_id, updated_at, academy_registration_codes!academy_profiles_registration_code_id_fkey(registration_number, status), academy_courses!academy_profiles_current_course_id_fkey(id, slug, title), academy_schools!academy_profiles_school_id_fkey(id, name, code, state, city)",
+        "id, display_name, email, role, current_course_id, school_id, state, city, student_level, registration_code_id, possible_duplicate_of, updated_at, academy_registration_codes!academy_profiles_registration_code_id_fkey(registration_number, status), academy_courses!academy_profiles_current_course_id_fkey(id, slug, title), academy_schools!academy_profiles_school_id_fkey(id, name, code, state, city)",
       )
       .eq("role", "student")
       .order("display_name"),
@@ -675,6 +675,7 @@ export async function getAcademyAdminAccess() {
       graders: [],
       schoolAdmins: [],
       teacherSchools: [],
+      staffAccounts: [],
       schools: [],
     });
   const [
@@ -683,6 +684,7 @@ export async function getAcademyAdminAccess() {
     { data: graders, error: graderError },
     { data: schoolAdmins, error: schoolAdminError },
     { data: teacherSchools, error: teacherSchoolError },
+    { data: staffAccounts, error: staffAccountsError },
     { data: schools, error: schoolError },
   ] = await Promise.all([
     supabase
@@ -693,6 +695,7 @@ export async function getAcademyAdminAccess() {
     supabase.from("academy_graders").select("user_id, appointed_by, created_at"),
     supabase.from("academy_school_admins").select("user_id, school_id"),
     supabase.from("academy_teacher_schools").select("user_id, school_id"),
+    supabase.from("academy_staff_accounts").select("user_id, staff_number"),
     supabase
       .from("academy_schools")
       .select("id, name, code, state, city, is_active")
@@ -705,6 +708,7 @@ export async function getAcademyAdminAccess() {
       graders: graders ?? [],
       schoolAdmins: schoolAdmins ?? [],
       teacherSchools: teacherSchools ?? [],
+      staffAccounts: staffAccounts ?? [],
       schools: schools ?? [],
     },
     error:
@@ -713,6 +717,7 @@ export async function getAcademyAdminAccess() {
       graderError ||
       schoolAdminError ||
       teacherSchoolError ||
+      staffAccountsError ||
       schoolError,
     configured: true,
   };
@@ -2969,6 +2974,7 @@ export async function adminCreateAcademyStudent({
   password,
   schoolId,
   courseId,
+  possibleDuplicateOverride = false,
 }) {
   if (!supabase)
     return { data: null, error: new Error("Academy is not configured.") };
@@ -2982,11 +2988,30 @@ export async function adminCreateAcademyStudent({
         temp_password: String(password ?? ""),
         school_id: schoolId || null,
         course_id: courseId || null,
+        possible_duplicate_override: Boolean(possibleDuplicateOverride),
       },
     },
   );
   if (error) return { data: null, error: await friendlyFunctionError(error) };
   invalidateAcademyCache("teacher-students", "admin:students");
+  return { data, error: null };
+}
+
+export async function adminCreateAcademyStaff({ displayName, password }) {
+  if (!supabase)
+    return { data: null, error: new Error("Academy is not configured.") };
+  const { data, error } = await supabase.functions.invoke(
+    "academy-admin-manage-user",
+    {
+      body: {
+        action: "create_staff",
+        display_name: String(displayName ?? "").trim(),
+        temp_password: String(password ?? ""),
+      },
+    },
+  );
+  if (error) return { data: null, error: await friendlyFunctionError(error) };
+  invalidateAcademyCache("admin:access");
   return { data, error: null };
 }
 

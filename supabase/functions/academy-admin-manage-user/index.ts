@@ -38,6 +38,7 @@ type Action =
   | "update"
   | "delete"
   | "create_student"
+  | "create_staff"
   | "list_student_requests"
   | "approve_student_request"
   | "reject_student_request";
@@ -79,6 +80,7 @@ Deno.serve(async (request) => {
     student_level?: string | null;
     reason?: string;
     temp_password?: string;
+    possible_duplicate_override?: boolean;
     course_id?: string | null;
     request_id?: string;
     review_note?: string;
@@ -310,6 +312,109 @@ Deno.serve(async (request) => {
     });
   }
 
+  if (action === "create_staff") {
+    const displayName = String(input.display_name ?? "").trim();
+    const password = String(input.temp_password ?? "");
+    if (!displayName || displayName.length > 120)
+      return json({ error: "A name between 1 and 120 characters is required." }, 400);
+    if (
+      password.length < 8 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    )
+      return json(
+        { error: "The password must have at least 8 characters, including uppercase, lowercase, a number, and a symbol." },
+        400,
+      );
+
+    const { data: staffNumber, error: numberError } = await service.rpc(
+      "academy_next_staff_number",
+    );
+    if (numberError || !staffNumber)
+      return json(
+        { error: `A staff ID could not be generated: ${numberError?.message ?? "No ID was returned."}` },
+        500,
+      );
+
+    const { data: created, error: createError } =
+      await service.auth.admin.createUser({
+        email: `${String(staffNumber).toLowerCase()}@staff.algorise.invalid`,
+        password,
+        email_confirm: true,
+        user_metadata: { display_name: displayName },
+        app_metadata: { academy_account_type: "staff" },
+      });
+    if (createError || !created.user)
+      return json(
+        { error: `The staff account could not be created: ${createError?.message ?? "No account was returned."}` },
+        400,
+      );
+
+    const { error: profileError } = await service
+      .from("academy_profiles")
+      .update({
+        display_name: displayName,
+        role: "teacher",
+        email: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", created.user.id);
+    const { error: staffError } = profileError
+      ? { error: null }
+      : await service.from("academy_staff_accounts").insert({
+          user_id: created.user.id,
+          staff_number: staffNumber,
+          created_by: userResult.user.id,
+        });
+
+    if (profileError || staffError) {
+      const { error: cleanupError } = await service.auth.admin.deleteUser(
+        created.user.id,
+      );
+      const failure = profileError
+        ? `The staff profile could not be saved: ${profileError.message}`
+        : `The staff ID could not be saved: ${staffError?.message}`;
+      return json(
+        {
+          error: cleanupError
+            ? `${failure}. The new auth account also could not be removed: ${cleanupError.message}`
+            : failure,
+        },
+        500,
+      );
+    }
+
+    const { error: staffAuditError } = await service
+      .from("academy_registration_audit")
+      .insert({
+        actor_id: userResult.user.id,
+        student_id: created.user.id,
+        registration_number: String(staffNumber),
+        action: "staff_account_created",
+        metadata: { display_name: displayName },
+      });
+    if (staffAuditError) {
+      const { error: cleanupError } = await service.auth.admin.deleteUser(
+        created.user.id,
+      );
+      return json(
+        {
+          error: cleanupError
+            ? `The staff account was created, but its audit record could not be saved: ${staffAuditError.message}. The account could not be removed: ${cleanupError.message}`
+            : `The staff account was removed because its audit record could not be saved: ${staffAuditError.message}`,
+        },
+        500,
+      );
+    }
+    return json({
+      user_id: created.user.id,
+      display_name: displayName,
+      staff_number: staffNumber,
+    });
+  }
+
   if (action === "create_student") {
     if (!isAdmin && !requestId)
       return json({ error: "Only the primary administrator can create student accounts manually." }, 403);
@@ -373,6 +478,27 @@ Deno.serve(async (request) => {
       if (!course)
         return requestAwareError("That course is unavailable. Choose an active course.", 400);
     }
+
+    const { data: schoolStudents, error: duplicateCheckError } = await service
+      .from("academy_profiles")
+      .select("id, display_name")
+      .eq("school_id", schoolId)
+      .eq("role", "student");
+    if (duplicateCheckError)
+      return requestAwareError(
+        `Possible duplicate students could not be checked: ${duplicateCheckError.message}`,
+        500,
+      );
+    const normalizeName = (value: string) =>
+      value.trim().replace(/\s+/g, " ").toLowerCase();
+    const possibleDuplicate = (schoolStudents ?? []).find(
+      (student) => normalizeName(student.display_name ?? "") === normalizeName(displayName),
+    );
+    if (possibleDuplicate && !input.possible_duplicate_override && !requestId)
+      return requestAwareError(
+        "A student with the same name is already recorded at this school. Review the existing account before confirming this may be a different student.",
+        409,
+      );
 
     const { data: created, error: createError } =
       await service.auth.admin.createUser({
@@ -463,6 +589,7 @@ Deno.serve(async (request) => {
             : "superadmin_manual_create",
           course_id: courseId,
           school_id: school.id,
+          possible_duplicate_override: Boolean(input.possible_duplicate_override),
           request_id: requestId,
         },
       });
@@ -544,7 +671,7 @@ Deno.serve(async (request) => {
           .eq("id", targetProfile.registration_code_id)
           .maybeSingle()
       : { data: null };
-    const { error: auditError } = await service
+    const { data: deletionAudit, error: auditError } = await service
       .from("academy_registration_audit")
       .insert({
         actor_id: userResult.user.id,
@@ -562,9 +689,11 @@ Deno.serve(async (request) => {
       })
       .select("id")
       .single();
-    if (auditError)
+    if (auditError || !deletionAudit)
       return json(
-        { error: `The deletion could not be recorded: ${auditError.message}` },
+        {
+          error: `The deletion could not be recorded: ${auditError?.message ?? "No audit row was returned."}`,
+        },
         500,
       );
 
@@ -615,6 +744,21 @@ Deno.serve(async (request) => {
     if (targetAuth?.user?.email?.toLowerCase() === email)
       patch.email_confirm = true;
     else patch.email = email;
+  }
+  if (input.temp_password !== undefined) {
+    const password = String(input.temp_password);
+    if (
+      password.length < 8 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    )
+      return json(
+        { error: "The temporary password must have at least 8 characters, including uppercase, lowercase, a number, and a symbol." },
+        400,
+      );
+    patch.password = password;
   }
 
   const { error: authError } = await service.auth.admin.updateUserById(target, patch);

@@ -227,6 +227,18 @@ Deno.serve(async (request) => {
     MAX_QUESTION_COUNT - existingQuestionCount,
   );
   if (selectedQuestions.length === 0) {
+    if (existingQuestionCount > 0) {
+      const savedSession = await readSessionQuestions(
+        serviceClient,
+        input.session_id,
+      );
+      if (savedSession.error)
+        return json({ error: "Could not restore this practice session." }, 500);
+      return json({
+        session_id: input.session_id,
+        questions: savedSession.data,
+      });
+    }
     return json({
       error:
         eligibleQuestions.length === 0

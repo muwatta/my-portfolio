@@ -2,12 +2,15 @@ import { useCallback, useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
+  adminCreateAcademyStaff,
+  adminUpdateAcademyUser,
   getAcademyAdminAccess,
   setAcademyGrader,
   setAcademySchoolAdmin,
   setAcademyTeacherSignupSchool,
   setAcademyUserRole,
 } from "../lib/academy";
+import { getAcademyPasswordProblems } from "../lib/password";
 import { friendlyError } from "../lib/utils";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -20,10 +23,21 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
     graders: [],
     schoolAdmins: [],
     teacherSchools: [],
+    staffAccounts: [],
     schools: [],
   });
   const [state, setState] = useState("loading");
   const [message, setMessage] = useState("");
+  const [staffName, setStaffName] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+  const [staffPasswordConfirm, setStaffPasswordConfirm] = useState("");
+  const [creatingStaff, setCreatingStaff] = useState(false);
+  const [accountTarget, setAccountTarget] = useState(null);
+  const [accountName, setAccountName] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [accountPasswordConfirm, setAccountPasswordConfirm] = useState("");
+  const [savingAccount, setSavingAccount] = useState(false);
 
   const load = useCallback(async (background = false) => {
     const result = await getAcademyAdminAccess();
@@ -34,6 +48,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
         graders: [],
         schoolAdmins: [],
         teacherSchools: [],
+        staffAccounts: [],
         schools: [],
       },
     );
@@ -76,7 +91,94 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
     if (!error) await load();
   }
 
+  async function createStaff(event) {
+    event.preventDefault();
+    setMessage("");
+    if (staffPassword !== staffPasswordConfirm) {
+      setMessage("The temporary passwords do not match.");
+      return;
+    }
+    const passwordProblems = getAcademyPasswordProblems(staffPassword);
+    if (passwordProblems.length) {
+      setMessage(`The password needs ${passwordProblems.join(", ").toLowerCase()}.`);
+      return;
+    }
+    setCreatingStaff(true);
+    let result;
+    try {
+      result = await adminCreateAcademyStaff({
+        displayName: staffName,
+        password: staffPassword,
+      });
+    } catch (error) {
+      setMessage(friendlyError(error, "The staff account could not be created."));
+      return;
+    } finally {
+      setCreatingStaff(false);
+    }
+    if (result.error) {
+      setMessage(friendlyError(result.error, "The staff account could not be created."));
+      return;
+    }
+    setMessage(
+      `${result.data.display_name} was added. Staff ID: ${result.data.staff_number}. Share the ID and temporary password securely; the password is not shown again.`,
+    );
+    setStaffName("");
+    setStaffPassword("");
+    setStaffPasswordConfirm("");
+    await load();
+  }
+
+  async function saveAccountChanges(event) {
+    event.preventDefault();
+    setMessage("");
+    const passwordProblems = accountPassword
+      ? getAcademyPasswordProblems(accountPassword)
+      : [];
+    const newDisplayName = accountName.trim();
+    if (accountPassword !== accountPasswordConfirm) {
+      setMessage("The new passwords do not match.");
+      return;
+    }
+    if (passwordProblems.length) {
+      setMessage(
+        `The temporary password needs ${passwordProblems.join(", ").toLowerCase()}.`,
+      );
+      return;
+    }
+    setSavingAccount(true);
+    let result;
+    try {
+      result = await adminUpdateAcademyUser(accountTarget.id, {
+        ...(newDisplayName && newDisplayName !== (accountTarget.display_name ?? "")
+          ? { display_name: newDisplayName }
+          : {}),
+        ...(accountEmail.trim() ? { email: accountEmail.trim() } : {}),
+        ...(accountPassword ? { temp_password: accountPassword } : {}),
+      });
+    } catch (error) {
+      setMessage(friendlyError(error, "The account could not be updated."));
+      return;
+    } finally {
+      setSavingAccount(false);
+    }
+    if (result.error) {
+      setMessage(friendlyError(result.error, "The account could not be updated."));
+      return;
+    }
+    setMessage("Account access updated.");
+    setAccountTarget(null);
+    setAccountName("");
+    setAccountEmail("");
+    setAccountPassword("");
+    setAccountPasswordConfirm("");
+    await load();
+  }
+
   const graderIds = new Set(data.graders.map((grader) => grader.user_id));
+  const staffNumberByUser = new Map(
+    data.staffAccounts.map((staff) => [staff.user_id, staff.staff_number]),
+  );
   const schoolByAdmin = new Map(
     data.schoolAdmins.map((admin) => [admin.user_id, admin.school_id]),
   );
@@ -108,6 +210,135 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
         >
           {message}
         </p>
+      )}
+      {isAdmin && (
+        <section className="rounded-2xl border border-cyan-200 bg-white p-4 shadow-sm dark:border-cyan-900 dark:bg-slate-900 sm:p-6">
+          <div className="max-w-2xl">
+            <h2 className="text-lg font-bold">Add a staff member</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              Create a teacher account without email. The Academy generates a unique staff ID; you can add an email or reset the password later.
+            </p>
+            <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createStaff}>
+              <label className="label sm:col-span-2">
+                Full name
+                <input
+                  className="field mt-1"
+                  autoComplete="name"
+                  maxLength={120}
+                  value={staffName}
+                  onChange={(event) => setStaffName(event.target.value)}
+                  required
+                />
+              </label>
+              <label className="label">
+                Temporary password
+                <input
+                  className="field mt-1"
+                  type="password"
+                  autoComplete="new-password"
+                  value={staffPassword}
+                  onChange={(event) => setStaffPassword(event.target.value)}
+                  required
+                />
+              </label>
+              <label className="label">
+                Confirm temporary password
+                <input
+                  className="field mt-1"
+                  type="password"
+                  autoComplete="new-password"
+                  value={staffPasswordConfirm}
+                  onChange={(event) => setStaffPasswordConfirm(event.target.value)}
+                  required
+                />
+              </label>
+              <div className="sm:col-span-2">
+                <button className="button-primary" type="submit" disabled={creatingStaff}>
+                  {creatingStaff ? "Creating account..." : "Create staff account"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+      )}
+      {accountTarget && (
+        <form
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/20 sm:p-6"
+          onSubmit={saveAccountChanges}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-bold">Update {accountTarget.display_name || "account"} access</h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                Passwords cannot be recovered. Set a new temporary password and share it privately.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => setAccountTarget(null)}
+            >
+              Cancel
+            </button>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="label">
+              Full name
+              <input
+                className="field mt-1"
+                maxLength={120}
+                value={accountName}
+                onChange={(event) => setAccountName(event.target.value)}
+              />
+            </label>
+            <label className="label">
+              Email (optional)
+              <input
+                className="field mt-1"
+                type="email"
+                autoComplete="email"
+                value={accountEmail}
+                onChange={(event) => setAccountEmail(event.target.value)}
+              />
+            </label>
+            <label className="label">
+              New temporary password (optional)
+              <input
+                className="field mt-1"
+                type="password"
+                autoComplete="new-password"
+                value={accountPassword}
+                onChange={(event) => {
+                  setAccountPassword(event.target.value);
+                  if (!event.target.value) setAccountPasswordConfirm("");
+                }}
+              />
+            </label>
+            <label className="label">
+              Confirm new password
+              <input
+                className="field mt-1"
+                type="password"
+                autoComplete="new-password"
+                value={accountPasswordConfirm}
+                onChange={(event) => setAccountPasswordConfirm(event.target.value)}
+                disabled={!accountPassword}
+                required={Boolean(accountPassword)}
+              />
+            </label>
+          </div>
+          <button
+            className="button-primary mt-4"
+            type="submit"
+            disabled={
+              savingAccount ||
+              (!accountEmail.trim() && !accountPassword) ||
+              accountName.trim() !== (accountTarget.display_name ?? "")
+            }
+          >
+            {savingAccount ? "Updating..." : "Save account access"}
+          </button>
+        </form>
       )}
       {state === "loading" && (
         <motion.div
@@ -160,6 +391,11 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                         {profile.email}
                       </p>
                     )}
+                    {staffNumberByUser.has(profile.id) && (
+                      <p className="mt-1 text-sm font-semibold text-cyan-700 dark:text-cyan-300">
+                        Staff ID: {staffNumberByUser.get(profile.id)}
+                      </p>
+                    )}
                   </div>
                   {isPrimaryAdmin && (
                     <span className="rounded-full bg-cyan-100 px-2.5 py-1 text-xs font-semibold text-cyan-900 dark:bg-cyan-900/60 dark:text-cyan-100">
@@ -181,6 +417,21 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                     <option value="teacher">Teacher</option>
                   </select>
                 </label>
+                {!isPrimaryAdmin && (
+                  <button
+                    type="button"
+                    className="button-secondary mt-4 w-full"
+                    onClick={() => {
+                      setAccountTarget(profile);
+                      setAccountName(profile.display_name ?? "");
+                      setAccountEmail(profile.email ?? "");
+                      setAccountPassword("");
+                      setAccountPasswordConfirm("");
+                    }}
+                  >
+                    Edit email / reset password
+                  </button>
+                )}
                 <label className="mt-4 flex min-h-11 items-center gap-3 text-sm">
                   <input
                     className="h-5 w-5 shrink-0"
@@ -303,6 +554,11 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                           {profile.email}
                         </div>
                       )}
+                      {staffNumberByUser.has(profile.id) && (
+                        <div className="mt-1 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+                          Staff ID: {staffNumberByUser.get(profile.id)}
+                        </div>
+                      )}
                     </td>
                     <td className="px-5 py-4">
                       <select
@@ -401,7 +657,23 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                           Manage account
                         </Link>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        isPrimaryAdmin ? (
+                          <span className="text-slate-400">—</span>
+                        ) : (
+                          <button
+                            className="button-secondary inline-flex min-h-10 items-center justify-center whitespace-nowrap"
+                            type="button"
+                            onClick={() => {
+                              setAccountTarget(profile);
+                              setAccountName(profile.display_name ?? "");
+                              setAccountEmail(profile.email ?? "");
+                              setAccountPassword("");
+                              setAccountPasswordConfirm("");
+                            }}
+                          >
+                            Edit login
+                          </button>
+                        )
                       )}
                     </td>
                   </tr>

@@ -25,6 +25,10 @@ import {
 export default function AcademyProfile() {
   const { user, profile, updateProfile, isAdmin, isTeacher } = useAcademyAuth();
   const accessLabel = isAdmin ? "Admin" : isTeacher ? "Teacher" : "Student";
+  const accountEmail =
+    profile?.email ||
+    (user?.email?.endsWith("@staff.algorise.invalid") ? "" : user?.email) ||
+    "";
   const [schools, setSchools] = useState([]);
   const [form, setForm] = useState({
     displayName: "",
@@ -273,7 +277,7 @@ export default function AcademyProfile() {
         <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full border-[22px] border-amber-300/10" />
         <div className="relative flex items-start gap-4">
           <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-400 text-2xl font-extrabold text-slate-950 shadow-lg sm:h-16 sm:w-16">
-            {(form.displayName || user?.email || "S")
+            {(form.displayName || accountEmail || "S")
               .charAt(0)
               .toUpperCase()}
           </div>
@@ -286,7 +290,7 @@ export default function AcademyProfile() {
               {form.displayName || "Student"}
             </h1>
             <p className="mt-1 break-all text-sm text-slate-300">
-              {user?.email}
+              {accountEmail || "Sign in with your staff ID"}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 text-xs font-semibold text-white">

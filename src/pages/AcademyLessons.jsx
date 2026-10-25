@@ -110,6 +110,10 @@ export default function AcademyLessons() {
   const completionPercent = totalLessons
     ? Math.round((completedLessons / totalLessons) * 100)
     : 0;
+  const firstIncompleteWeek =
+    weeks.find((week) =>
+      week.lessons.some((lesson) => lesson.status !== "completed"),
+    )?.week_number ?? weeks[0]?.week_number;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -221,11 +225,12 @@ export default function AcademyLessons() {
             (weekCompleted / week.lessons.length) * 100,
           );
           return (
-            <section
+            <details
               key={week.week_number}
-              className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              open={week.week_number === firstIncompleteWeek}
+              className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
             >
-              <header className="border-b border-slate-200 bg-slate-50/80 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-950/50">
+              <summary className="relative cursor-pointer list-none border-b border-slate-200 bg-slate-50/80 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500 sm:p-5 dark:border-slate-800 dark:bg-slate-950/50">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
@@ -239,14 +244,20 @@ export default function AcademyLessons() {
                     {weekCompleted} / {week.lessons.length} complete
                   </span>
                 </div>
-                <div className="mt-3">
+                <div className="mt-3 pr-8">
                   <ProgressBar
                     value={weekPercent}
                     label={`Week ${week.week_number} progress`}
                   />
                 </div>
-              </header>
-              <div className="px-4 pt-4 sm:px-5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-5 top-5 text-slate-500 transition-transform group-open:rotate-180"
+                >
+                  ▾
+                </span>
+              </summary>
+              <div className="border-b border-slate-200 p-4 dark:border-slate-800">
                 <DownloadedCourseManager
                   course={week.lessons[0]?.academy_weeks?.academy_courses}
                   week={week}
@@ -347,7 +358,7 @@ export default function AcademyLessons() {
                   );
                 })}
               </div>
-            </section>
+            </details>
           );
         })}
     </div>

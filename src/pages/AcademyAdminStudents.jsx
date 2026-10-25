@@ -149,13 +149,28 @@ export default function AcademyAdminStudents() {
     setCreatingStudent(true);
     let result;
     try {
-      result = await adminCreateAcademyStudent({
+      const accountDetails = {
         displayName: newStudent.displayName,
         email: newStudent.email,
         password: newStudent.password,
         schoolId: newStudent.schoolId,
         courseId: newStudent.courseId,
-      });
+      };
+      result = await adminCreateAcademyStudent(accountDetails);
+      if (
+        result.error &&
+        /same name is already recorded at this school/i.test(
+          String(result.error.message ?? ""),
+        ) &&
+        window.confirm(
+          "A student with this name already exists at the selected school. Confirm only if this is a different learner with the same name.",
+        )
+      ) {
+        result = await adminCreateAcademyStudent({
+          ...accountDetails,
+          possibleDuplicateOverride: true,
+        });
+      }
     } catch (error) {
       setCreateError(
         friendlyError(error, "The student account could not be created."),
@@ -557,6 +572,11 @@ export default function AcademyAdminStudents() {
                     {student.awaitingClassAssignment && (
                       <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">
                         New member · waiting for a class
+                      </span>
+                    )}
+                    {student.possible_duplicate_of && (
+                      <span className="mt-1 inline-flex rounded-full bg-rose-100 px-2 py-1 text-xs font-semibold text-rose-900 dark:bg-rose-900/50 dark:text-rose-100">
+                        Possible duplicate · review identity
                       </span>
                     )}
                     <p className="mt-1 break-all text-xs text-slate-500">

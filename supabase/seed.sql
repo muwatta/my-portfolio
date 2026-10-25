@@ -2,8 +2,8 @@ insert into public.academy_courses (slug, title, description, duration_weeks, pu
 values (
   'python-for-ai-machine-learning',
   'Python for AI and ML',
-  'An 11-week path from Python foundations to a first AI/ML project.',
-  11,
+  'A 12-week practical path from Python foundations through data analysis and machine learning to a responsible, end-to-end capstone.',
+  12,
   true
 )
 on conflict (slug) do update
@@ -28,7 +28,8 @@ cross join (
     (8, 'AI concepts'),
     (9, 'Machine learning basics'),
     (10, 'Model evaluation'),
-    (11, 'Final AI/ML project')
+    (11, 'Final AI/ML project'),
+    (12, 'Capstone: Data to Decision')
 ) as weeks(week_number, title)
 where c.slug = 'python-for-ai-machine-learning'
 on conflict (course_id, week_number) do update

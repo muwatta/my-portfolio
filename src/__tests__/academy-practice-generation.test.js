@@ -67,6 +67,15 @@ describe("prepared practice session generation", () => {
     expect(generator).toContain("existingQuestionKeys.add(questionIdentity(question))");
   });
 
+  it("restores a saved partial session when its lesson has no more unseen questions", () => {
+    expect(generator).toMatch(
+      /if \(selectedQuestions\.length === 0\) \{\s+if \(existingQuestionCount > 0\) \{\s+const savedSession = await readSessionQuestions\(/,
+    );
+    expect(generator).toMatch(
+      /session_id: input\.session_id,\s+questions: savedSession\.data/,
+    );
+  });
+
   it("creates sessions with the function's own authenticated user check", () => {
     expect(supabaseConfig).toMatch(
       /\[functions\.academy-generate-practice\]\s+verify_jwt = false/,

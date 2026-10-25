@@ -45,13 +45,15 @@ Deno.serve(async (request) => {
     return json({ error: "Invalid sign-in request." }, 400);
   }
 
-  const registrationNumber = String(input?.registration_number ?? "")
+  const identifier = String(input?.registration_number ?? "")
     .trim()
     .toUpperCase();
   const password = input?.password;
   const captchaToken = input?.captcha_token;
+  const isStudentNumber = /^ATE-\d{2}-\d{3}$/.test(identifier);
+  const isStaffNumber = /^ATE-S-\d{6}$/.test(identifier);
   if (
-    !/^ATE-\d{2}-\d{3}$/.test(registrationNumber) ||
+    (!isStudentNumber && !isStaffNumber) ||
     typeof password !== "string" ||
     password.length === 0 ||
     password.length > 1_024 ||
@@ -63,16 +65,28 @@ Deno.serve(async (request) => {
   const service = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const { data: registration, error: registrationError } = await service
-    .from("academy_registration_codes")
-    .select("claimed_by")
-    .eq("registration_number", registrationNumber)
-    .in("status", ["claimed", "provisional"])
-    .maybeSingle();
-  if (registrationError || !registration?.claimed_by) return invalidCredentials();
+  let userId: string;
+  if (isStudentNumber) {
+    const { data: registration, error: registrationError } = await service
+      .from("academy_registration_codes")
+      .select("claimed_by")
+      .eq("registration_number", identifier)
+      .in("status", ["claimed", "provisional"])
+      .maybeSingle();
+    if (registrationError || !registration?.claimed_by) return invalidCredentials();
+    userId = registration.claimed_by;
+  } else {
+    const { data: staff, error: staffError } = await service
+      .from("academy_staff_accounts")
+      .select("user_id")
+      .eq("staff_number", identifier)
+      .maybeSingle();
+    if (staffError || !staff?.user_id) return invalidCredentials();
+    userId = staff.user_id;
+  }
 
   const { data: userResult, error: userError } =
-    await service.auth.admin.getUserById(registration.claimed_by);
+    await service.auth.admin.getUserById(userId);
   const email = userResult.user?.email;
   if (
     userError ||

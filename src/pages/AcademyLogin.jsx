@@ -193,7 +193,7 @@ export default function AcademyLogin() {
           ) : (
             <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
               <label className="label">
-                Verified email or registration number
+                Email, student number, or staff ID
                 <input
                   className="field"
                   type="text"
@@ -204,7 +204,7 @@ export default function AcademyLogin() {
                   required
                 />
                 <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">
-                  Use the email address you confirmed, or your Academy number.
+                  Students use their ATE number; staff use the ID issued by the superadmin.
                 </span>
               </label>
               <span className="label">

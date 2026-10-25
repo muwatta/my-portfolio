@@ -135,7 +135,7 @@ export default function AcademyProgress() {
           },
           {
             label: "Current week",
-            value: `${progress?.currentWeek} / ${progress?.activeCourse?.duration_weeks ?? 11}`,
+            value: `${progress?.currentWeek} / ${progress?.activeCourse?.duration_weeks ?? 12}`,
           },
         ].map((item) => (
           <div

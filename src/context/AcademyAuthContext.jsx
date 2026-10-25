@@ -223,7 +223,7 @@ export function AcademyAuthProvider({ children }) {
     }
 
     const normalizedIdentifier = String(identifier ?? "").trim();
-    if (/^ATE-\d{2}-\d{3}$/i.test(normalizedIdentifier)) {
+    if (/^ATE-(?:\d{2}-\d{3}|S-\d{6})$/i.test(normalizedIdentifier)) {
       const { data, error } = await supabase.functions.invoke(
         "academy-registration-login",
         {

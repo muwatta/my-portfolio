@@ -23,7 +23,7 @@ import {
 const COURSE_PREVIEWS = [
   {
     title: "Python for Young Innovators",
-    subtitle: "Python · 11 weeks",
+    subtitle: "Python · 12 weeks",
     slug: "python-for-ai-machine-learning",
   },
   {

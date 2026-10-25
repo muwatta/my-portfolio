@@ -4,6 +4,7 @@ import CppEditor from "../components/academy/CppEditor";
 import PythonEditor from "../components/academy/PythonEditor";
 import TerminalEditor from "../components/academy/TerminalEditor";
 import { separateTerminalInstructions } from "../lib/academyTerminalContent";
+import AcademyTerminal from "../pages/AcademyTerminal";
 
 describe("terminal lesson instructions", () => {
   it("separates TODO comments from editable source without changing other lines", () => {
@@ -91,5 +92,50 @@ describe("terminal lesson instructions", () => {
     const prompt = screen.getByText("List the files and read the notes.");
     expect(prompt.closest(".select-none")).toBeInTheDocument();
     expect(fireEvent.copy(prompt)).toBe(false);
+  });
+
+  it("guides standalone terminal practice with selectable topics and runnable examples", () => {
+    render(<AcademyTerminal />);
+
+    expect(
+      screen.getByRole("heading", { name: "Command-line practice" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/does not change lesson progress or award points/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /find your way around/i }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /search and summarize/i }),
+    );
+    const example = screen.getByRole("button", {
+      name: "grep practice notes.txt",
+    });
+    fireEvent.click(example);
+
+    expect(
+      screen.getByRole("textbox", { name: "Terminal command" }),
+    ).toHaveValue("grep practice notes.txt");
+    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
+    expect(screen.getByText("3: Try searching for the word practice.")).toBeInTheDocument();
+  });
+
+  it("restores the sandbox and uses a mobile-friendly command form", () => {
+    render(<AcademyTerminal />);
+    const command = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(command, { target: { value: "touch draft.txt" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
+    fireEvent.change(command, { target: { value: "ls" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
+    expect(screen.getByText("draft.txt")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(screen.queryByText("draft.txt")).not.toBeInTheDocument();
+    fireEvent.change(command, { target: { value: "ls" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
+    expect(screen.getByText("notes.txt")).toBeInTheDocument();
+    expect(command.closest("form")).toHaveClass("flex-col", "sm:flex-row");
   });
 });

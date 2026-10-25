@@ -7,7 +7,12 @@ import TerminalFrame from "./TerminalFrame";
 const BANNER =
   "Type help to see the commands. Everything here stays in this browser tab.";
 
-export default function TerminalEditor({ starterScript = "" }) {
+export default function TerminalEditor({
+  starterScript = "",
+  starterFiles,
+  commandSuggestions = [],
+  expanded = false,
+}) {
   const {
     code: scriptCode,
     instructions,
@@ -20,15 +25,21 @@ export default function TerminalEditor({ starterScript = "" }) {
       const match = line.match(/^#\s*(\S+)\s*(.*)$/);
       if (match) files[`/${match[1]}`] = match[2];
     }
-    if (Object.keys(files).length === 0) files["/notes.txt"] = "hello\nsecond line\n";
+    if (Object.keys(files).length === 0) {
+      Object.assign(
+        files,
+        starterFiles ?? { "/notes.txt": "hello\nsecond line\n" },
+      );
+    }
     return files;
-  }, [scriptCode]);
+  }, [scriptCode, starterFiles]);
 
   const terminal = useMemo(() => createTerminal(initialFiles), [initialFiles]);
   const [lines, setLines] = useState([]);
   const [input, setInput] = useState("");
   const [commandHistory, setCommandHistory] = useState([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
+  const [workingDirectory, setWorkingDirectory] = useState("/");
   const outputRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -41,6 +52,7 @@ export default function TerminalEditor({ starterScript = "" }) {
     setLines([{ kind: "system", text: BANNER }]);
     setCommandHistory([]);
     setHistoryIndex(-1);
+    setWorkingDirectory("/");
   }, [terminal, initialFiles]);
 
   useEffect(() => {
@@ -63,6 +75,7 @@ export default function TerminalEditor({ starterScript = "" }) {
     setHistoryIndex(-1);
     setInput("");
     refresh();
+    setWorkingDirectory(terminal.cwd());
     inputRef.current?.focus();
   }
 
@@ -98,12 +111,36 @@ export default function TerminalEditor({ starterScript = "" }) {
           </ul>
         </ProtectedContent>
       )}
+      {commandSuggestions.length > 0 && (
+        <div className="border-b border-slate-800 bg-slate-900/70 px-3 py-3 sm:px-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-semibold text-slate-400">
+              Try a command
+            </span>
+            {commandSuggestions.map((command) => (
+              <button
+                key={command}
+                type="button"
+                onClick={() => {
+                  setInput(command);
+                  inputRef.current?.focus();
+                }}
+                className="min-h-9 rounded-lg border border-emerald-900 bg-emerald-950/70 px-2.5 font-mono text-xs font-semibold text-emerald-200 transition hover:border-emerald-500 hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                {command}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div
         ref={outputRef}
         role="log"
         aria-label="Terminal output"
         aria-live="polite"
-        className="max-h-80 min-h-48 overflow-auto p-4 font-mono text-sm leading-6"
+        className={`overflow-auto p-4 font-mono text-sm leading-6 ${
+          expanded ? "max-h-[28rem] min-h-72 sm:min-h-96" : "max-h-80 min-h-48"
+        }`}
       >
         {lines.map((line, index) => (
           <p
@@ -123,38 +160,49 @@ export default function TerminalEditor({ starterScript = "" }) {
 
       <form
         onSubmit={submit}
-        className="flex items-center gap-2 border-t border-slate-800 px-4 py-3"
+        className="flex flex-col gap-3 border-t border-slate-800 px-3 py-3 sm:flex-row sm:items-center sm:px-4"
       >
-        <label htmlFor="terminal-input" className="font-mono text-sm text-emerald-300">
-          $
-        </label>
-        <input
-          id="terminal-input"
-          ref={inputRef}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={onKeyDown}
-          spellCheck="false"
-          autoComplete="off"
-          placeholder="ls"
-          aria-label="Terminal command"
-          className="min-h-11 flex-1 bg-transparent font-mono text-sm text-slate-100 outline-none placeholder:text-slate-600"
-        />
-        <button type="submit" className="button-primary">
-          Run
-        </button>
-        <button
-          type="button"
-          className="button-secondary border-slate-700 text-slate-200"
-          onClick={() => {
-            terminal.reset(initialFiles);
-            setLines([{ kind: "system", text: BANNER }]);
-            setCommandHistory([]);
-            setHistoryIndex(-1);
-          }}
-        >
-          Reset
-        </button>
+        <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/30 sm:flex-1">
+          <label
+            htmlFor="terminal-input"
+            className="min-w-0 max-w-[42%] shrink-0 truncate font-mono text-xs font-semibold text-emerald-300 sm:max-w-none"
+            title={`student@academy:${workingDirectory}`}
+          >
+            student@academy:{workingDirectory}$
+          </label>
+          <input
+            id="terminal-input"
+            ref={inputRef}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={onKeyDown}
+            spellCheck="false"
+            autoComplete="off"
+            placeholder="try ls"
+            aria-label="Terminal command"
+            className="min-h-12 min-w-0 flex-1 bg-transparent font-mono text-sm text-slate-100 outline-none placeholder:text-slate-500"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <button type="submit" className="button-primary min-h-11 w-full sm:w-auto">
+            Run command
+          </button>
+          <button
+            type="button"
+            className="button-secondary min-h-11 w-full border-slate-700 text-slate-200 sm:w-auto"
+            onClick={() => {
+              terminal.reset(initialFiles);
+              setLines([{ kind: "system", text: BANNER }]);
+              setCommandHistory([]);
+              setHistoryIndex(-1);
+              setInput("");
+              setWorkingDirectory("/");
+              inputRef.current?.focus();
+            }}
+          >
+            Start over
+          </button>
+        </div>
       </form>
     </TerminalFrame>
   );
