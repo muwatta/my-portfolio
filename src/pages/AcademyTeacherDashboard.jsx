@@ -15,6 +15,7 @@ import AnnouncementComposer from "../components/academy/AnnouncementComposer";
 import Gradebook from "../components/academy/Gradebook";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import RefreshControl from "../components/academy/RefreshControl";
+import AcademyLeaderboardAudit from "../components/academy/AcademyLeaderboardAudit";
 
 const TABS = [
   { id: "today", label: "Today" },
@@ -85,14 +86,23 @@ export default function AcademyTeacherDashboard() {
                 classes moving forward.
               </p>
             </div>
-            <Link
-              to="/academy/admin/submissions"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:w-auto"
-            >
-              <FiInbox aria-hidden="true" />
-              Open grading inbox
-              <FiArrowUpRight aria-hidden="true" />
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/academy/teacher/leaderboard"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-cyan-100/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100 sm:w-auto"
+              >
+                Leaderboard audit
+                <FiArrowUpRight aria-hidden="true" />
+              </Link>
+              <Link
+                to="/academy/admin/submissions"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:w-auto"
+              >
+                <FiInbox aria-hidden="true" />
+                Open grading inbox
+                <FiArrowUpRight aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </div>
       </header>
@@ -109,6 +119,8 @@ export default function AcademyTeacherDashboard() {
         <Stat label="Topics" value={totals.lessons} Icon={FiActivity} detail="Across your courses" />
         <Stat label="Submissions" value={totals.submissions} Icon={FiFileText} detail="Student work submitted" />
       </dl>
+
+      <AcademyLeaderboardAudit />
 
       <nav
         aria-label="Teacher dashboard sections"

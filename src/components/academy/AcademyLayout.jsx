@@ -29,11 +29,13 @@ const TEACHER_LINKS = [
   { label: "Analytics", to: "/academy/teacher/analytics" },
   { label: "Classes", to: "/academy/teacher/classes" },
   { label: "Assignments", to: "/academy/teacher/assignments" },
+  { label: "Leaderboard audit", to: "/academy/teacher/leaderboard" },
 ];
 
 const GRADER_LINKS = [
   { label: "Student dashboard", to: "/academy/dashboard" },
   { label: "Grading inbox", to: "/academy/grading" },
+  { label: "Capstone projects", to: "/academy/grading/capstones" },
 ];
 
 const ADMIN_LINKS = [
@@ -45,6 +47,7 @@ const ADMIN_LINKS = [
   { label: "Messages", to: "/academy/admin/messages" },
   { label: "Classes", to: "/academy/admin/schedule" },
   { label: "Submissions", to: "/academy/admin/submissions" },
+  { label: "Final projects", to: "/academy/admin/capstones" },
   { label: "Analytics", to: "/academy/admin/analytics" },
   { label: "Leaderboard", to: "/academy/admin/leaderboard" },
   { label: "Settings", to: "/academy/admin/settings" },
@@ -53,6 +56,7 @@ const ADMIN_LINKS = [
 const SCHOOL_ADMIN_LINKS = [
   { label: "School dashboard", to: "/academy/school-admin" },
   { label: "Learning space", to: "/academy/dashboard" },
+  { label: "Leaderboard audit", to: "/academy/school-admin/leaderboard" },
   { label: "Messages", to: "/academy/school-admin/messages" },
 ];
 

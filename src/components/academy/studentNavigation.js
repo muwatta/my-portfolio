@@ -51,6 +51,18 @@ export const STUDENT_NAVIGATION = [
     quickAccess: true,
   },
   {
+    label: "Final projects",
+    to: "/academy/capstone",
+    icon: FiAward,
+    quickAccess: false,
+  },
+  {
+    label: "Certificates",
+    to: "/academy/certificates",
+    icon: FiAward,
+    quickAccess: false,
+  },
+  {
     label: "Messages",
     to: "/academy/messages",
     icon: FiMessageCircle,

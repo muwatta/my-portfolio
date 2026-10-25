@@ -14,6 +14,7 @@ import {
 import { getAcademyAdminOverview } from "../lib/academy";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import RefreshControl from "../components/academy/RefreshControl";
+import AcademyLeaderboardAudit from "../components/academy/AcademyLeaderboardAudit";
 import {
   Skeleton,
   SkeletonPanel,
@@ -237,11 +238,13 @@ export default function AcademyAdminDashboard() {
                 ))}
             </div>
           </section>
+          <AcademyLeaderboardAudit />
           <section aria-label="Admin shortcuts" className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             {[
               { label: "Course content", to: "/academy/admin/content", Icon: FiBookOpen },
               { label: "Manage students", to: "/academy/admin/students", Icon: FiUsers },
               { label: "Review submissions", to: "/academy/admin/submissions", Icon: FiInbox },
+              { label: "Grade final projects", to: "/academy/admin/capstones", Icon: FiAward },
               { label: "Manage access", to: "/academy/admin/access", Icon: FiShield },
             ].map(({ label, to, Icon }) => (
               <Link

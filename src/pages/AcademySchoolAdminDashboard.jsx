@@ -16,6 +16,7 @@ import {
 } from "../lib/academy";
 import { friendlyError } from "../lib/utils";
 import AcademyStudentSignupRequests from "../components/academy/AcademyStudentSignupRequests";
+import AcademyLeaderboardAudit from "../components/academy/AcademyLeaderboardAudit";
 
 const formatActivity = (value) => {
   if (!value) return "No activity recorded";
@@ -213,6 +214,7 @@ export default function AcademySchoolAdminDashboard() {
         </div>
       </header>
 
+        <AcademyLeaderboardAudit />
         {message && (
           <p role="status" className="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-950">
             {message}

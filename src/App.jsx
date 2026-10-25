@@ -63,6 +63,11 @@ const AcademyPractice = lazy(() => import("./pages/AcademyPractice"));
 const AcademyTerminal = lazy(() => import("./pages/AcademyTerminal"));
 const AcademyAssignments = lazy(() => import("./pages/AcademyAssignments"));
 const AcademyAssignment = lazy(() => import("./pages/AcademyAssignment"));
+const AcademyCapstone = lazy(() => import("./pages/AcademyCapstone"));
+const AcademyCertificates = lazy(() => import("./pages/AcademyCertificates"));
+const AcademyAdminCapstones = lazy(
+  () => import("./pages/AcademyAdminCapstones"),
+);
 const AcademyProgress = lazy(() => import("./pages/AcademyProgress"));
 const AcademyLeaderboard = lazy(() => import("./pages/AcademyLeaderboard"));
 const AcademyNotifications = lazy(() => import("./pages/AcademyNotifications"));
@@ -326,6 +331,14 @@ function AppShell() {
                               element={<AcademyAssignment />}
                             />
                             <Route
+                              path="/academy/capstone"
+                              element={<AcademyCapstone />}
+                            />
+                            <Route
+                              path="/academy/certificates"
+                              element={<AcademyCertificates />}
+                            />
+                            <Route
                               path="/academy/progress"
                               element={<AcademyProgress />}
                             />
@@ -379,6 +392,10 @@ function AppShell() {
                                 path="/academy/school-admin/messages"
                                 element={<AcademyDirectMessages />}
                               />
+                              <Route
+                                path="/academy/school-admin/leaderboard"
+                                element={<AcademyLeaderboard />}
+                              />
                             </Route>
                           </Route>
                         </Route>
@@ -409,6 +426,10 @@ function AppShell() {
                               element={<AcademyTeacherAnalytics />}
                             />
                             <Route
+                              path="/academy/teacher/leaderboard"
+                              element={<AcademyLeaderboard />}
+                            />
+                            <Route
                               path="/academy/teacher/classes"
                               element={<AcademyTeacherClasses />}
                             />
@@ -423,6 +444,10 @@ function AppShell() {
                             <Route
                               path="/academy/grading"
                               element={<AcademyTeacherSubmissions />}
+                            />
+                            <Route
+                              path="/academy/grading/capstones"
+                              element={<AcademyAdminCapstones />}
                             />
                             <Route
                               path="/academy/teacher/submissions"
@@ -519,6 +544,10 @@ function AppShell() {
                             <Route
                               path="/academy/admin/submissions/:submissionId"
                               element={<AcademyTeacherSubmissions />}
+                            />
+                            <Route
+                              path="/academy/admin/capstones"
+                              element={<AcademyAdminCapstones />}
                             />
                             <Route
                               path="/academy/admin/exams"

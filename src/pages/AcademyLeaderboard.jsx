@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  getAcademyWeeklyLeaderboardAudit,
   getAcademyWeeklyLeaderboard,
   invalidateAcademyCache,
 } from "../lib/academy";
@@ -10,6 +11,15 @@ import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import { supabase } from "../lib/supabase";
 import { fetchWithOfflineFallback } from "../lib/academyOffline";
 import { OFFLINE_STORES } from "../lib/offlineStore";
+
+function formatLearningTime(seconds = 0) {
+  const totalMinutes = Math.floor(Number(seconds || 0) / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours && minutes) return `${hours}h ${minutes}m`;
+  if (hours) return `${hours}h`;
+  return `${minutes}m`;
+}
 
 const PODIUM_STYLES = {
   1: {
@@ -36,8 +46,8 @@ export default function AcademyLeaderboard() {
   const [rows, setRows] = useState([]);
   const [state, setState] = useState("loading");
   const [offline, setOffline] = useState(false);
-  const { user, isAdmin, isTeacher } = useAcademyAuth();
-  const isStaff = Boolean(isAdmin || isTeacher);
+  const { user, isAdmin, isTeacher, isSchoolAdmin } = useAcademyAuth();
+  const isStaff = Boolean(isAdmin || isTeacher || isSchoolAdmin);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -52,11 +62,14 @@ export default function AcademyLeaderboard() {
           return;
         }
         refreshInFlight = true;
-        invalidateAcademyCache("leaderboard:weekly");
+        invalidateAcademyCache("leaderboard:weekly", "leaderboard:audit");
         const result = await fetchWithOfflineFallback({
           userId: user?.id,
           store: OFFLINE_STORES.leaderboard,
-          fetcher: () => getAcademyWeeklyLeaderboard(user?.id),
+          fetcher: () =>
+            isStaff
+              ? getAcademyWeeklyLeaderboardAudit(user?.id)
+              : getAcademyWeeklyLeaderboard(user?.id),
         });
         refreshInFlight = false;
         if (!mounted) return;
@@ -69,7 +82,7 @@ export default function AcademyLeaderboard() {
                   (right.rank ?? Number.MAX_SAFE_INTEGER) ||
                 right.points - left.points,
             )
-            .slice(0, 10),
+            .slice(0, isStaff ? result.data?.length : 10),
         );
         setState(result.error ? "error" : result.configured ? "ready" : "unconfigured");
       }, delay);
@@ -95,7 +108,7 @@ export default function AcademyLeaderboard() {
       window.clearTimeout(refreshTimer);
       void supabase.removeChannel(channel);
     };
-  }, [user?.id]);
+  }, [isStaff, user?.id]);
   const currentUserRow = rows.find((row) => row.student_id === user?.id);
   const rankedRows = [...rows].sort(
     (left, right) =>
@@ -199,6 +212,74 @@ export default function AcademyLeaderboard() {
         </p>
       </section>
 
+      {isStaff && state === "ready" && rows.length > 0 && (
+        <section
+          aria-labelledby="leaderboard-audit-heading"
+          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="border-b border-slate-200 px-4 py-4 dark:border-slate-800 sm:px-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">
+                  Staff audit view
+                </p>
+                <h2 id="leaderboard-audit-heading" className="mt-1 text-lg font-bold">
+                  All students in your access scope
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                  Verified points for the active leaderboard period; learning
+                  time is the total server-recorded Academy activity.
+                </p>
+              </div>
+              {rows[0]?.period_starts_at && rows[0]?.period_ends_at && (
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {new Date(rows[0].period_starts_at).toLocaleDateString()} –{" "}
+                  {new Date(rows[0].period_ends_at).toLocaleDateString()}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/70 dark:text-slate-400">
+                <tr>
+                  <th scope="col" className="px-4 py-3">Rank</th>
+                  <th scope="col" className="px-4 py-3">Student</th>
+                  <th scope="col" className="px-4 py-3">Course</th>
+                  <th scope="col" className="px-4 py-3 text-right">Points</th>
+                  <th scope="col" className="px-4 py-3 text-right">Recorded time</th>
+                  <th scope="col" className="px-4 py-3">Last activity</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {rankedRows.map((row) => (
+                  <tr key={row.student_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                    <td className="px-4 py-3 font-bold tabular-nums">{row.rank}</td>
+                    <th scope="row" className="px-4 py-3 font-semibold">
+                      {row.display_name || "Student"}
+                    </th>
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                      {row.course_title || "Not enrolled"}
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold tabular-nums">
+                      {Number(row.points ?? 0)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {formatLearningTime(row.active_seconds)}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                      {row.last_active_at
+                        ? new Date(row.last_active_at).toLocaleString()
+                        : "No recorded activity"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {offline && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           Last synchronized leaderboard snapshot. New positions require a connection.
@@ -262,7 +343,7 @@ export default function AcademyLeaderboard() {
         </motion.section>
       )}
 
-      {state === "ready" && podium.length > 0 && (
+      {!isStaff && state === "ready" && podium.length > 0 && (
         <motion.section
           aria-labelledby="weekly-podium-heading"
           initial="hidden"
@@ -381,7 +462,7 @@ export default function AcademyLeaderboard() {
         </motion.section>
       )}
 
-      {state === "ready" && remainingRows.length > 0 && (
+      {!isStaff && state === "ready" && remainingRows.length > 0 && (
         <motion.section
           aria-labelledby="weekly-rankings-heading"
           initial={reduceMotion ? false : { opacity: 0, y: 10 }}

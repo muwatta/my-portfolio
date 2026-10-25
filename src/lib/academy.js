@@ -248,6 +248,78 @@ export async function getAcademyWeeklyLeaderboard(viewerId = "current") {
   );
 }
 
+export async function getAcademyWeeklyLeaderboardAudit(viewerId = "current") {
+  if (!supabase) return unavailable([]);
+  return withAcademyCache(
+    `leaderboard:audit:${viewerId}`,
+    30 * 1000,
+    async () => {
+      const { data, error } = await supabase.rpc(
+        "academy_weekly_leaderboard_audit",
+      );
+      return { data: data ?? [], error, configured: true };
+    },
+  );
+}
+
+export async function getAcademyCourseCapstoneState(courseId) {
+  if (!supabase) return unavailable(null);
+  if (!courseId) return { data: null, error: null, configured: true };
+  const { data, error } = await supabase.rpc("academy_course_capstone_state", {
+    p_course_id: courseId,
+  });
+  return { data, error, configured: true };
+}
+
+export async function submitAcademyCourseCapstone({
+  courseId,
+  projectTitle,
+  projectSummary,
+  artifactUrl,
+}) {
+  if (!supabase) return unavailable(null);
+  const { data, error } = await supabase.rpc("academy_submit_course_capstone", {
+    p_course_id: courseId,
+    p_project_title: projectTitle,
+    p_project_summary: projectSummary,
+    p_artifact_url: artifactUrl || null,
+  });
+  if (!error) invalidateAcademyCache("capstone:", "certificate:");
+  return { data, error, configured: true };
+}
+
+export async function getAcademyCourseCapstoneReviewQueue() {
+  if (!supabase) return unavailable([]);
+  const { data, error } = await supabase.rpc(
+    "academy_course_capstone_review_queue",
+  );
+  return { data: data ?? [], error, configured: true };
+}
+
+export async function gradeAcademyCourseCapstone({
+  submissionId,
+  score,
+  feedback,
+}) {
+  if (!supabase) return unavailable(null);
+  const { data, error } = await supabase.rpc(
+    "academy_grade_course_capstone",
+    {
+      p_submission_id: submissionId,
+      p_score: Number(score),
+      p_feedback: feedback || "",
+    },
+  );
+  if (!error) invalidateAcademyCache("capstone:", "certificate:");
+  return { data, error, configured: true };
+}
+
+export async function getAcademyMyCertificates() {
+  if (!supabase) return unavailable([]);
+  const { data, error } = await supabase.rpc("academy_my_certificates");
+  return { data: data ?? [], error, configured: true };
+}
+
 export async function getAcademyStudentWeeklyPoints(studentId) {
   if (!supabase) return unavailable([]);
   const { data, error } = await supabase.rpc("academy_student_weekly_points", {

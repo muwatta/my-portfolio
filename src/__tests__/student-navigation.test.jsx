@@ -16,6 +16,8 @@ describe("student navigation", () => {
       "/academy/terminal",
       "/academy/assignments",
       "/academy/progress",
+      "/academy/capstone",
+      "/academy/certificates",
       "/academy/messages",
       "/academy/notifications",
       "/academy/profile",
