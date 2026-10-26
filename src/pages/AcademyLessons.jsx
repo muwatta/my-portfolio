@@ -4,8 +4,10 @@ import {
   FiAward,
   FiBookOpen,
   FiCheckCircle,
+  FiFilter,
   FiLock,
   FiPlay,
+  FiSearch,
   FiTarget,
 } from "react-icons/fi";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
@@ -38,6 +40,8 @@ export default function AcademyLessons() {
   const [weeks, setWeeks] = useState([]);
   const [state, setState] = useState("loading");
   const [offline, setOffline] = useState(false);
+  const [lessonSearch, setLessonSearch] = useState("");
+  const [lessonStatusFilter, setLessonStatusFilter] = useState("all");
   const { user } = useAcademyAuth();
   const network = useNetworkStatus();
 
@@ -114,6 +118,35 @@ export default function AcademyLessons() {
     weeks.find((week) =>
       week.lessons.some((lesson) => lesson.status !== "completed"),
     )?.week_number ?? weeks[0]?.week_number;
+  const activeCourse = lessons[0]?.academy_weeks?.academy_courses;
+  const isPythonCourse =
+    activeCourse?.slug === "python-for-ai-machine-learning";
+  const normalizedSearch = lessonSearch.trim().toLocaleLowerCase();
+  const filteredWeeks = weeks
+    .map((week) => ({
+      ...week,
+      visibleLessons: week.lessons.filter((lesson) => {
+        const matchesStatus =
+          lessonStatusFilter === "all" ||
+          (lessonStatusFilter === "ready" &&
+            lesson.status !== "locked" &&
+            lesson.status !== "completed") ||
+          lesson.status === lessonStatusFilter;
+        const searchableText = [
+          lesson.title,
+          week.week_title,
+          ...(lesson.objectives ?? []),
+        ]
+          .join(" ")
+          .toLocaleLowerCase();
+        return matchesStatus && searchableText.includes(normalizedSearch);
+      }),
+    }))
+    .filter((week) => week.visibleLessons.length > 0);
+  const visibleLessonCount = filteredWeeks.reduce(
+    (sum, week) => sum + week.visibleLessons.length,
+    0,
+  );
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -122,17 +155,33 @@ export default function AcademyLessons() {
         <div className="relative">
           <p className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.15em] text-cyan-200">
             <FiAward aria-hidden="true" />
-            Your learning zone
+            {isPythonCourse ? "Python for AI and ML" : "Your learning zone"}
           </p>
           <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-            Learn, one win at a time
+            {isPythonCourse
+              ? "Build your Python skills, step by step"
+              : "Learn, one win at a time"}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-300 sm:text-base">
-            Follow your course week by week. Finish a lesson to unlock the next
-            step in your journey.
+            {isPythonCourse
+              ? "Work through practical weekly lessons, practise each concept, and track your progress toward the final project."
+              : "Follow your course week by week. Finish a lesson to unlock the next step in your journey."}
           </p>
           {state === "ready" && totalLessons > 0 && (
             <>
+              {isPythonCourse && (
+                <div className="mt-4 flex flex-wrap gap-2" aria-label="Course overview">
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200">
+                    {activeCourse.duration_weeks || weeks.length} weeks
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200">
+                    {totalLessons} practical lessons
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200">
+                    Learn · practise · build
+                  </span>
+                </div>
+              )}
               <div className="mt-5 max-w-xl rounded-2xl border border-white/10 bg-white/5 p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-white">
@@ -216,8 +265,56 @@ export default function AcademyLessons() {
         />
       )}
 
+      {state === "ready" && isPythonCourse && totalLessons > 0 && (
+        <section
+          aria-label="Find a Python lesson"
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <label className="block min-w-0 flex-1">
+              <span className="mb-2 block text-sm font-semibold">
+                Find a lesson or concept
+              </span>
+              <span className="relative block">
+                <FiSearch
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="search"
+                  value={lessonSearch}
+                  onChange={(event) => setLessonSearch(event.target.value)}
+                  placeholder="Try variables, loops, or data..."
+                  className="min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+              </span>
+            </label>
+            <label className="block sm:w-56">
+              <span className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <FiFilter aria-hidden="true" />
+                Lesson status
+              </span>
+              <select
+                value={lessonStatusFilter}
+                onChange={(event) => setLessonStatusFilter(event.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              >
+                <option value="all">All lessons</option>
+                <option value="ready">Ready to learn</option>
+                <option value="in-progress">In progress</option>
+                <option value="completed">Completed</option>
+                <option value="locked">Locked</option>
+              </select>
+            </label>
+          </div>
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+            Showing {visibleLessonCount} of {totalLessons} lessons
+          </p>
+        </section>
+      )}
+
       {state === "ready" &&
-        weeks.map((week) => {
+        filteredWeeks.map((week) => {
           const weekCompleted = week.lessons.filter(
             (lesson) => lesson.status === "completed",
           ).length;
@@ -264,7 +361,7 @@ export default function AcademyLessons() {
                 />
               </div>
               <div className="grid gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-5">
-                {week.lessons.map((lesson) => {
+                {week.visibleLessons.map((lesson) => {
                   const status =
                     LESSON_STATUS[lesson.status] ?? LESSON_STATUS.default;
                   const locked = lesson.status === "locked";
@@ -361,6 +458,28 @@ export default function AcademyLessons() {
             </details>
           );
         })}
+
+      {state === "ready" &&
+        isPythonCourse &&
+        totalLessons > 0 &&
+        visibleLessonCount === 0 && (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900">
+            <h2 className="font-bold">No lessons match those filters</h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              Try another search or show all lessons to find your next topic.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setLessonSearch("");
+                setLessonStatusFilter("all");
+              }}
+              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
     </div>
   );
 }
