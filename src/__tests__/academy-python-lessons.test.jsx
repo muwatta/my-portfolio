@@ -31,6 +31,8 @@ function pythonLesson({
   weekTitle = "Python foundations",
   status = "available",
   objectives = [],
+  courseSlug = "python-for-ai-machine-learning",
+  courseTitle = "Python for AI and Machine Learning",
 }) {
   return {
     id,
@@ -42,9 +44,9 @@ function pythonLesson({
       week_number: weekNumber,
       title: weekTitle,
       academy_courses: {
-        slug: "python-for-ai-machine-learning",
-        title: "Python for AI and Machine Learning",
-        duration_weeks: 12,
+        slug: courseSlug,
+        title: courseTitle,
+        duration_weeks: courseSlug === "python-for-ai-machine-learning" ? 12 : 16,
       },
     },
   };
@@ -149,5 +151,29 @@ describe("Python course lesson experience", () => {
     await waitFor(() =>
       expect(screen.getByText("Showing 4 of 4 lessons")).toBeInTheDocument(),
     );
+  });
+
+  it("keeps Python-specific filters off other course paths", async () => {
+    mocks.getLessons.mockResolvedValue({
+      data: [
+        pythonLesson({
+          id: "cpp-lesson-1",
+          title: "Microcontroller outputs",
+          courseSlug: "cpp-embedded-robotics",
+          courseTitle: "C++ for Embedded Robotics",
+        }),
+      ],
+      error: null,
+      configured: true,
+    });
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Learn, one win at a time" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("searchbox", { name: /find a lesson or concept/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Microcontroller outputs")).toBeInTheDocument();
   });
 });
