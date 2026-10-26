@@ -389,6 +389,56 @@ pre {
   @apply text-slate-500 dark:text-slate-400;
 }
 
+@media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #academy-certificates-print-area,
+  #academy-certificates-print-area * {
+    visibility: visible !important;
+  }
+
+  #academy-certificates-print-area {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 99999 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #090f29 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #academy-certificates-print-area .academy-certificates-screen-only {
+    display: none !important;
+  }
+
+  #academy-certificates-print-area .academy-certificates-grid {
+    display: block !important;
+  }
+
+  #academy-certificates-print-area .academy-certificate {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 180mm;
+    margin: 0 !important;
+    break-after: page;
+    border-width: 2px !important;
+  }
+
+  #academy-certificates-print-area .academy-certificate:last-child {
+    break-after: auto;
+  }
+}
+
 .button-primary {
   @apply min-h-11 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60;
 }
