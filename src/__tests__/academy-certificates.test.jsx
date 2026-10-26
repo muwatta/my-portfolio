@@ -45,6 +45,8 @@ describe("Academy certificates", () => {
     expect(screen.getByText("Python for AI and ML")).toBeInTheDocument();
     expect(screen.getByText("Final project score: 85/100")).toBeInTheDocument();
     expect(screen.getByText("ATE-2026-9F4C8D1B")).toBeInTheDocument();
+    expect(screen.getByText(/issued/i).parentElement.querySelector("time"))
+      .toHaveAttribute("dateTime", "2026-10-25T08:00:00.000Z");
     expect(screen.getByText("Abdullahi Oladipupo Musliudeen")).toBeInTheDocument();
     expect(
       screen.getByRole("img", { name: "Algorise Tech Explorers" }),

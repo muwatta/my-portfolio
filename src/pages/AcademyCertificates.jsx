@@ -179,7 +179,9 @@ export default function AcademyCertificates() {
                 <div className="mx-auto mt-6 flex max-w-2xl flex-col justify-center gap-2 rounded-xl bg-[#f1f8fc] px-4 py-3 text-xs text-slate-600 sm:flex-row sm:flex-wrap sm:gap-x-10">
                   <p>
                     <span className="font-semibold text-slate-800">Issued</span>{" "}
-                    {new Date(certificate.issued_at).toLocaleDateString()}
+                    <time dateTime={certificate.issued_at}>
+                      {new Date(certificate.issued_at).toLocaleDateString()}
+                    </time>
                   </p>
                   <p className="break-all">
                     <span className="font-semibold text-slate-800">
