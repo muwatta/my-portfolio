@@ -1,0 +1,31 @@
+create unique index if not exists academy_exercises_bank_question_idx
+  on public.academy_exercises (lesson_id, practice_question_number)
+  where practice_session_id is null;
+
+insert into public.academy_exercises (
+  lesson_id, title, instructions, starter_code, difficulty, expected_concepts, hints,
+  explanation, question_type, choices, correct_answer, attempt_limit, published, status,
+  practice_question_number, practice_session_id
+)
+select l.id, v.title, v.instructions, '', v.difficulty, v.expected_concepts, v.hints,
+  v.explanation, v.question_type, v.choices, v.correct_answer, 3, true, 'published', v.n, null
+from public.academy_lessons l
+join public.academy_weeks w on w.id = l.week_id
+join public.academy_courses c on c.id = w.course_id
+join (values
+    ('week-8-what-is-ai-and-machine-learning', 801, 'beginner', 'What a feature is', 'In machine learning, what is a feature?', array['feature'], array['It is known before the model answers.'], 'A feature is an input the model uses. The value it predicts is the target.', 'multiple_choice', '["an input used to make a prediction","the value being predicted","a trained model","a chart of the data"]'::jsonb, 'an input used to make a prediction'),
+    ('week-8-what-is-ai-and-machine-learning', 802, 'beginner', 'What the target is', 'In machine learning, what is the target?', array['target'], array['You compare the prediction with it.'], 'The target is the outcome; the model learns to predict it from the features.', 'multiple_choice', '["the value the model learns to predict","an input column","the list of features","the training time"]'::jsonb, 'the value the model learns to predict'),
+    ('week-8-what-is-ai-and-machine-learning', 803, 'beginner', 'Predicting a category', 'A model that predicts whether an email is spam or not spam is doing what?', array['classification'], array['It sorts things into groups.'], 'Predicting a category, such as spam or not spam, is classification.', 'multiple_choice', '["classification","regression","clustering","sorting"]'::jsonb, 'classification'),
+    ('week-8-what-is-ai-and-machine-learning', 804, 'beginner', 'What a model is', 'In machine learning, what is a model?', array['model'], array['Training produces it.'], 'Training produces a model, which captures a pattern learned from data.', 'multiple_choice', '["a pattern learned from data","a saved web page","a list of file names","a type of chart"]'::jsonb, 'a pattern learned from data'),
+    ('week-8-what-is-ai-and-machine-learning', 805, 'developing', 'Working out accuracy', 'A model gets 8 of 10 predictions right. What is its accuracy?', array['accuracy'], array['It is the share of correct answers.'], '8 correct out of 10 is 80 percent accuracy.', 'multiple_choice', '["80%","8%","10%","20%"]'::jsonb, '80%'),
+    ('week-8-what-is-ai-and-machine-learning', 806, 'developing', 'Why hold data back', 'Why keep a test set separate from the training data?', array['training', 'prediction'], array['The model should not have studied these rows.'], 'A test set shows how the model handles rows it did not learn from.', 'multiple_choice', '["to check performance on unseen data","to make training faster","to store the labels","to avoid using a model"]'::jsonb, 'to check performance on unseen data'),
+    ('week-8-what-is-ai-and-machine-learning', 807, 'developing', 'Good in training, poor in testing', 'A model scores very well on training data but poorly on test data. What is this called?', array['overfitting', 'training'], array['It memorized the training rows.'], 'Overfitting means the model learned the training rows too closely and fails on new data.', 'multiple_choice', '["overfitting","underfitting","accuracy","regression"]'::jsonb, 'overfitting'),
+    ('week-8-what-is-ai-and-machine-learning', 808, 'developing', 'A regression target', 'Which of these is a target for a regression model?', array['regression', 'target'], array['It is a number, not a category.'], 'Regression predicts a numeric value, such as a price. The others are categories.', 'multiple_choice', '["house price","cat or dog","spam or not spam","passed or failed"]'::jsonb, 'house price'),
+    ('week-8-what-is-ai-and-machine-learning', 809, 'challenge', 'Using the answer as input', 'You include the target as one of the features. What is the likely effect?', array['feature', 'target', 'overfitting'], array['It can see the answer it is meant to predict.'], 'Including the target leaks the answer, so performance looks unrealistically high.', 'multiple_choice', '["the model looks better than it is","the model becomes faster","the test set disappears","accuracy becomes zero"]'::jsonb, 'the model looks better than it is'),
+    ('week-8-what-is-ai-and-machine-learning', 810, 'challenge', 'Splitting 100 rows', 'You have 100 rows and keep 20% for testing. How many rows are in the test set?', array['training', 'prediction'], array['Find 20 percent of 100.'], '20 percent of 100 rows is 20 test rows; the other 80 are for training.', 'multiple_choice', '["20","80","100","2"]'::jsonb, '20'),
+    ('week-8-what-is-ai-and-machine-learning', 811, 'challenge', 'A lazy model''s accuracy', '95 rows are not spam and 5 are spam. A model always predicts not spam. What accuracy does it get?', array['accuracy'], array['It is right about every not-spam row.'], 'It is right on the 95 not-spam rows and wrong on the 5 spam rows, so accuracy is 95 percent.', 'multiple_choice', '["95%","5%","100%","50%"]'::jsonb, '95%'),
+    ('week-8-what-is-ai-and-machine-learning', 812, 'challenge', 'A limit of accuracy', 'Why can a high accuracy still be misleading?', array['accuracy', 'classification'], array['Think about a rare but important group.'], 'A model can be highly accurate overall while often missing a rare but important class.', 'multiple_choice', '["it can hide poor performance on rare classes","it always means the model is fair","it measures speed","it removes the need for a test set"]'::jsonb, 'it can hide poor performance on rare classes')
+) as v(lesson_slug, n, difficulty, title, instructions, expected_concepts, hints, explanation, question_type, choices, correct_answer)
+  on v.lesson_slug = l.slug
+where c.slug = 'python-for-ai-machine-learning'
+on conflict (lesson_id, practice_question_number) where practice_session_id is null do nothing;
