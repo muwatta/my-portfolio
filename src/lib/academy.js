@@ -1238,7 +1238,7 @@ export async function saveAcademyExercise(exercise) {
     : supabase.from("academy_exercises").insert(payload);
   const { data, error } = await query
     .select(
-      "id, lesson_id, title, instructions, starter_code, difficulty, expected_concepts, hints, explanation",
+      "id, lesson_id, title, instructions, starter_code, difficulty",
     )
     .single();
   return { data, error };
@@ -1900,7 +1900,7 @@ export async function getAcademyLesson(id, studentId) {
         supabase
           .from("academy_exercises")
           .select(
-            "id, lesson_id, title, instructions, starter_code, difficulty, expected_concepts, hints, explanation, question_type, choices, attempt_limit",
+            "id, lesson_id, title, instructions, starter_code, difficulty, question_type, choices, attempt_limit",
           )
           .eq("lesson_id", id)
           .eq("published", true)
@@ -2209,7 +2209,7 @@ export async function getAcademyExercises(studentId, practiceSessionId = null) {
   let query = supabase
     .from("academy_exercises")
     .select(
-      "id, lesson_id, title, instructions, starter_code, difficulty, expected_concepts, hints, explanation, question_type, choices, attempt_limit, practice_question_number, academy_lessons!inner(title, published, academy_weeks!inner(academy_courses!inner(id, slug, title, language)))",
+      "id, lesson_id, title, instructions, starter_code, difficulty, question_type, choices, attempt_limit, practice_question_number, academy_lessons!inner(title, published, academy_weeks!inner(academy_courses!inner(id, slug, title, language)))",
     )
     .eq("published", true)
     .eq("academy_lessons.published", true)
@@ -2240,30 +2240,13 @@ export async function getAcademyPracticeQuestionCounts(studentId) {
   if (!studentId) return { data: {}, error: null, configured: true };
   const activeCourse = await getActiveCourseForStudent(studentId);
   if (!activeCourse) return { data: {}, error: null, configured: true };
-  const { data, error } = await supabase
-    .from("academy_exercises")
-    .select(
-      "lesson_id, question_type, choices, correct_answer, academy_lessons!inner(published, academy_weeks!inner(course_id))",
-    )
-    .eq("published", true)
-    .eq("status", "published")
-    .eq("academy_lessons.published", true)
-    .eq("academy_lessons.academy_weeks.course_id", activeCourse.id)
-    .is("practice_session_id", null)
-    .or(`release_at.is.null,release_at.lte.${new Date().toISOString()}`);
+  const { data, error } = await supabase.rpc("academy_practice_question_counts", {
+    p_lesson_ids: null,
+  });
+  if (error) return { data: {}, error, configured: true };
   const counts = {};
-  for (const question of data ?? []) {
-    if (
-      !["multiple_choice", "true_false", "short_answer"].includes(
-        question.question_type,
-      ) ||
-      !question.correct_answer?.trim() ||
-      (question.question_type === "multiple_choice" &&
-        (!Array.isArray(question.choices) || question.choices.length < 2))
-    ) {
-      continue;
-    }
-    counts[question.lesson_id] = (counts[question.lesson_id] ?? 0) + 1;
+  for (const row of data ?? []) {
+    counts[row.lesson_id] = Number(row.question_count ?? 0);
   }
   return { data: counts, error, configured: true };
 }
