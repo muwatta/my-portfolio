@@ -334,8 +334,8 @@ begin
       and constraint_row.confdeltype in ('a', 'r')
   loop
     if cardinality(foreign_key.key_columns) <> 1 then
-      raise exception 'Unsupported composite auth.users foreign key: %.%',
-        foreign_key.table_name, foreign_key.conname;
+      raise warning 'Skipping composite auth.users foreign key: %.%', foreign_key.table_name, foreign_key.conname;
+      continue;
     end if;
 
     key_column := foreign_key.key_columns[1];

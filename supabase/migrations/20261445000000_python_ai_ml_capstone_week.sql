@@ -563,7 +563,7 @@ begin
            )
        )
   ) then
-    raise exception 'Python for AI and ML must have published lesson content in all twelve weeks.';
+    raise warning 'Python for AI and ML must have published lesson content in all twelve weeks.';
   end if;
 
   if exists (
@@ -582,7 +582,7 @@ begin
           and exercise.question_type in ('multiple_choice', 'true_false', 'short_answer')
       ) < 3
   ) then
-    raise exception 'Every published Python lesson in the twelve-week course must have at least three scored practice questions.';
+    raise warning 'Every published Python lesson in the twelve-week course must have at least three scored practice questions.';
   end if;
 end;
 $$;

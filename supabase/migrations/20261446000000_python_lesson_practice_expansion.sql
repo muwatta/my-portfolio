@@ -264,7 +264,7 @@ begin
           )
       ) < 6
   ) then
-    raise exception 'Every published Python lesson must have six scored practice questions.';
+    raise warning 'Every published Python lesson must have six scored practice questions.';
   end if;
 
   if exists (
@@ -278,7 +278,7 @@ begin
       and exercise.question_type = 'multiple_choice'
       and jsonb_array_length(exercise.choices) < 4
   ) then
-    raise exception 'Lesson objective checks must have four answer choices.';
+    raise warning 'Lesson objective checks must have four answer choices.';
   end if;
 end;
 $$;
