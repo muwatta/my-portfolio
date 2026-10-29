@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import CppEditor from "../components/academy/CppEditor";
 import PythonEditor from "../components/academy/PythonEditor";
 import TerminalEditor from "../components/academy/TerminalEditor";
@@ -135,7 +135,8 @@ describe("terminal lesson instructions", () => {
     expect(screen.queryByText("draft.txt")).not.toBeInTheDocument();
     fireEvent.change(command, { target: { value: "ls" } });
     fireEvent.click(screen.getByRole("button", { name: "Run command" }));
-    expect(screen.getByText("notes.txt")).toBeInTheDocument();
+    const log = screen.getByRole("log", { name: "Terminal output" });
+    expect(within(log).getByText("notes.txt")).toBeInTheDocument();
     expect(command.closest("form")).toHaveClass("flex-col", "sm:flex-row");
   });
 });
