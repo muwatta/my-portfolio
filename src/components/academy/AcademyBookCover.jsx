@@ -29,7 +29,7 @@ export default function AcademyBookCover({
       <div className="absolute -right-10 -top-12 h-40 w-40 rounded-full border-[24px] border-white/10" />
       <div className="absolute -bottom-16 -right-8 h-52 w-52 rounded-full border border-white/15" />
       <div className="relative flex w-full flex-col justify-between p-5 pl-7">
-        <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/70">
+        <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">
           <span>ATE · EBOOK</span>
           <FiBookOpen className="h-4 w-4" />
         </div>
@@ -42,7 +42,7 @@ export default function AcademyBookCover({
             {subtitle}
           </p>
         </div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/70">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
           Read · Learn · Build
         </p>
       </div>
