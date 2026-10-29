@@ -5,7 +5,7 @@ import { supabase } from "../../lib/supabase";
 import AcademyLoadingScreen from "./AcademyLoadingScreen";
 
 export default function AcademyGraderGuard() {
-  const { initializing, user } = useAcademyAuth();
+  const { isConfigured, initializing, user } = useAcademyAuth();
   const [allowed, setAllowed] = useState(null);
 
   useEffect(() => {
@@ -25,6 +25,7 @@ export default function AcademyGraderGuard() {
     };
   }, [initializing, user?.id]);
 
+  if (!isConfigured) return <Navigate to="/academy/login" replace />;
   if (initializing || allowed === null) {
     return <AcademyLoadingScreen title="Checking grading access" />;
   }

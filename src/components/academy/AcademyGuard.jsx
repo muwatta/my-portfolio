@@ -3,9 +3,10 @@ import { useAcademyAuth } from "../../hooks/useAcademyAuth";
 import AcademyLoadingScreen from "./AcademyLoadingScreen";
 
 export default function AcademyGuard() {
-  const { user, initializing } = useAcademyAuth();
+  const { isConfigured, user, initializing } = useAcademyAuth();
   const location = useLocation();
 
+  if (!isConfigured) return <Navigate to="/academy/login" replace />;
   if (initializing)
     return (
       <AcademyLoadingScreen
