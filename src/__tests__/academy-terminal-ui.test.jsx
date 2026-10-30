@@ -4,9 +4,6 @@ import CppEditor from "../components/academy/CppEditor";
 import PythonEditor from "../components/academy/PythonEditor";
 import TerminalEditor from "../components/academy/TerminalEditor";
 import { separateTerminalInstructions } from "../lib/academyTerminalContent";
-import AcademyCppTerminal from "../pages/AcademyCppTerminal";
-import AcademyPythonTerminal from "../pages/AcademyPythonTerminal";
-import AcademyTerminal from "../pages/AcademyTerminal";
 
 vi.mock("../lib/pythonTerminalRuntime", () => ({
   runPythonTerminal: vi.fn(async () => "hi\n"),
@@ -102,36 +99,8 @@ describe("terminal lesson instructions", () => {
     expect(fireEvent.copy(prompt)).toBe(false);
   });
 
-  it("guides standalone terminal practice with selectable topics and runnable examples", () => {
-    render(<AcademyTerminal />);
-
-    expect(
-      screen.getByRole("heading", { name: "Command-line practice" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/does not change lesson progress or award points/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /find your way around/i }),
-    ).toHaveAttribute("aria-pressed", "true");
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /search and summarize/i }),
-    );
-    const example = screen.getByRole("button", {
-      name: "grep practice notes.txt",
-    });
-    fireEvent.click(example);
-
-    expect(
-      screen.getByRole("textbox", { name: "Terminal command" }),
-    ).toHaveValue("grep practice notes.txt");
-    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
-    expect(screen.getByText("3: Try searching for the word practice.")).toBeInTheDocument();
-  });
-
   it("turns off mobile keyboard helpers on the command input", () => {
-    render(<AcademyTerminal />);
+    render(<TerminalEditor />);
     const command = screen.getByRole("textbox", { name: "Terminal command" });
 
     expect(command).toHaveAttribute("autocapitalize", "off");
@@ -141,7 +110,7 @@ describe("terminal lesson instructions", () => {
   });
 
   it("offers Python code chips alongside shell commands", () => {
-    render(<AcademyTerminal />);
+    render(<TerminalEditor commandSuggestions={["pwd", "python", 'print("Hello")']} />);
 
     expect(screen.getByRole("button", { name: "python" })).toBeInTheDocument();
     expect(
@@ -151,7 +120,7 @@ describe("terminal lesson instructions", () => {
   });
 
   it("runs a Python line typed outside Python mode", async () => {
-    render(<AcademyTerminal />);
+    render(<TerminalEditor />);
     const command = screen.getByRole("textbox", { name: "Terminal command" });
     fireEvent.change(command, { target: { value: "print('hi')" } });
     fireEvent.click(screen.getByRole("button", { name: "Run command" }));
@@ -159,39 +128,8 @@ describe("terminal lesson instructions", () => {
     expect(await screen.findByText("hi")).toBeInTheDocument();
   });
 
-  it("runs Python directly in its own dashboard without files", () => {
-    render(<AcademyPythonTerminal />);
-
-    expect(
-      screen.getByRole("region", { name: "Python practice terminal" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("textbox", { name: "Python code editor" }),
-    ).toHaveValue('print("Hello from Python!")');
-    expect(
-      screen.getByRole("button", { name: "Run Python" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "C++ Practice Terminal" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("keeps the C++ dashboard separate from the Python dashboard", () => {
-    render(<AcademyCppTerminal />);
-
-    expect(
-      screen.getByRole("region", { name: "C++ Practice Terminal" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("textbox", { name: "C++ code editor" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "Python practice terminal" }),
-    ).not.toBeInTheDocument();
-  });
-
   it("restores the sandbox and uses a mobile-friendly command form", () => {
-    render(<AcademyTerminal />);
+    render(<TerminalEditor />);
     const command = screen.getByRole("textbox", { name: "Terminal command" });
     fireEvent.change(command, { target: { value: "touch draft.txt" } });
     fireEvent.click(screen.getByRole("button", { name: "Run command" }));

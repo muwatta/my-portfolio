@@ -13,9 +13,6 @@ describe("student navigation", () => {
       "/academy/dashboard",
       "/academy/lessons",
       "/academy/practice",
-      "/academy/terminal",
-      "/academy/terminal/python",
-      "/academy/terminal/cpp",
       "/academy/assignments",
       "/academy/progress",
       "/academy/capstone",
@@ -30,20 +27,10 @@ describe("student navigation", () => {
     ]);
   });
 
-  it("gives the command, Python, and C++ labs separate dashboards", () => {
-    const labs = STUDENT_NAVIGATION.filter(({ to }) =>
-      to.startsWith("/academy/terminal"),
-    ).map(({ label, to }) => [label, to]);
-
-    expect(labs).toEqual([
-      ["Command line", "/academy/terminal"],
-      ["Python Terminal", "/academy/terminal/python"],
-      ["C++ Terminal", "/academy/terminal/cpp"],
-    ]);
-    expect(STUDENT_NAVIGATION.every(({ panel }) => panel === undefined)).toBe(
-      true,
+  it("does not add standalone terminal lab destinations", () => {
+    expect(STUDENT_NAVIGATION.some(({ to }) => to.startsWith("/academy/terminal"))).toBe(
+      false,
     );
-    expect(layout).not.toContain("AcademyTerminalDock");
   });
 
   it("does not expose projects to students", () => {
