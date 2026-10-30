@@ -60,6 +60,7 @@ const AcademyCourses = lazy(() => import("./pages/AcademyCourses"));
 const AcademyLessons = lazy(() => import("./pages/AcademyLessons"));
 const AcademyLesson = lazy(() => import("./pages/AcademyLesson"));
 const AcademyPractice = lazy(() => import("./pages/AcademyPractice"));
+const AcademyPythonTerminal = lazy(() => import("./pages/AcademyPythonTerminal"));
 const AcademyAssignments = lazy(() => import("./pages/AcademyAssignments"));
 const AcademyAssignment = lazy(() => import("./pages/AcademyAssignment"));
 const AcademyCapstone = lazy(() => import("./pages/AcademyCapstone"));
@@ -316,6 +317,10 @@ function AppShell() {
                             <Route
                               path="/academy/practice"
                               element={<AcademyPractice />}
+                            />
+                            <Route
+                              path="/academy/terminal/python"
+                              element={<AcademyPythonTerminal />}
                             />
                             <Route
                               path="/academy/assignments"

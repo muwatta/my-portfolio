@@ -4,6 +4,7 @@ import {
   FiBell,
   FiBookOpen,
   FiClipboard,
+  FiCode,
   FiFileText,
   FiHome,
   FiLayers,
@@ -31,6 +32,12 @@ export const STUDENT_NAVIGATION = [
     to: "/academy/practice",
     icon: FiTerminal,
     quickAccess: true,
+  },
+  {
+    label: "Python Terminal",
+    to: "/academy/terminal/python",
+    icon: FiCode,
+    quickAccess: false,
   },
   {
     label: "Assignments",

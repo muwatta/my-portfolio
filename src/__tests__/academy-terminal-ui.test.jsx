@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import CppEditor from "../components/academy/CppEditor";
 import PythonEditor from "../components/academy/PythonEditor";
 import TerminalEditor from "../components/academy/TerminalEditor";
 import { separateTerminalInstructions } from "../lib/academyTerminalContent";
+import AcademyPythonTerminal from "../pages/AcademyPythonTerminal";
 
 vi.mock("../lib/pythonTerminalRuntime", () => ({
   runPythonTerminal: vi.fn(async () => "hi\n"),
@@ -126,6 +128,24 @@ describe("terminal lesson instructions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run command" }));
 
     expect(await screen.findByText("hi")).toBeInTheDocument();
+  });
+
+  it("runs Python directly in its own practice terminal", () => {
+    render(
+      <MemoryRouter>
+        <AcademyPythonTerminal />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole("region", { name: "Python practice terminal" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Python code editor" }),
+    ).toHaveValue('print("Hello from Python!")');
+    expect(
+      screen.getByRole("button", { name: "Run Python" }),
+    ).toBeInTheDocument();
   });
 
   it("restores the sandbox and uses a mobile-friendly command form", () => {

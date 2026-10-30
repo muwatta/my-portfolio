@@ -13,6 +13,7 @@ describe("student navigation", () => {
       "/academy/dashboard",
       "/academy/lessons",
       "/academy/practice",
+      "/academy/terminal/python",
       "/academy/assignments",
       "/academy/progress",
       "/academy/capstone",
@@ -27,10 +28,18 @@ describe("student navigation", () => {
     ]);
   });
 
-  it("does not add standalone terminal lab destinations", () => {
-    expect(STUDENT_NAVIGATION.some(({ to }) => to.startsWith("/academy/terminal"))).toBe(
-      false,
+  it("keeps only the Python terminal practice in the nav", () => {
+    const labs = STUDENT_NAVIGATION.filter(({ to }) =>
+      to.startsWith("/academy/terminal"),
+    ).map(({ label, to }) => [label, to]);
+
+    expect(labs).toEqual([
+      ["Python Terminal", "/academy/terminal/python"],
+    ]);
+    expect(STUDENT_NAVIGATION.every(({ panel }) => panel === undefined)).toBe(
+      true,
     );
+    expect(layout).not.toContain("AcademyTerminalDock");
   });
 
   it("does not expose projects to students", () => {
