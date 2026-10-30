@@ -60,6 +60,7 @@ const AcademyCourses = lazy(() => import("./pages/AcademyCourses"));
 const AcademyLessons = lazy(() => import("./pages/AcademyLessons"));
 const AcademyLesson = lazy(() => import("./pages/AcademyLesson"));
 const AcademyPractice = lazy(() => import("./pages/AcademyPractice"));
+const AcademyCppTerminal = lazy(() => import("./pages/AcademyCppTerminal"));
 const AcademyPythonTerminal = lazy(() => import("./pages/AcademyPythonTerminal"));
 const AcademyAssignments = lazy(() => import("./pages/AcademyAssignments"));
 const AcademyAssignment = lazy(() => import("./pages/AcademyAssignment"));
