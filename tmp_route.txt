@@ -1,0 +1,12 @@
+                            <Route
+                              path="/academy/terminal/python"
+                              element={<AcademyPythonTerminal />}
+                            />
+                            <Route
+                              path="/academy/terminal/cpp"
+                              element={<lazy(() => import("./pages/AcademyCppTerminal")) />}
+                            />
+                            <Route
+                              path="/academy/assignments"
+                              element={<AcademyAssignments />}
+                            />

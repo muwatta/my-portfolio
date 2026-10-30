@@ -34,8 +34,8 @@ export const STUDENT_NAVIGATION = [
     quickAccess: true,
   },
   {
-    label: "Python Terminal",
-    to: "/academy/terminal/python",
+    label: "Cpp Terminal",
+    to: "/academy/terminal/cpp",
     icon: FiCode,
     quickAccess: false,
   },
