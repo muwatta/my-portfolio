@@ -1,6 +1,21 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { gradebookToCsv } from "../lib/academyTeacher";
+import { describe, expect, it, vi } from "vitest";
+import { gradebookToCsv, gradeAllSubmittedAssignments } from "../lib/academyTeacher";
+import {
+  getGradingQueue,
+  publishResult,
+  requestAiGradeSuggestion,
+  reviewSubmission,
+} from "../lib/academyGrading";
+
+vi.mock("../lib/academyGrading", () => ({
+  getGradingQueue: vi.fn(),
+  publishResult: vi.fn(),
+  requestAiGradeSuggestion: vi.fn(),
+  reviewSubmission: vi.fn(),
+}));
+
+vi.mock("../lib/supabase", () => ({ supabase: null }));
 
 const MIGRATIONS = "supabase/migrations";
 const allSql = readdirSync(MIGRATIONS)
@@ -206,5 +221,43 @@ describe("the teacher dashboard page replaced the placeholder", () => {
     expect(page).toMatch(/grid grid-cols-1 gap-3 min-\[420px\]:grid-cols-2 2xl:grid-cols-4/);
     expect(page).toMatch(/p-4 text-white shadow-xl sm:p-8/);
     expect(page).toMatch(/gap-5 2xl:flex-row 2xl:items-end/);
+  });
+});
+
+describe("grading every submitted assignment", () => {
+  const submissionId = "11111111-1111-4111-8111-111111111111";
+
+  it("grades the queued submission with the AI suggestion and publishes it", async () => {
+    getGradingQueue.mockResolvedValue({
+      data: [
+        {
+          id: submissionId,
+          academy_assignments: { points: 10 },
+        },
+      ],
+      error: null,
+    });
+    requestAiGradeSuggestion.mockResolvedValue({
+      data: { score: 8, feedback: "Solid work.", max_score: 10 },
+      error: null,
+    });
+    reviewSubmission.mockResolvedValue({ data: true, error: null });
+    publishResult.mockResolvedValue({ data: true, error: null });
+
+    const result = await gradeAllSubmittedAssignments();
+
+    expect(getGradingQueue).toHaveBeenCalledWith({});
+    expect(requestAiGradeSuggestion).toHaveBeenCalledWith(submissionId);
+    expect(reviewSubmission).toHaveBeenCalledWith({
+      submissionId,
+      score: 8,
+      feedback: "Solid work.",
+      rubricFeedback: null,
+    });
+    expect(publishResult).toHaveBeenCalledWith(submissionId);
+    expect(result).toEqual({
+      data: [{ submissionId, published: true }],
+      error: null,
+    });
   });
 });

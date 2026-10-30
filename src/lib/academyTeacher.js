@@ -1,4 +1,10 @@
 import { supabase } from "./supabase";
+import {
+  getGradingQueue,
+  publishResult,
+  requestAiGradeSuggestion,
+  reviewSubmission,
+} from "./academyGrading";
 
 const notConfigured = (data = null) => ({
   data,
@@ -21,6 +27,32 @@ export async function getTeacherDashboard() {
     error: null,
     configured: true,
   };
+}
+
+// Grade every submitted assignment that is still waiting on a teacher, then
+// publish the result so the student sees the feedback.
+export async function gradeAllSubmittedAssignments() {
+  const queue = await getGradingQueue({});
+  const submissions = queue.data ?? [];
+  const graded = [];
+
+  for (const submission of submissions) {
+    const suggestion = await requestAiGradeSuggestion(submission.id);
+    if (suggestion.error) throw suggestion.error;
+    const score = suggestion.data?.score ?? submission.academy_assignments?.points ?? null;
+    const feedback = suggestion.data?.feedback ?? null;
+    const review = await reviewSubmission({
+      submissionId: submission.id,
+      score,
+      feedback,
+      rubricFeedback: null,
+    });
+    if (review.error) throw review.error;
+    const published = await publishResult(submission.id);
+    graded.push({ submissionId: submission.id, published: !published.error });
+  }
+
+  return { data: graded, error: null };
 }
 
 // Announce to a whole course, a class, or one student. The database resolves
