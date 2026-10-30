@@ -13,8 +13,8 @@ set
   duration_weeks = excluded.duration_weeks,
   published = excluded.published;
 
-insert into public.academy_weeks (course_id, week_number, title)
-select c.id, weeks.week_number, weeks.title
+insert into public.academy_weeks (course_id, week_number, title, sort_order)
+select c.id, weeks.week_number, weeks.title, weeks.week_number
 from public.academy_courses c
 cross join (
   values
@@ -33,7 +33,8 @@ cross join (
 ) as weeks(week_number, title)
 where c.slug = 'python-for-ai-machine-learning'
 on conflict (course_id, week_number) do update
-set title = excluded.title;
+set title = excluded.title,
+    sort_order = excluded.sort_order;
 
 insert into public.academy_lessons (
   week_id,
@@ -42,7 +43,8 @@ insert into public.academy_lessons (
   lesson_number,
   objectives,
   content,
-  published
+  published,
+  sort_order
 )
 select
   w.id,
@@ -51,7 +53,8 @@ select
   lesson.lesson_number,
   lesson.objectives,
   lesson.content::jsonb,
-  true
+  true,
+  lesson.lesson_number
 from public.academy_weeks w
 join public.academy_courses c
   on c.id = w.course_id
@@ -103,10 +106,10 @@ where c.slug = 'python-for-ai-machine-learning'
 on conflict (week_id, lesson_number) do update
 set
   title = excluded.title,
-  slug = excluded.slug,
   objectives = excluded.objectives,
   content = excluded.content,
-  published = excluded.published;
+  published = excluded.published,
+  sort_order = excluded.sort_order;
 
 insert into public.academy_projects (course_id, title, description)
 select
