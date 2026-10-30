@@ -46,7 +46,7 @@ select
         and existing.created_by is not null
       order by existing.created_at
       limit 1),
-    public.academy_primary_admin_id()
+    public.academy_seed_author()
   ),
   seed.title,
   seed.instructions,
@@ -86,7 +86,8 @@ join public.academy_courses course on course.slug = 'python-for-ai-machine-learn
 join public.academy_weeks week
   on week.course_id = course.id
  and week.week_number = seed.week_number
-where not exists (
+where public.academy_seed_author() is not null
+  and not exists (
   select 1 from public.academy_assignments existing
   where existing.course_id = course.id
     and existing.title = seed.title

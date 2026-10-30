@@ -75,11 +75,11 @@ select
       "expected": "3000"
     }
   ]'::jsonb,
-  '[
-    "cin reads whitespace separated values, so cin >> a >> b; takes one per line.",
-    "endl ends the line, which is what the expected output ends with.",
-    "If a test fails, run that exact input yourself and compare what you printed."
-  ]'::jsonb,
+  array[
+    'cin reads whitespace separated values, so cin >> a >> b; takes one per line.',
+    'endl ends the line, which is what the expected output ends with.',
+    'If a test fails, run that exact input yourself and compare what you printed.'
+  ]::text[],
   (select id from auth.users limit 1),
   now(),
   now()
@@ -87,6 +87,7 @@ from public.academy_courses c
 join public.academy_weeks w on w.course_id = c.id and w.week_number = 2
 join public.academy_lessons l on l.week_id = w.id and l.lesson_number = 1
 where c.slug = 'cpp-embedded-robotics'
+  and exists (select 1 from auth.users)
   and not exists (
     select 1
     from public.academy_assignments a

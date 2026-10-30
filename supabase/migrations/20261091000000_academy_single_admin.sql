@@ -38,9 +38,14 @@ revoke execute on function public.academy_primary_admin_id() from public, anon, 
 delete from public.academy_admins
  where user_id <> public.academy_primary_admin_id();
 
--- Keep exactly one row, whatever happens.
+-- Keep exactly one row, whatever happens. On a fresh database the owner
+-- account has not been created yet, so skip the insert rather than fail the
+-- users foreign key; the later school-scoped migration re-asserts this safely.
 insert into public.academy_admins (user_id)
-values (public.academy_primary_admin_id())
+select public.academy_primary_admin_id()
+where exists (
+  select 1 from auth.users where id = public.academy_primary_admin_id()
+)
 on conflict (user_id) do nothing;
 
 create or replace function public.academy_set_user_admin(

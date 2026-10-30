@@ -14,6 +14,12 @@ declare
   owner_id uuid := '45501f33-911d-495b-a994-ba654683e521';
   sub_id uuid; cls_id uuid; ex_id uuid; q1 uuid; q2 uuid; st uuid;
 begin
+  -- On a fresh database the owner account (and therefore every row this
+  -- fixture hangs off it) does not exist yet. Skip cleanly instead of raising.
+  if not exists (select 1 from auth.users where id = owner_id) then
+    return;
+  end if;
+
   select id into sub_id from public.academy_subjects where slug = 'probe-subject';
   if sub_id is null then
     insert into public.academy_subjects (slug, name) values ('probe-subject', 'Probe Subject')
@@ -31,8 +37,10 @@ begin
    where p.role = 'student'
      and not exists (select 1 from public.academy_admins a where a.user_id = p.id)
    order by p.created_at limit 1;
-  insert into public.academy_class_members (class_id, student_id)
-  values (cls_id, st) on conflict do nothing;
+  if st is not null then
+    insert into public.academy_class_members (class_id, student_id)
+    values (cls_id, st) on conflict do nothing;
+  end if;
 
   if not exists (select 1 from public.academy_exam_questions
                  where prompt = 'Which keyword defines a function?') then

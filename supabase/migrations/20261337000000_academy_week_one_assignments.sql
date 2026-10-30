@@ -1,10 +1,6 @@
-do $$
-begin
-  if public.academy_seed_author() is null then
-    raise exception 'Cannot seed Week 1 assignments: no academy admin or user is available as an author.';
-  end if;
-end;
-$$;
+-- When no academy admin or user exists yet (a fresh database), there is no
+-- valid author for these rows. The inserts below are guarded on
+-- academy_seed_author() instead of raising, so replaying history stays clean.
 
 with assignment_seed (
   course_slug,
@@ -127,7 +123,8 @@ select
   true,
   3
 from week_one_lessons lesson
-where not exists (
+where public.academy_seed_author() is not null
+  and not exists (
   select 1
   from public.academy_assignments existing
   where existing.course_id = lesson.course_id
