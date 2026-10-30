@@ -330,7 +330,9 @@ export default function AcademyLayout({
 
       <div
         className={`mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 pb-24 sm:px-6 lg:flex-row lg:pb-6 ${
-          workspace === "admin" ? "lg:gap-5" : "lg:gap-6"
+          workspace === "admin"
+            ? "lg:gap-5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:w-full"
+            : "lg:gap-6"
         }`}
       >
         <nav
