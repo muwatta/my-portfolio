@@ -13,7 +13,7 @@ as $$
     and (
       exists (
         select 1 from public.academy_exercise_attempts a
-        where a.exercise_id = e.id and a.student_id = auth.uid() and a.is_correct
+        where a.exercise_id = e.id and a.student_id = auth.uid() and a.passed > 0
       )
       or (
         select count(*) from public.academy_exercise_attempts a

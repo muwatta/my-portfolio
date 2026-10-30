@@ -377,6 +377,8 @@ cross join (
       )
     )
 ) as lesson(lesson_number, title, slug, objectives, content)
+where course.slug = 'python-for-ai-machine-learning'
+  and week.week_number = 12
 on conflict (week_id, lesson_number) do update
 set title = excluded.title,
     slug = excluded.slug,

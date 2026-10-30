@@ -10,16 +10,19 @@ select lives_ok(
 select throws_ok(
   $$select correct_answer from public.academy_exercises limit 1$$,
   '42501',
+  null,
   'answer key not readable by browser'
 );
 select throws_ok(
   $$select explanation from public.academy_exercises limit 1$$,
   '42501',
+  null,
   'explanation not readable by browser'
 );
 select throws_ok(
   $$select * from public.academy_exercises limit 1$$,
   '42501',
+  null,
   'select star not readable by browser'
 );
 
@@ -27,6 +30,7 @@ set local role anon;
 select throws_ok(
   $$select id from public.academy_exercises limit 1$$,
   '42501',
+  null,
   'anon not readable'
 );
 
