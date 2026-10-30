@@ -323,6 +323,10 @@ function AppShell() {
                               element={<AcademyPythonTerminal />}
                             />
                             <Route
+                              path="/academy/terminal/cpp"
+                              element={<AcademyCppTerminal />}
+                            />
+                            <Route
                               path="/academy/assignments"
                               element={<AcademyAssignments />}
                             />
