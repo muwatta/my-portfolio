@@ -5,6 +5,7 @@ import {
   requestAcademyAiFeedback,
 } from "../lib/academy";
 import GradingInbox from "../components/academy/GradingInbox";
+import { gradeAllSubmittedAssignments } from "../lib/academyTeacher";
 import { friendlyError } from "../lib/utils";
 
 export default function AcademyTeacherSubmissions() {
@@ -12,6 +13,7 @@ export default function AcademyTeacherSubmissions() {
   const [state, setState] = useState("loading");
   const [notice, setNotice] = useState("");
   const [gradingId, setGradingId] = useState("");
+  const [gradingAll, setGradingAll] = useState(false);
   const [scores, setScores] = useState({});
 
   async function load() {
@@ -73,6 +75,26 @@ export default function AcademyTeacherSubmissions() {
     if (!error) await load();
   }
 
+  async function gradeAll() {
+    setGradingAll(true);
+    setNotice("");
+    try {
+      const result = await gradeAllSubmittedAssignments();
+      if (result.error) throw result.error;
+      const graded = result.data?.length ?? 0;
+      setNotice(
+        graded
+          ? `Graded ${graded} submitted assignment${graded === 1 ? "" : "s"} and published the feedback.`
+          : "Nothing was waiting to be graded.",
+      );
+      await load();
+    } catch (error) {
+      setNotice(`Bulk grading failed: ${friendlyError(error, "try again later.")}`);
+    } finally {
+      setGradingAll(false);
+    }
+  }
+
   function updateScore(id, field, value) {
     setScores((current) => ({
       ...current,
@@ -92,6 +114,14 @@ export default function AcademyTeacherSubmissions() {
           topic and student. A review is saved here and only published when you
           decide, so nothing reaches a student by accident.
         </p>
+        <button
+          className="button-primary mt-4 w-full whitespace-normal break-words leading-tight sm:w-auto"
+          type="button"
+          disabled={gradingAll || state !== "ready"}
+          onClick={gradeAll}
+        >
+          {gradingAll ? "Grading all..." : "Grade all submitted assignments"}
+        </button>
       </header>
 
       <GradingInbox />
