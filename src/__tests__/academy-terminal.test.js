@@ -99,7 +99,7 @@ describe("searching", () => {
 describe("it is a sandbox, not a shell", () => {
   it("has no access outside its own filesystem", () => {
     // Every one of these is a real command that would touch a student's machine.
-    for (const command of ["sudo", "chmod", "curl", "wget", "ssh", "python", "node", "eval", "exec"]) {
+    for (const command of ["sudo", "chmod", "curl", "wget", "ssh", "node", "eval", "exec"]) {
       expect(TERMINAL_COMMANDS).not.toContain(command);
       expect(run([command])).toContain("command not found");
     }
@@ -159,6 +159,166 @@ describe("quality of life", () => {
     const output = terminal.transcript().map((l) => l.text).join("\n");
     expect(output).toContain("notes.txt");
     expect(output).not.toContain("mess.txt");
+  });
+});
+
+describe("Python in the terminal", () => {
+  const make = (overrides = {}) => {
+    const calls = [];
+    const terminal = createTerminal(
+      { "/app.py": "print('from file')\n" },
+      {
+        runPython: async (code, { stdin } = {}) => {
+          calls.push({ code, stdin });
+          return "hi";
+        },
+        requestInput: () => "Ada",
+        pythonTimeoutMs: 25,
+        ...overrides,
+      },
+    );
+    const output = () =>
+      terminal
+        .transcript()
+        .filter((line) => line.kind === "output")
+        .map((line) => line.text)
+        .join("\n");
+    return { terminal, calls, output };
+  };
+
+  it("runs a bare Python line instead of saying command not found", async () => {
+    const { terminal, calls, output } = make();
+
+    await terminal.run("print('hi')");
+
+    expect(calls.map((call) => call.code)).toEqual(["print('hi')"]);
+    expect(output()).toContain("hi");
+    expect(output()).not.toContain("command not found");
+  });
+
+  it("treats a bare string or number as Python outside Python mode", async () => {
+    const { terminal, calls } = make();
+
+    await terminal.run("42");
+    await terminal.run("'hi'");
+
+    expect(calls.map((call) => call.code)).toEqual(["42", "'hi'"]);
+  });
+
+  it("keeps the student's quotes in error messages", async () => {
+    const { terminal, output } = make({
+      runPython: async () => {
+        throw new Error('NameError: name "Ada" is not defined');
+      },
+    });
+
+    await terminal.run('print("Ada")');
+
+    expect(output()).toContain('NameError: name "Ada" is not defined');
+    expect(output()).toContain('You typed: print("Ada")');
+  });
+
+  it("keeps a def block open until a blank line and runs it as one program", async () => {
+    const { terminal, calls } = make({
+      runPython: async (code) => {
+        calls.push({ code });
+        return code.includes("def greet") ? "" : "hi";
+      },
+    });
+
+    await terminal.run("def greet():");
+    expect(terminal.prompt()).toBe("...");
+    await terminal.run("    return 'hi'");
+    await terminal.run("");
+
+    expect(terminal.prompt()).toBe("$");
+    expect(calls[0].code).toBe("def greet():\n    return 'hi'");
+
+    await terminal.run("greet()");
+    expect(calls[1].code).toBe("greet()");
+  });
+
+  it("stops a program that never finishes", async () => {
+    let terminated = false;
+    const { terminal, output } = make({
+      runPython: () => new Promise(() => {}),
+      onPythonTimeout: () => {
+        terminated = true;
+      },
+    });
+
+    await terminal.run("while True: pass");
+
+    expect(terminated).toBe(true);
+    expect(output()).toMatch(/infinite loop|stopped/i);
+  });
+
+  it("enters and leaves Python mode", async () => {
+    const { terminal } = make();
+
+    await terminal.run("python");
+    expect(terminal.prompt()).toBe(">>>");
+
+    await terminal.run("x = 1");
+    await terminal.run("exit()");
+    expect(terminal.prompt()).toBe("$");
+  });
+
+  it("runs a file from the terminal's virtual filesystem", async () => {
+    const { terminal, calls } = make();
+
+    await terminal.run("python app.py");
+
+    expect(calls[0].code.trim()).toBe("print('from file')");
+  });
+
+  it("edits a file and then runs it end to end", async () => {
+    const { terminal, calls } = make({
+      editFile: () => "print('edited')",
+    });
+
+    await terminal.run("touch hello.py");
+    await terminal.run("edit hello.py");
+    await terminal.run("python hello.py");
+
+    expect(calls.at(-1).code).toBe("print('edited')");
+  });
+
+  it("drops a slow result after the terminal is reset", async () => {
+    let finish;
+    const { terminal, output } = make({
+      runPython: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    });
+
+    const pending = terminal.run("print('late')");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    terminal.reset({});
+    finish("late output");
+    await pending;
+
+    expect(output()).not.toContain("late output");
+  });
+
+  it("straightens curly quotes before running and echoes the original", async () => {
+    const { terminal, calls } = make();
+
+    await terminal.run("print(\u2018hi\u2019)");
+
+    expect(calls[0].code).toBe("print('hi')");
+    expect(
+      terminal.transcript().find((line) => line.kind === "input").text,
+    ).toBe("print(\u2018hi\u2019)");
+  });
+
+  it("passes prompted input to the program", async () => {
+    const { terminal, calls } = make();
+
+    await terminal.run("name = input()");
+
+    expect(calls[0].stdin).toBe("Ada");
   });
 });
 

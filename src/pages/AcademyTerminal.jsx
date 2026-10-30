@@ -7,15 +7,10 @@ import {
   FiTerminal,
 } from "react-icons/fi";
 import TerminalEditor from "../components/academy/TerminalEditor";
-
-const STARTER_FILES = {
-  "/notes.txt":
-    "Welcome to the Academy terminal.\nPractice commands safely here.\nTry searching for the word practice.\n",
-  "/projects/readme.txt":
-    "Project: build a helpful robot.\nStatus: planning\nOwner: learning team\n",
-  "/projects/todo.txt":
-    "1. Sketch the robot\n2. Choose sensors\n3. Test the movement\n",
-};
+import {
+  TERMINAL_CODE_SUGGESTIONS,
+  TERMINAL_STARTER_FILES,
+} from "../lib/terminalSamples";
 
 const PRACTICE_TOPICS = [
   {
@@ -78,6 +73,9 @@ const COMMAND_REFERENCE = [
   ["cd projects", "Move into a folder"],
   ["cd ..", "Go up one folder"],
   ["cat notes.txt", "Read a file"],
+  ["python", "Start a Python REPL"],
+  ['print("Hello")', "Run one line of Python"],
+  ["python app.py", "Run a Python file"],
   ["help", "See every available command"],
 ];
 
@@ -104,7 +102,9 @@ export default function AcademyTerminal() {
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-emerald-50/90 sm:text-base">
             Learn by trying real commands in a safe, pretend terminal. Choose a
-            short task, tap a suggested command, and see what happens.
+            short task, tap a suggested command, and see what happens. You can
+            also run Python right here with python, print("Hello"), or
+            python app.py.
           </p>
           <div className="mt-5 flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-5 text-emerald-50/80 sm:max-w-2xl sm:text-sm">
             <FiInfo aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-200" />
@@ -217,8 +217,11 @@ export default function AcademyTerminal() {
       </section>
 
       <TerminalEditor
-        starterFiles={STARTER_FILES}
-        commandSuggestions={activeTopic.commands}
+        starterFiles={TERMINAL_STARTER_FILES}
+        commandSuggestions={[
+          ...activeTopic.commands,
+          ...TERMINAL_CODE_SUGGESTIONS,
+        ]}
         expanded
       />
 

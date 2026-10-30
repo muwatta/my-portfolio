@@ -14,6 +14,7 @@ describe("student navigation", () => {
       "/academy/lessons",
       "/academy/practice",
       "/academy/terminal",
+      "/academy/terminal/cpp",
       "/academy/assignments",
       "/academy/progress",
       "/academy/capstone",
@@ -26,6 +27,16 @@ describe("student navigation", () => {
       "/academy/exams",
       "/academy/leaderboard",
     ]);
+  });
+
+  it("opens the command and C++ labs in a slide-over, not a new page", () => {
+    expect(
+      STUDENT_NAVIGATION.find(({ label }) => label === "Terminal"),
+    ).toMatchObject({ panel: "shell" });
+    expect(
+      STUDENT_NAVIGATION.find(({ label }) => label === "C++ Terminal"),
+    ).toMatchObject({ panel: "cpp" });
+    expect(layout).toContain("AcademyTerminalDock");
   });
 
   it("does not expose projects to students", () => {

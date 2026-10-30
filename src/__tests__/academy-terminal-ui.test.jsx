@@ -1,10 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import AcademyTerminalDock from "../components/academy/AcademyTerminalDock";
 import CppEditor from "../components/academy/CppEditor";
 import PythonEditor from "../components/academy/PythonEditor";
 import TerminalEditor from "../components/academy/TerminalEditor";
 import { separateTerminalInstructions } from "../lib/academyTerminalContent";
+import { runPythonTerminal } from "../lib/pythonTerminalRuntime";
 import AcademyTerminal from "../pages/AcademyTerminal";
+
+vi.mock("../lib/pythonTerminalRuntime", () => ({
+  runPythonTerminal: vi.fn(async () => "hi\n"),
+  resetPythonTerminalRuntime: vi.fn(),
+  terminatePythonTerminalRuntime: vi.fn(),
+}));
 
 describe("terminal lesson instructions", () => {
   it("separates TODO comments from editable source without changing other lines", () => {
@@ -120,6 +128,97 @@ describe("terminal lesson instructions", () => {
     ).toHaveValue("grep practice notes.txt");
     fireEvent.click(screen.getByRole("button", { name: "Run command" }));
     expect(screen.getByText("3: Try searching for the word practice.")).toBeInTheDocument();
+  });
+
+  it("turns off mobile keyboard helpers on the command input", () => {
+    render(<AcademyTerminal />);
+    const command = screen.getByRole("textbox", { name: "Terminal command" });
+
+    expect(command).toHaveAttribute("autocapitalize", "off");
+    expect(command).toHaveAttribute("autocorrect", "off");
+    expect(command).toHaveAttribute("spellcheck", "false");
+    expect(command).toHaveAttribute("autocomplete", "off");
+  });
+
+  it("offers Python code chips alongside shell commands", () => {
+    render(<AcademyTerminal />);
+
+    expect(screen.getByRole("button", { name: "python" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: 'print("Hello")' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "python app.py" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "pwd" })).toBeInTheDocument();
+  });
+
+  it("runs a Python line typed outside Python mode", async () => {
+    render(<AcademyTerminal />);
+    const command = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(command, { target: { value: "print('hi')" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
+
+    expect(await screen.findByText("hi")).toBeInTheDocument();
+  });
+
+  it("opens the terminal labs as a slide-over with a C++ tab", () => {
+    render(
+      <AcademyTerminalDock
+        open
+        mode="cpp"
+        onSelect={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: "Academy terminal" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "C++ Practice Terminal" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the command lab inside the same slide-over", () => {
+    render(
+      <AcademyTerminalDock
+        open
+        mode="shell"
+        onSelect={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByRole("region", { name: "Command-line practice terminal" }),
+    ).toBeInTheDocument();
+  });
+
+  it("creates, edits, and runs a file without leaving the terminal", async () => {
+    render(<TerminalEditor />);
+    const command = screen.getByRole("textbox", { name: "Terminal command" });
+
+    fireEvent.change(command, { target: { value: "touch app.py" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
+    fireEvent.change(command, { target: { value: "edit app.py" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
+
+    const editor = await screen.findByRole("textbox", {
+      name: "File contents",
+    });
+    fireEvent.change(editor, { target: { value: "print('edited')" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save file" }));
+    await screen.findByText(/Saved app\.py/);
+
+    fireEvent.change(command, { target: { value: "python app.py" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
+
+    await screen.findByText("hi");
+    expect(runPythonTerminal).toHaveBeenCalledWith(
+      "print('edited')",
+      expect.anything(),
+    );
   });
 
   it("restores the sandbox and uses a mobile-friendly command form", () => {

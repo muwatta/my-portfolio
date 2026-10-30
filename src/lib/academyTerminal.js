@@ -6,10 +6,47 @@
 // machine. That is the whole point: a student gets to practise a real prompt and
 // real commands without a server, and a sandbox escape is not a thing this file
 // can express.
+//
+// Python is the one exception to "only these commands exist". It is still safe:
+// the caller injects a runner (the same Pyodide worker the graded Python editor
+// uses) and the terminal only decides what to send it. Keeping the runner
+// injected is also what makes the Python behaviour testable without a browser.
 
 const MAX_HISTORY = 60;
 const MAX_OUTPUT = 20000;
 const MAX_LIST = 400;
+const DEFAULT_PYTHON_TIMEOUT = 5000;
+const MAX_BLOCK_LINES = 200;
+
+const PYTHON_KEYWORD =
+  /^(?:def|class|if|elif|else|for|while|try|except|finally|with|import|from|return|pass|break|continue|raise|assert|global|nonlocal|del|yield|async|await|lambda|True|False|None)\b/;
+const PYTHON_CALL =
+  /(?:^|\s)(?:print|input|len|range|str|int|float|list|dict|set|tuple|sum|max|min|abs|round|sorted|open|type|isinstance|enumerate|zip|map|filter|exit|quit)\s*\(/;
+const PYTHON_ASSIGN =
+  /^[A-Za-z_][\w.]*\s*(?:=|\+=|-=|\*=|\/=|%=|\/\/=|\*\*=)/;
+const PYTHON_GENERIC_CALL = /^[A-Za-z_][\w.]*\s*\(.*\)\s*$/;
+const PYTHON_EXPRESSION = /^[\d'"([{]/;
+
+export function normalizePythonQuotes(source) {
+  return String(source ?? "")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"');
+}
+
+export function looksLikePython(source) {
+  const line = String(source ?? "").trim();
+  if (!line) return false;
+  return (
+    PYTHON_KEYWORD.test(line) ||
+    PYTHON_CALL.test(line) ||
+    PYTHON_GENERIC_CALL.test(line) ||
+    PYTHON_ASSIGN.test(line) ||
+    (PYTHON_EXPRESSION.test(line) &&
+      (/[+\-*/%<>=()[\]{}]/.test(line) ||
+        /^['"]/.test(line) ||
+        /^\d/.test(line)))
+  );
+}
 
 function splitArgs(line) {
   // Deliberately simple quoting: enough for `grep "two words" file`, which is
@@ -59,7 +96,16 @@ function baseName(path) {
   return path === "/" ? "/" : path.slice(path.lastIndexOf("/") + 1);
 }
 
-export function createTerminal(initialFiles = {}) {
+export function createTerminal(initialFiles = {}, options = {}) {
+  const {
+    runPython,
+    requestInput,
+    editFile,
+    onPythonTimeout,
+    resetPython,
+    pythonTimeoutMs = DEFAULT_PYTHON_TIMEOUT,
+  } = options;
+
   // Two structures rather than one. `files` holds the contents of each file, and
   // `dirs` holds the directories. The first version stored a directory's child
   // names inside the directory's own key, which meant a new file was invisible
@@ -70,6 +116,15 @@ export function createTerminal(initialFiles = {}) {
   let cwd = "/";
   const history = [];
   const transcript = [];
+
+  // `shell` shows `$`. `python` is the >>> REPL and `block` is the ... prompt
+  // used while a def/for/if keeps going.
+  let mode = "shell";
+  let blockLines = [];
+  let blockOrigin = "shell";
+  // Bumped by reset() so a slow Python run or an open editor cannot write into
+  // the fresh transcript after the student starts over.
+  let generation = 0;
 
   const seed = (next) => {
     for (const [path, contents] of Object.entries(next ?? {})) {
@@ -87,6 +142,15 @@ export function createTerminal(initialFiles = {}) {
 
   function write(text) {
     transcript.push({ kind: "output", text: String(text) });
+  }
+
+  function remember(line) {
+    history.push(line);
+    if (history.length > MAX_HISTORY) history.shift();
+  }
+
+  function recordInput(text, promptMark) {
+    transcript.push({ kind: "input", text: String(text), prompt: promptMark });
   }
 
   const isDir = (path) => dirs.has(path);
@@ -120,6 +184,10 @@ export function createTerminal(initialFiles = {}) {
         write("");
         write('Arguments: use quotes for anything with a space, like grep "two words" notes.txt');
       },
+    },
+    python: {
+      summary: "start Python, or run python app.py",
+      run() {},
     },
     pwd: {
       summary: "print the current directory",
@@ -196,6 +264,31 @@ export function createTerminal(initialFiles = {}) {
           }
           if (!isFile(full)) files[full] = "";
         }
+      },
+    },
+    edit: {
+      summary: "edit a file, then run it with python",
+      async run(args) {
+        const name = args[0];
+        if (!name) {
+          write("edit: tell me which file, like edit app.py");
+          return;
+        }
+        const full = resolve(name);
+        if (isDir(full)) {
+          write(`edit: ${name}: is a directory`);
+          return;
+        }
+        if (typeof editFile !== "function") {
+          write("edit: this terminal cannot open an editor.");
+          return;
+        }
+        const expectedGeneration = generation;
+        const next = await editFile(name, isFile(full) ? files[full] : "");
+        if (expectedGeneration !== generation) return;
+        if (next === null || next === undefined) return;
+        files[full] = String(next);
+        write(`Saved ${name}. Run it with python ${name}.`);
       },
     },
     rm: {
@@ -331,21 +424,191 @@ export function createTerminal(initialFiles = {}) {
     },
   };
 
-  function run(line) {
-    const trimmed = String(line ?? "").trim();
+  function promptMark() {
+    if (mode === "block") return "...";
+    if (mode === "python") return ">>>";
+    return "$";
+  }
+
+  // `python -c "..."` keeps everything after -c. The outer quotes are only
+  // removed when they wrap the whole program; quotes inside are the student's
+  // Python and are never touched.
+  function extractPythonCommand(raw) {
+    const match = String(raw).match(/^python\s+-c\s+([\s\S]+)$/);
+    if (!match) return null;
+    let source = match[1].trim();
+    const first = source[0];
+    if (
+      (first === '"' || first === "'") &&
+      source.length > 1 &&
+      source.endsWith(first)
+    ) {
+      source = source.slice(1, -1);
+    }
+    return source;
+  }
+
+  async function collectInput(code) {
+    if (typeof requestInput !== "function") return "";
+    const calls = code.match(/\binput\s*\(/g) ?? [];
+    if (calls.length === 0) return "";
+    const values = [];
+    for (let index = 0; index < calls.length; index += 1) {
+      const value = await requestInput(`Program input ${index + 1}:`);
+      if (value === null || value === undefined) {
+        throw new Error("Input cancelled.");
+      }
+      values.push(String(value));
+    }
+    return values.join("\n");
+  }
+
+  function withTimeout(code, stdin) {
+    if (typeof runPython !== "function") {
+      return Promise.reject(
+        new Error("Python is not available in this terminal yet."),
+      );
+    }
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        onPythonTimeout?.();
+        const seconds = Math.max(1, Math.round(pythonTimeoutMs / 1000));
+        reject(
+          new Error(
+            `Execution stopped after ${seconds} seconds. Your program may have an infinite loop.`,
+          ),
+        );
+      }, pythonTimeoutMs);
+    });
+    return Promise.race([
+      Promise.resolve().then(() => runPython(code, { stdin })),
+      timeout,
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  async function runPythonSource(source, expectedGeneration = generation) {
+    // The transcript and errors show what the student typed. Only the copy sent
+    // to Python gets curly quotes straightened, because Android keyboards insert
+    // them and Python rejects them.
+    const original = String(source ?? "");
+    const code = normalizePythonQuotes(original);
+    try {
+      const stdin = await collectInput(code);
+      const output = await withTimeout(code, stdin);
+      if (expectedGeneration !== generation) return;
+      if (output !== undefined && output !== null && String(output).length > 0) {
+        write(String(output).slice(0, MAX_OUTPUT));
+      }
+    } catch (error) {
+      if (expectedGeneration !== generation) return;
+      write(String(error?.message || "Python execution failed."));
+      write(`You typed: ${original}`);
+    }
+  }
+
+  async function run(line) {
+    const raw = String(line ?? "");
+    const trimmed = raw.trim();
+    const expectedGeneration = generation;
+
+    if (mode === "block") {
+      recordInput(raw, "...");
+      if (!trimmed) {
+        const source = blockLines.join("\n");
+        blockLines = [];
+        mode = blockOrigin;
+        await runPythonSource(source, expectedGeneration);
+        return;
+      }
+      remember(trimmed);
+      if (blockLines.length >= MAX_BLOCK_LINES) {
+        write("That block is too long. End it with a blank line and try a shorter one.");
+        blockLines = [];
+        mode = blockOrigin;
+        return;
+      }
+      blockLines.push(raw);
+      return;
+    }
+
+    if (mode === "python") {
+      if (!trimmed) return;
+      recordInput(raw, ">>>");
+      remember(trimmed);
+      if (trimmed === "exit()" || trimmed === "quit()") {
+        mode = "shell";
+        blockLines = [];
+        resetPython?.();
+        write("Python mode ended.");
+        return;
+      }
+      if (trimmed.endsWith(":")) {
+        mode = "block";
+        blockOrigin = "python";
+        blockLines = [raw];
+        return;
+      }
+      await runPythonSource(raw, expectedGeneration);
+      return;
+    }
+
     if (!trimmed) return;
-    history.push(trimmed);
-    if (history.length > MAX_HISTORY) history.shift();
-    transcript.push({ kind: "input", text: trimmed });
+    remember(trimmed);
+    recordInput(raw, "$");
 
     const [name, ...args] = splitArgs(trimmed);
+
+    if (name === "python") {
+      if (args.length === 0) {
+        mode = "python";
+        blockLines = [];
+        write("Python mode. Type Python code, then exit() to leave.");
+        return;
+      }
+      const commandSource = extractPythonCommand(trimmed);
+      if (commandSource !== null) {
+        await runPythonSource(commandSource, expectedGeneration);
+        return;
+      }
+      const target = args[0];
+      const full = resolve(target);
+      if (!isFile(full)) {
+        write(`python: can't open file '${target}': No such file or directory`);
+        return;
+      }
+      const source = files[full];
+      if (!source.trim()) {
+        write(`python: ${target} is empty. Add some code to the file first.`);
+        return;
+      }
+      await runPythonSource(source, expectedGeneration);
+      return;
+    }
+
+    if (looksLikePython(trimmed)) {
+      if (trimmed.endsWith(":")) {
+        mode = "block";
+        blockOrigin = "shell";
+        blockLines = [raw];
+        return;
+      }
+      await runPythonSource(raw, expectedGeneration);
+      return;
+    }
+
     const command = COMMANDS[name];
     if (!command) {
-      write(`${name}: command not found. Type help to see what this terminal has.`);
+      // Code is handled above, so reaching here means it is genuinely neither a
+      // command nor Python. Keep the original text so quotes are not lost.
+      write(
+        `${name}: command not found. Try help, or write Python like print("Hello").`,
+      );
+      write(`You typed: ${raw}`);
       return;
     }
     try {
-      command.run(args);
+      await command.run(args);
     } catch (error) {
       write(`${name}: ${error.message}`);
     }
@@ -355,13 +618,19 @@ export function createTerminal(initialFiles = {}) {
 
   return {
     run,
+    prompt: promptMark,
     reset(next) {
+      generation += 1;
       for (const key of Object.keys(files)) delete files[key];
       dirs.clear();
       dirs.add("/");
       cwd = "/";
       history.length = 0;
       transcript.length = 0;
+      mode = "shell";
+      blockLines = [];
+      blockOrigin = "shell";
+      resetPython?.();
       seed(next ?? initialFiles);
     },
     // Copied on the way out so React gets a new array and actually re-renders.
@@ -371,7 +640,7 @@ export function createTerminal(initialFiles = {}) {
 }
 
 export const TERMINAL_COMMANDS = [
-  "help", "pwd", "ls", "cd", "cat", "mkdir", "touch", "rm",
+  "help", "python", "pwd", "ls", "cd", "cat", "mkdir", "touch", "edit", "rm",
   "echo", "head", "wc", "grep", "find", "history", "date",
   "whoami", "clear", "man",
 ];

@@ -112,7 +112,14 @@ class _LimitedWriter:
         return "".join(self.parts) + suffix
 
 _source = __ACADEMY_SOURCE__
-_namespace = {"__name__": "__main__"}
+if __ACADEMY_REPL__:
+    # A terminal REPL keeps one namespace across lines, so a def on one line can
+    # be called on the next. Graded runs stay isolated in a fresh namespace.
+    _namespace = globals().setdefault(
+        "__academy_repl_namespace__", {"__name__": "__main__"}
+    )
+else:
+    _namespace = {"__name__": "__main__"}
 _output = _LimitedWriter(100000)
 _error = _LimitedWriter(20000)
 _status = "ok"
@@ -161,13 +168,26 @@ elif _result is not None:
     __academy_result__ = repr(_result)
 elif _academy_input_index:
     __academy_result__ = "Your program read the input but did not print anything. Add a print() statement to display a result."
+elif __ACADEMY_REPL__:
+    __academy_result__ = ""
 else:
     __academy_result__ = "Program finished with no output."
 `;
 
 self.onmessage = async (event) => {
+  if (event.data?.type === "reset") {
+    try {
+      const runtime = await getRuntime();
+      await runtime.runPython(
+        "globals().pop('__academy_repl_namespace__', None)",
+      );
+    } catch {
+      // A reset before the runtime has loaded has nothing to clear.
+    }
+    return;
+  }
   if (event.data?.type !== "run") return;
-  const { id, code, stdin = "" } = event.data;
+  const { id, code, stdin = "", repl = false } = event.data;
   try {
     self.postMessage({ type: "loading", id });
     const runtime = await getRuntime();
@@ -185,6 +205,7 @@ self.onmessage = async (event) => {
     }
 
     const wrapped = runner
+      .replaceAll("__ACADEMY_REPL__", repl ? "True" : "False")
       .replace("__ACADEMY_SOURCE__", () => JSON.stringify(code))
       .replace("__ACADEMY_STDIN__", () => JSON.stringify(String(stdin ?? "")));
     await runtime.runPythonAsync(wrapped);

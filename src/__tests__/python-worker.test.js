@@ -93,6 +93,48 @@ describe("python practice worker", () => {
     );
   });
 
+  it("keeps a persistent namespace for the terminal REPL and isolates graded runs", async () => {
+    const runPythonAsync = vi.fn().mockResolvedValue(undefined);
+    const runPython = vi.fn().mockResolvedValue("");
+    const { worker, loadPyodide } = await loadWorker();
+    loadPyodide.mockResolvedValue({ runPythonAsync, runPython });
+
+    await worker.onmessage({
+      data: { type: "run", id: "repl", code: "x = 1", repl: true },
+    });
+    const replScript = runPythonAsync.mock.calls[0][0];
+    expect(replScript).toContain("if True:");
+    expect(replScript).toContain("__academy_repl_namespace__");
+
+    await worker.onmessage({
+      data: { type: "run", id: "graded", code: "x = 1" },
+    });
+    expect(runPythonAsync.mock.calls[1][0]).toContain("if False:");
+
+    await worker.onmessage({
+      data: {
+        type: "run",
+        id: "token",
+        code: 'print("__ACADEMY_REPL__")',
+        repl: true,
+      },
+    });
+    expect(runPythonAsync.mock.calls[2][0]).toContain("__ACADEMY_REPL__");
+  });
+
+  it("clears the terminal REPL namespace when the terminal is reset", async () => {
+    const runPythonAsync = vi.fn().mockResolvedValue(undefined);
+    const runPython = vi.fn().mockResolvedValue("");
+    const { worker, loadPyodide } = await loadWorker();
+    loadPyodide.mockResolvedValue({ runPythonAsync, runPython });
+
+    await worker.onmessage({ data: { type: "reset" } });
+
+    expect(runPython).toHaveBeenCalledWith(
+      "globals().pop('__academy_repl_namespace__', None)",
+    );
+  });
+
   it("returns a readable message and allows a retry when the runtime fails", async () => {
     const runPythonAsync = vi.fn().mockResolvedValue(undefined);
     const runPython = vi.fn().mockResolvedValue("recovered");
