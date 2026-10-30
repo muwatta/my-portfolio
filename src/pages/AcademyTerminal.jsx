@@ -75,7 +75,6 @@ const COMMAND_REFERENCE = [
   ["cat notes.txt", "Read a file"],
   ["python", "Start a Python REPL"],
   ['print("Hello")', "Run one line of Python"],
-  ["python app.py", "Run a Python file"],
   ["help", "See every available command"],
 ];
 
@@ -103,8 +102,7 @@ export default function AcademyTerminal() {
           <p className="mt-3 max-w-2xl text-sm leading-6 text-emerald-50/90 sm:text-base">
             Learn by trying real commands in a safe, pretend terminal. Choose a
             short task, tap a suggested command, and see what happens. You can
-            also run Python right here with python, print("Hello"), or
-            python app.py.
+            also run Python right here with python or print("Hello").
           </p>
           <div className="mt-5 flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-5 text-emerald-50/80 sm:max-w-2xl sm:text-sm">
             <FiInfo aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-200" />

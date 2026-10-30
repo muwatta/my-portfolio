@@ -41,19 +41,7 @@ export default function TerminalEditor({
   }, [scriptCode, starterFiles]);
 
   const [pythonStatus, setPythonStatus] = useState("");
-  const [editorState, setEditorState] = useState(null);
-  const editorResolveRef = useRef(null);
   const runGeneration = useRef(0);
-
-  // The edit command hands the file to this small editor and waits for Save or
-  // Cancel, so file contents can span several lines on a phone keyboard.
-  function requestEdit(name, contents) {
-    return new Promise((resolve) => {
-      editorResolveRef.current?.(null);
-      editorResolveRef.current = resolve;
-      setEditorState({ name, value: contents });
-    });
-  }
 
   const terminal = useMemo(
     () =>
@@ -72,7 +60,6 @@ export default function TerminalEditor({
           typeof window !== "undefined" && typeof window.prompt === "function"
             ? window.prompt(message)
             : null,
-        editFile: requestEdit,
         onPythonTimeout: terminatePythonTerminalRuntime,
         resetPython: resetPythonTerminalRuntime,
         pythonTimeoutMs: 5000,
@@ -95,9 +82,6 @@ export default function TerminalEditor({
 
   useEffect(() => {
     runGeneration.current += 1;
-    editorResolveRef.current?.(null);
-    editorResolveRef.current = null;
-    setEditorState(null);
     terminal.reset(initialFiles);
     setLines([{ kind: "system", text: BANNER }]);
     setCommandHistory([]);
@@ -106,14 +90,6 @@ export default function TerminalEditor({
     setPromptState("$");
     setPythonStatus("");
   }, [terminal, initialFiles]);
-
-  useEffect(
-    () => () => {
-      editorResolveRef.current?.(null);
-      editorResolveRef.current = null;
-    },
-    [],
-  );
 
   useEffect(() => {
     const output = outputRef.current;
@@ -174,20 +150,8 @@ export default function TerminalEditor({
     }
   }
 
-  function closeEditor(value) {
-    const resolve = editorResolveRef.current;
-    editorResolveRef.current = null;
-    setEditorState(null);
-    resolve?.(value);
-    inputRef.current?.focus();
-  }
-
   function startOver() {
     runGeneration.current += 1;
-    const resolveEditor = editorResolveRef.current;
-    editorResolveRef.current = null;
-    setEditorState(null);
-    resolveEditor?.(null);
     terminatePythonTerminalRuntime();
     terminal.reset(initialFiles);
     setLines([{ kind: "system", text: BANNER }]);
@@ -272,50 +236,6 @@ export default function TerminalEditor({
           <p className="whitespace-pre-wrap text-slate-400">{pythonStatus}</p>
         )}
       </div>
-
-      {editorState && (
-        <div className="border-t border-slate-800 bg-slate-900/70 p-3 sm:p-4">
-          <label
-            htmlFor="terminal-file-editor"
-            className="block text-xs font-semibold uppercase tracking-[0.14em] text-emerald-300"
-          >
-            Editing {editorState.name}
-          </label>
-          <textarea
-            id="terminal-file-editor"
-            autoFocus
-            value={editorState.value}
-            onChange={(event) =>
-              setEditorState((current) =>
-                current ? { ...current, value: event.target.value } : current,
-              )
-            }
-            rows={6}
-            spellCheck="false"
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            aria-label="File contents"
-            className="mt-2 w-full resize-y rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-sm text-slate-100 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30"
-          />
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              onClick={() => closeEditor(editorState.value)}
-              className="button-primary min-h-10"
-            >
-              Save file
-            </button>
-            <button
-              type="button"
-              onClick={() => closeEditor(null)}
-              className="button-secondary min-h-10 border-slate-700 text-slate-200"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
 
       <form
         onSubmit={submit}

@@ -272,18 +272,6 @@ describe("Python in the terminal", () => {
     expect(calls[0].code.trim()).toBe("print('from file')");
   });
 
-  it("edits a file and then runs it end to end", async () => {
-    const { terminal, calls } = make({
-      editFile: () => "print('edited')",
-    });
-
-    await terminal.run("touch hello.py");
-    await terminal.run("edit hello.py");
-    await terminal.run("python hello.py");
-
-    expect(calls.at(-1).code).toBe("print('edited')");
-  });
-
   it("drops a slow result after the terminal is reset", async () => {
     let finish;
     const { terminal, output } = make({

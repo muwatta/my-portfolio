@@ -100,7 +100,6 @@ export function createTerminal(initialFiles = {}, options = {}) {
   const {
     runPython,
     requestInput,
-    editFile,
     onPythonTimeout,
     resetPython,
     pythonTimeoutMs = DEFAULT_PYTHON_TIMEOUT,
@@ -186,7 +185,7 @@ export function createTerminal(initialFiles = {}, options = {}) {
       },
     },
     python: {
-      summary: "start Python, or run python app.py",
+      summary: "start a Python REPL (exit() to leave)",
       run() {},
     },
     pwd: {
@@ -264,31 +263,6 @@ export function createTerminal(initialFiles = {}, options = {}) {
           }
           if (!isFile(full)) files[full] = "";
         }
-      },
-    },
-    edit: {
-      summary: "edit a file, then run it with python",
-      async run(args) {
-        const name = args[0];
-        if (!name) {
-          write("edit: tell me which file, like edit app.py");
-          return;
-        }
-        const full = resolve(name);
-        if (isDir(full)) {
-          write(`edit: ${name}: is a directory`);
-          return;
-        }
-        if (typeof editFile !== "function") {
-          write("edit: this terminal cannot open an editor.");
-          return;
-        }
-        const expectedGeneration = generation;
-        const next = await editFile(name, isFile(full) ? files[full] : "");
-        if (expectedGeneration !== generation) return;
-        if (next === null || next === undefined) return;
-        files[full] = String(next);
-        write(`Saved ${name}. Run it with python ${name}.`);
       },
     },
     rm: {
@@ -640,7 +614,7 @@ export function createTerminal(initialFiles = {}, options = {}) {
 }
 
 export const TERMINAL_COMMANDS = [
-  "help", "python", "pwd", "ls", "cd", "cat", "mkdir", "touch", "edit", "rm",
+  "help", "python", "pwd", "ls", "cd", "cat", "mkdir", "touch", "rm",
   "echo", "head", "wc", "grep", "find", "history", "date",
   "whoami", "clear", "man",
 ];

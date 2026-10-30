@@ -8,14 +8,9 @@ export const TERMINAL_STARTER_FILES = {
     "Project: build a helpful robot.\nStatus: planning\nOwner: learning team\n",
   "/projects/todo.txt":
     "1. Sketch the robot\n2. Choose sensors\n3. Test the movement\n",
-  "/app.py": 'print("Hello from app.py")\n',
 };
 
-export const TERMINAL_CODE_SUGGESTIONS = [
-  "python",
-  'print("Hello")',
-  "python app.py",
-];
+export const TERMINAL_CODE_SUGGESTIONS = ["python", 'print("Hello")'];
 
 export const CPP_STARTER = [
   "#include <iostream>",

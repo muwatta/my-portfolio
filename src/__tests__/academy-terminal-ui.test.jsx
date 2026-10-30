@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import AcademyTerminalDock from "../components/academy/AcademyTerminalDock";
 import CppEditor from "../components/academy/CppEditor";
 import PythonEditor from "../components/academy/PythonEditor";
 import TerminalEditor from "../components/academy/TerminalEditor";
 import { separateTerminalInstructions } from "../lib/academyTerminalContent";
-import { runPythonTerminal } from "../lib/pythonTerminalRuntime";
+import AcademyCppTerminal from "../pages/AcademyCppTerminal";
+import AcademyPythonTerminal from "../pages/AcademyPythonTerminal";
 import AcademyTerminal from "../pages/AcademyTerminal";
 
 vi.mock("../lib/pythonTerminalRuntime", () => ({
@@ -147,9 +147,6 @@ describe("terminal lesson instructions", () => {
     expect(
       screen.getByRole("button", { name: 'print("Hello")' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "python app.py" }),
-    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "pwd" })).toBeInTheDocument();
   });
 
@@ -162,63 +159,35 @@ describe("terminal lesson instructions", () => {
     expect(await screen.findByText("hi")).toBeInTheDocument();
   });
 
-  it("opens the terminal labs as a slide-over with a C++ tab", () => {
-    render(
-      <AcademyTerminalDock
-        open
-        mode="cpp"
-        onSelect={() => {}}
-        onClose={() => {}}
-      />,
-    );
+  it("runs Python directly in its own dashboard without files", () => {
+    render(<AcademyPythonTerminal />);
 
     expect(
-      screen.getByRole("dialog", { name: "Academy terminal" }),
+      screen.getByRole("region", { name: "Python practice terminal" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Python code editor" }),
+    ).toHaveValue('print("Hello from Python!")');
+    expect(
+      screen.getByRole("button", { name: "Run Python" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "C++ Practice Terminal" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the C++ dashboard separate from the Python dashboard", () => {
+    render(<AcademyCppTerminal />);
+
     expect(
       screen.getByRole("region", { name: "C++ Practice Terminal" }),
     ).toBeInTheDocument();
-  });
-
-  it("keeps the command lab inside the same slide-over", () => {
-    render(
-      <AcademyTerminalDock
-        open
-        mode="shell"
-        onSelect={() => {}}
-        onClose={() => {}}
-      />,
-    );
-
     expect(
-      screen.getByRole("region", { name: "Command-line practice terminal" }),
+      screen.getByRole("textbox", { name: "C++ code editor" }),
     ).toBeInTheDocument();
-  });
-
-  it("creates, edits, and runs a file without leaving the terminal", async () => {
-    render(<TerminalEditor />);
-    const command = screen.getByRole("textbox", { name: "Terminal command" });
-
-    fireEvent.change(command, { target: { value: "touch app.py" } });
-    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
-    fireEvent.change(command, { target: { value: "edit app.py" } });
-    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
-
-    const editor = await screen.findByRole("textbox", {
-      name: "File contents",
-    });
-    fireEvent.change(editor, { target: { value: "print('edited')" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save file" }));
-    await screen.findByText(/Saved app\.py/);
-
-    fireEvent.change(command, { target: { value: "python app.py" } });
-    fireEvent.click(screen.getByRole("button", { name: "Run command" }));
-
-    await screen.findByText("hi");
-    expect(runPythonTerminal).toHaveBeenCalledWith(
-      "print('edited')",
-      expect.anything(),
-    );
+    expect(
+      screen.queryByRole("region", { name: "Python practice terminal" }),
+    ).not.toBeInTheDocument();
   });
 
   it("restores the sandbox and uses a mobile-friendly command form", () => {

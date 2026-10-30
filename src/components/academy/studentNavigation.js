@@ -34,18 +34,22 @@ export const STUDENT_NAVIGATION = [
     quickAccess: true,
   },
   {
-    label: "Terminal",
+    label: "Command line",
     to: "/academy/terminal",
     icon: FiTerminal,
     quickAccess: false,
-    panel: "shell",
+  },
+  {
+    label: "Python Terminal",
+    to: "/academy/terminal/python",
+    icon: FiCode,
+    quickAccess: false,
   },
   {
     label: "C++ Terminal",
     to: "/academy/terminal/cpp",
     icon: FiCode,
     quickAccess: false,
-    panel: "cpp",
   },
   {
     label: "Assignments",

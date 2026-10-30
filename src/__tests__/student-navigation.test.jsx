@@ -14,6 +14,7 @@ describe("student navigation", () => {
       "/academy/lessons",
       "/academy/practice",
       "/academy/terminal",
+      "/academy/terminal/python",
       "/academy/terminal/cpp",
       "/academy/assignments",
       "/academy/progress",
@@ -29,14 +30,20 @@ describe("student navigation", () => {
     ]);
   });
 
-  it("opens the command and C++ labs in a slide-over, not a new page", () => {
-    expect(
-      STUDENT_NAVIGATION.find(({ label }) => label === "Terminal"),
-    ).toMatchObject({ panel: "shell" });
-    expect(
-      STUDENT_NAVIGATION.find(({ label }) => label === "C++ Terminal"),
-    ).toMatchObject({ panel: "cpp" });
-    expect(layout).toContain("AcademyTerminalDock");
+  it("gives the command, Python, and C++ labs separate dashboards", () => {
+    const labs = STUDENT_NAVIGATION.filter(({ to }) =>
+      to.startsWith("/academy/terminal"),
+    ).map(({ label, to }) => [label, to]);
+
+    expect(labs).toEqual([
+      ["Command line", "/academy/terminal"],
+      ["Python Terminal", "/academy/terminal/python"],
+      ["C++ Terminal", "/academy/terminal/cpp"],
+    ]);
+    expect(STUDENT_NAVIGATION.every(({ panel }) => panel === undefined)).toBe(
+      true,
+    );
+    expect(layout).not.toContain("AcademyTerminalDock");
   });
 
   it("does not expose projects to students", () => {
