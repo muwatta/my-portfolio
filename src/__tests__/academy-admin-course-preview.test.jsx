@@ -24,7 +24,13 @@ const previewCourse = {
           title: "Session 1: Your First Python",
           objectives: ["Print text"],
           content: { explanation: "Programs give computers instructions." },
-          exercises: [{ id: "practice-1", title: "Print a greeting" }],
+          exercises: [
+            {
+              id: "practice-1",
+              title: "Print a greeting",
+              instructions: "Line one\nLine two",
+            },
+          ],
           assignments: [
             {
               id: "assignment-1",
@@ -97,6 +103,14 @@ describe("admin student-facing course preview", () => {
     expect(getAcademyCoursePreview).toHaveBeenCalledWith(
       "python-for-ai-machine-learning",
     );
+  });
+
+  it("preserves line breaks in practice instructions", async () => {
+    renderPreview();
+
+    const instructions = await screen.findByText(/Line one/);
+    expect(instructions).toHaveClass("whitespace-pre-wrap");
+    expect(instructions.textContent).toBe("Line one\nLine two");
   });
 
   it("lets the admin switch lessons in the outline", async () => {

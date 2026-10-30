@@ -790,7 +790,7 @@ export default function AcademyPractice() {
               {DIFFICULTY_LABELS[exercise.difficulty] || exercise.difficulty}
             </p>
             <h2 className="mt-2 text-xl font-bold">{exercise.title}</h2>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
               {exercise.instructions}
             </p>
           </ProtectedContent>

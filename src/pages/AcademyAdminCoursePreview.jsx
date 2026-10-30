@@ -204,7 +204,7 @@ export default function AcademyAdminCoursePreview() {
                             <li key={exercise.id}>
                               <p className="font-semibold">{exercise.title}</p>
                               {exercise.instructions && (
-                                <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                                <p className="mt-0.5 whitespace-pre-wrap text-slate-600 dark:text-slate-300">
                                   {exercise.instructions}
                                 </p>
                               )}
