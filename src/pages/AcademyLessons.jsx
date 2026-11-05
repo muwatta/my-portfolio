@@ -105,6 +105,15 @@ export default function AcademyLessons() {
   const completedLessons = lessons.filter(
     (lesson) => lesson.status === "completed",
   ).length;
+  const inProgressLessons = lessons.filter(
+    (lesson) => lesson.status === "in-progress",
+  ).length;
+  const lockedLessons = lessons.filter(
+    (lesson) => lesson.status === "locked",
+  ).length;
+  const availableLessonCount = lessons.filter(
+    (lesson) => !["completed", "in-progress", "locked"].includes(lesson.status),
+  ).length;
   const availableLessons = lessons.filter(
     (lesson) => lesson.status !== "locked" && lesson.status !== "completed",
   );
@@ -192,6 +201,24 @@ export default function AcademyLessons() {
                   </span>
                 </div>
                 <ProgressBar value={completionPercent} label="Course progress" />
+                <div
+                  className="mt-4 grid grid-cols-4 gap-1"
+                  aria-label="Lesson journey status"
+                >
+                  {[
+                    ["completed", completedLessons, "bg-emerald-400"],
+                    ["in progress", inProgressLessons, "bg-amber-300"],
+                    ["available", availableLessonCount, "bg-cyan-300"],
+                    ["locked", lockedLessons, "bg-slate-500"],
+                  ].map(([label, count, color]) => (
+                    <div key={label} className="min-w-0">
+                      <div className={`h-1.5 rounded-full ${color}`} />
+                      <p className="mt-1 truncate text-[10px] font-semibold text-slate-300">
+                        {count} {label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
               {nextLesson && (
                 <Link

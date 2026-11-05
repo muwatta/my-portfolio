@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AcademyLessons from "../pages/AcademyLessons";
+import { readFileSync } from "node:fs";
+
+const contentHealthMigration = readFileSync(
+  "supabase/migrations/20261466000000_python_lesson_content_health.sql",
+  "utf8",
+);
 
 const mocks = vi.hoisted(() => ({
   getLessons: vi.fn(),
@@ -175,5 +181,38 @@ describe("Python course lesson experience", () => {
       screen.queryByRole("searchbox", { name: /find a lesson or concept/i }),
     ).not.toBeInTheDocument();
     expect(screen.getByText("Microcontroller outputs")).toBeInTheDocument();
+  });
+
+  it("shows a progressive status bar for the Python lesson journey", async () => {
+    renderPage();
+
+    expect(
+      await screen.findByLabelText("Lesson journey status"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 completed")).toBeInTheDocument();
+    expect(screen.getByText("1 in progress")).toBeInTheDocument();
+    expect(screen.getByText("1 available")).toBeInTheDocument();
+    expect(screen.getByText("1 locked")).toBeInTheDocument();
+  });
+
+  it("shows a progressive status bar for the Python lesson journey", async () => {
+    renderPage();
+
+    expect(
+      await screen.findByLabelText("Lesson journey status"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 completed")).toBeInTheDocument();
+    expect(screen.getByText("1 in progress")).toBeInTheDocument();
+    expect(screen.getByText("1 available")).toBeInTheDocument();
+    expect(screen.getByText("1 locked")).toBeInTheDocument();
+  });
+
+  it("keeps all twelve Python weeks published and repairs empty lesson content", () => {
+    expect(contentHealthMigration).toContain("duration_weeks = 12");
+    expect(contentHealthMigration).toContain("week.week_number between 1 and 12");
+    expect(contentHealthMigration).toContain("lesson.content = '{}'::jsonb");
+    expect(contentHealthMigration).toContain(
+      "content = jsonb_build_object",
+    );
   });
 });

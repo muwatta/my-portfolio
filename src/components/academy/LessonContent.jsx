@@ -13,9 +13,34 @@ export default function LessonContent({ content = {} }) {
   const [visibleHintCount, setVisibleHintCount] = useState(0);
   const hints = Array.isArray(content.hints) ? content.hints : [];
   const weeklyPlan = Array.isArray(content.weekly_plan) ? content.weekly_plan : [];
+  const hasRenderableContent = Boolean(
+    content.explanation ||
+      content.connection ||
+      content.project ||
+      content.challenge ||
+      content.reflection ||
+      (Array.isArray(content.paragraphs) && content.paragraphs.length) ||
+      (Array.isArray(content.examples) && content.examples.length) ||
+      (Array.isArray(content.activities) && content.activities.length) ||
+      (Array.isArray(content.skills) && content.skills.length) ||
+      weeklyPlan.length ||
+      hints.length,
+  );
 
   return (
     <ProtectedContent className="space-y-6 text-[15px] leading-7 text-slate-700 dark:text-slate-200">
+      {!hasRenderableContent && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+        >
+          <h2 className="font-bold">Lesson content is being prepared</h2>
+          <p className="mt-2">
+            This lesson is published, but its learning notes have not loaded
+            yet. Please try again shortly or contact your teacher.
+          </p>
+        </div>
+      )}
       {weeklyPlan.length > 0 && (
         <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-5 dark:border-indigo-900 dark:bg-indigo-950/30">
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">
