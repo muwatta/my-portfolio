@@ -87,7 +87,12 @@ export default function AcademyLogin() {
       navigate(location.state?.from || "/academy/dashboard", { replace: true });
     } catch (signInError) {
       setCaptchaReset((value) => value + 1);
-      setError(friendlyError(signInError, "We could not sign you in."));
+      setError(
+        friendlyError(
+          signInError,
+          "We could not sign you in. Check your email, student number, or staff ID and password, then try again.",
+        ),
+      );
     } finally {
       setSubmitting(false);
     }

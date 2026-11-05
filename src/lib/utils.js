@@ -21,6 +21,18 @@ export function friendlyError(error, fallback = "Something went wrong. Please tr
     return "We couldn't reach the server. Please check your internet connection and try again.";
   }
 
+  if (/invalid login credentials|invalid password|invalid email or password/i.test(message)) {
+    return "That email, student number, or staff ID and password do not match. Check both fields and try again.";
+  }
+
+  if (/user not found|email not found|no user found|account does not exist/i.test(message)) {
+    return "We couldn't find an Academy account for that email, student number, or staff ID. Check it or create an account.";
+  }
+
+  if (/email not confirmed|email.*confirm|not confirmed/i.test(message)) {
+    return "Your Academy email is not confirmed yet. Check your inbox or use “Resend confirmation email”.";
+  }
+
   if (message.length > 160) {
     return fallback;
   }

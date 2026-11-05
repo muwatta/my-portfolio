@@ -113,6 +113,34 @@ Deno.serve(async (request) => {
     const reason = String(input.reason ?? "").trim();
     if (!reason || reason.length > 500)
       return json({ error: "A deletion reason under 500 characters is required." }, 400);
+    const userOwnedFiles: Array<{ bucket: string; path: string }> = [];
+    for (const bucket of ["assignment-submissions", "live-voice-notes"]) {
+      const { data: objects, error: objectError } = await service
+        .from("objects")
+        .select("name")
+        .eq("bucket_id", bucket)
+        .like("name", `${userResult.user.id}/%`);
+      if (objectError)
+        return json(
+          { error: "Your account could not be prepared for deletion. Please try again." },
+          500,
+        );
+      for (const object of objects ?? []) {
+        if (object.name) userOwnedFiles.push({ bucket, path: object.name });
+      }
+    }
+    for (const bucket of ["assignment-submissions", "live-voice-notes"]) {
+      const paths = userOwnedFiles
+        .filter((file) => file.bucket === bucket)
+        .map((file) => file.path);
+      if (!paths.length) continue;
+      const { error: removeError } = await service.storage.from(bucket).remove(paths);
+      if (removeError)
+        return json(
+          { error: "Your account could not be fully deleted because its files could not be removed. Please try again." },
+          500,
+        );
+    }
     const { data: targetProfile } = await service
       .from("academy_profiles")
       .select("display_name, role, registration_code_id")
