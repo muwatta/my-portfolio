@@ -37,6 +37,7 @@ type Action =
   | "check_email"
   | "update"
   | "delete"
+  | "self_delete"
   | "create_student"
   | "create_staff"
   | "list_student_requests"
@@ -106,6 +107,44 @@ Deno.serve(async (request) => {
   );
   if (primaryAdminError || !primaryAdminId)
     return json({ error: "Primary administrator identity could not be verified." }, 500);
+  if (action === "self_delete") {
+    if (userResult.user.id === primaryAdminId)
+      return json({ error: "The primary administrator account cannot be self-deleted." }, 403);
+    const reason = String(input.reason ?? "").trim();
+    if (!reason || reason.length > 500)
+      return json({ error: "A deletion reason under 500 characters is required." }, 400);
+    const { data: targetProfile } = await service
+      .from("academy_profiles")
+      .select("display_name, role, registration_code_id")
+      .eq("id", userResult.user.id)
+      .maybeSingle();
+    const { data: deletionAudit, error: auditError } = await service
+      .from("academy_registration_audit")
+      .insert({
+        actor_id: userResult.user.id,
+        student_id: userResult.user.id,
+        registration_code_id: targetProfile?.registration_code_id ?? null,
+        registration_number: "SELF_SERVICE",
+        action: "account_deleted",
+        metadata: {
+          reason,
+          self_service: true,
+          display_name: targetProfile?.display_name ?? null,
+          role: targetProfile?.role ?? null,
+          email: userResult.user.email ?? null,
+        },
+      })
+      .select("id")
+      .single();
+    if (auditError || !deletionAudit)
+      return json({ error: "The deletion could not be recorded." }, 500);
+    const { error: deleteError } = await service.auth.admin.deleteUser(userResult.user.id);
+    if (deleteError) {
+      await service.from("academy_registration_audit").delete().eq("id", deletionAudit.id);
+      return json({ error: `The account could not be deleted: ${deleteError.message}` }, 500);
+    }
+    return json({ deleted: true, user_id: userResult.user.id });
+  }
   const signupActions = [
     "list_student_requests",
     "approve_student_request",

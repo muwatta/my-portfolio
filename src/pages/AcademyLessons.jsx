@@ -19,6 +19,7 @@ import AcademyConnectionState from "../components/academy/AcademyConnectionState
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import ProgressBar from "../components/academy/ProgressBar";
+import SegmentedProgress from "../components/academy/SegmentedProgress";
 
 const LESSON_STATUS = {
   completed: {
@@ -201,6 +202,14 @@ export default function AcademyLessons() {
                   </span>
                 </div>
                 <ProgressBar value={completionPercent} label="Course progress" />
+                {totalLessons <= 20 && (
+                  <div className="mt-4">
+                    <SegmentedProgress
+                      total={totalLessons}
+                      completed={completedLessons}
+                    />
+                  </div>
+                )}
                 <div
                   className="mt-4 grid grid-cols-4 gap-1"
                   aria-label="Lesson journey status"

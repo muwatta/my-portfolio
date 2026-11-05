@@ -13,7 +13,9 @@ import {
   getAcademySchools,
   getAcademyStudentWeeklyPoints,
   updateAcademyStudentProfile,
+  selfDeleteAcademyAccount,
 } from "../lib/academy";
+import { supabase } from "../lib/supabase";
 import { friendlyError } from "../lib/utils";
 import {
   clearOfflineDownloads,
@@ -55,6 +57,10 @@ export default function AcademyProfile() {
   const [weeklyPoints, setWeeklyPoints] = useState([]);
   const [pointsLoading, setPointsLoading] = useState(true);
   const [pointsError, setPointsError] = useState("");
+  const [deletionPassword, setDeletionPassword] = useState("");
+  const [deletionReason, setDeletionReason] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deletionError, setDeletionError] = useState("");
 
   useEffect(() => {
     const savedForm = {
@@ -249,6 +255,7 @@ export default function AcademyProfile() {
       setSaving(false);
       return;
     }
+
     try {
       const { data: updatedProfile, error: saveError } = await updateAcademyStudentProfile(user.id, {
         display_name: savedForm.displayName,
@@ -264,11 +271,43 @@ export default function AcademyProfile() {
         updateProfile(updatedProfile);
         setMessage("Profile updated.");
       }
+
+
     } catch (saveError) {
       setError(friendlyError(saveError, "Profile could not be updated."));
     } finally {
       setSaving(false);
     }
+  }
+
+  async function deleteAccount(event) {
+    event.preventDefault();
+    setDeletionError("");
+    if (!user?.email || !deletionPassword) {
+      setDeletionError("Enter your current password to continue.");
+      return;
+    }
+    if (!window.confirm("This permanently removes your account and access. Continue?"))
+      return;
+    setDeletingAccount(true);
+    const { error: reauthError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: deletionPassword,
+    });
+    if (reauthError) {
+      setDeletionError("Password confirmation failed. Your account was not changed.");
+      setDeletingAccount(false);
+      return;
+    }
+    const { error: deleteError } = await selfDeleteAcademyAccount(
+      deletionReason || "User requested account deletion",
+    );
+    if (deleteError) {
+      setDeletionError(friendlyError(deleteError, "Your account could not be deleted."));
+      setDeletingAccount(false);
+      return;
+    }
+    window.location.assign("/academy/login?deleted=1");
   }
 
   return (
@@ -394,6 +433,32 @@ export default function AcademyProfile() {
             Points from verified learning activity will appear here.
           </p>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-red-200 bg-red-50/60 p-4 shadow-sm dark:border-red-900 dark:bg-red-950/20 sm:p-6">
+        <p className="text-sm font-semibold text-red-700 dark:text-red-300">Account control</p>
+        <h2 className="mt-1 text-xl font-bold">Delete your account</h2>
+        <p className="mt-2 text-sm text-red-900/80 dark:text-red-200/80">
+          This permanently removes your sign-in and access. Academic records
+          required for legitimate retention may be anonymised rather than deleted.
+        </p>
+        <form className="mt-4 grid gap-3 sm:max-w-xl" onSubmit={deleteAccount}>
+          <label className="label">
+            Confirm with your current password
+            <input className="field" type="password" autoComplete="current-password"
+              value={deletionPassword} onChange={(event) => setDeletionPassword(event.target.value)} />
+          </label>
+          <label className="label">
+            Reason (optional)
+            <textarea className="field min-h-20" maxLength={500}
+              value={deletionReason} onChange={(event) => setDeletionReason(event.target.value)} />
+          </label>
+          {deletionError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{deletionError}</p>}
+          <button type="submit" className="button-secondary w-full justify-center border-red-300 text-red-700 hover:bg-red-100 sm:w-auto"
+            disabled={deletingAccount}>
+            {deletingAccount ? "Deleting account..." : "Delete account"}
+          </button>
+        </form>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">

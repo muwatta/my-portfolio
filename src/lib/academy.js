@@ -3133,6 +3133,18 @@ export async function adminDeleteAcademyUser(targetUserId, reason) {
   return { data, error: null };
 }
 
+export async function selfDeleteAcademyAccount(reason) {
+  if (!supabase)
+    return { data: null, error: new Error("Academy is not configured.") };
+  const { data, error } = await supabase.functions.invoke(
+    "academy-admin-manage-user",
+    { body: { action: "self_delete", reason: String(reason ?? "").trim() } },
+  );
+  if (error) return { data: null, error: await friendlyFunctionError(error) };
+  await supabase.auth.signOut();
+  return { data, error: null };
+}
+
 // A deleted account frees the address again, so a student who was removed can
 // register afresh. Checked through the edge function because only the service
 // role can read the auth table authoritatively.

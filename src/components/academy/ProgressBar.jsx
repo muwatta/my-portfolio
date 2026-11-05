@@ -7,7 +7,7 @@ export default function ProgressBar({ value = 0, label = "Progress" }) {
         <span>{safeValue}%</span>
       </div>
       <div
-        className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-200 shadow-inner dark:bg-slate-800"
+        className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-muted shadow-inner"
         role="progressbar"
         aria-label={label}
         aria-valuemin="0"
@@ -15,7 +15,7 @@ export default function ProgressBar({ value = 0, label = "Progress" }) {
         aria-valuenow={safeValue}
       >
         <div
-          className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 transition-[width] duration-700 motion-reduce:transition-none"
+          className="h-full rounded-full bg-primary transition-[width] duration-700 motion-reduce:transition-none"
           style={{ width: `${safeValue}%` }}
         />
       </div>
