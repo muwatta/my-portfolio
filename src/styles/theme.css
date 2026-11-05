@@ -1,0 +1,57 @@
+@layer base {
+  :root {
+    --background: 248 250 252;
+    --surface: 255 255 255;
+    --surface-muted: 241 245 249;
+    --border: 226 232 240;
+    --foreground: 15 23 42;
+    --muted: 100 116 139;
+    --primary: 79 70 229;
+    --primary-hover: 67 56 202;
+    --primary-soft: 238 242 255;
+    --on-primary: 255 255 255;
+    --success: 5 150 105;
+    --success-soft: 236 253 245;
+    --warning: 217 119 6;
+    --warning-soft: 255 251 235;
+    --danger: 225 29 72;
+    --danger-soft: 255 241 242;
+    --info: 2 132 199;
+    --info-soft: 240 249 255;
+    --ring: 99 102 241;
+    --bg-primary: rgb(var(--background));
+    --bg-secondary: rgb(var(--surface-muted));
+    --bg-card: rgb(var(--surface));
+    --text-primary: rgb(var(--foreground));
+    --text-muted: rgb(var(--muted));
+    --accent: rgb(var(--primary));
+    color-scheme: light;
+  }
+
+  .dark {
+    --background: 11 17 32;
+    --surface: 17 24 39;
+    --surface-muted: 31 41 55;
+    --border: 38 50 68;
+    --foreground: 241 245 249;
+    --muted: 148 163 184;
+    --primary: 129 140 248;
+    --primary-hover: 165 180 252;
+    --primary-soft: 30 32 84;
+    --on-primary: 11 17 32;
+    --success: 52 211 153;
+    --success-soft: 6 46 38;
+    --warning: 251 191 36;
+    --warning-soft: 56 38 6;
+    --danger: 251 113 133;
+    --danger-soft: 62 15 28;
+    --info: 56 189 248;
+    --info-soft: 8 47 73;
+    --ring: 129 140 248;
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
