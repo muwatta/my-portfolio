@@ -28,6 +28,7 @@ export default function DownloadedCourseManager({ course, week }) {
   const { user } = useAcademyAuth();
   const [status, setStatus] = useState("idle");
   const [notice, setNotice] = useState("");
+  const [progress, setProgress] = useState(0);
   const [size, setSize] = useState("");
   const label = week ? `Download Week ${week.week_number}` : "Download for Offline Use";
   const approximateSize = week
@@ -37,8 +38,10 @@ export default function DownloadedCourseManager({ course, week }) {
   async function download() {
     if (!course?.id || !user?.id) return;
     setStatus("downloading");
-    setNotice("Preparing offline content...");
+    setProgress(5);
+    setNotice("Connecting to Academy and preparing your offline pack...");
     try {
+      setProgress(20);
       const [lessonsOutcome, exercisesOutcome, assignmentsOutcome, overviewOutcome, materialsOutcome] =
         await Promise.allSettled([
           getAcademyLessons(user.id),
@@ -54,6 +57,7 @@ export default function DownloadedCourseManager({ course, week }) {
         );
       }
       const lessonsResult = lessonsOutcome.value;
+      setProgress(45);
       const exercisesResult =
         exercisesOutcome.status === "fulfilled" ? exercisesOutcome.value : { data: [] };
       const assignmentsResult =
@@ -79,6 +83,7 @@ export default function DownloadedCourseManager({ course, week }) {
             : assignmentsResult.data[index],
         )
         .filter(Boolean);
+      setProgress(60);
       const payload = {
         course,
         week: week ?? null,
@@ -97,6 +102,7 @@ export default function DownloadedCourseManager({ course, week }) {
          `download:${id}`,
          { status: "preparing", sizeBytes, scope: week ? "week" : "course" },
        );
+       setProgress(75);
        await Promise.all([
          cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.courses, id, payload),
          cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.courses, "list:courses", [course]),
@@ -131,13 +137,15 @@ export default function DownloadedCourseManager({ course, week }) {
            status: "ready",
         }),
       ]);
+      setProgress(100);
       setStatus("ready");
-      setNotice("Available offline on this device.");
+      setNotice("Download complete. This content is now available offline on this device.");
     } catch (error) {
       setStatus("error");
+      setProgress(0);
       setNotice(
         error?.message ||
-          "This course could not be downloaded. Check your connection and try again.",
+          "Download failed. Check your connection, keep this page open, and try again.",
       );
     }
   }
@@ -152,14 +160,47 @@ export default function DownloadedCourseManager({ course, week }) {
         className="button-secondary w-full justify-center"
         onClick={download}
         disabled={status === "downloading"}
+        aria-busy={status === "downloading"}
       >
-        {status === "downloading" ? "Preparing download..." : label}
+        {status === "downloading"
+          ? `Preparing download... ${progress}%`
+          : status === "error"
+            ? "Try download again"
+            : status === "ready"
+              ? "Download again"
+              : label}
       </button>
+      {status === "downloading" && (
+        <div
+          className="h-2 overflow-hidden rounded-full bg-surface-muted"
+          role="progressbar"
+          aria-label="Offline download progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={progress}
+        >
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      )}
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        {status === "downloading" ? "Downloading lessons, practice, and assignments." : size || approximateSize}
+        {status === "downloading"
+          ? "Fetching lessons, practice, assignments, and materials. Keep this page open."
+          : size || approximateSize}
       </p>
       {notice && (
-        <p role="status" className="text-xs text-slate-600 dark:text-slate-300">
+        <p
+          role={status === "error" ? "alert" : "status"}
+          className={
+            status === "error"
+              ? "text-xs text-red-700 dark:text-red-300"
+              : status === "ready"
+                ? "text-xs font-semibold text-success"
+                : "text-xs text-slate-600 dark:text-slate-300"
+          }
+        >
           {notice}
         </p>
       )}

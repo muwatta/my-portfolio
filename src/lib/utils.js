@@ -7,7 +7,10 @@ const RATE_LIMIT_PATTERN =
 const NETWORK_PATTERN =
   /failed to fetch|networkerror|network error|fetch.?failed|load failed|connection|timed? ?out|offline/i;
 
-export function friendlyError(error, fallback = "Something went wrong. Please try again.") {
+export function friendlyError(
+  error,
+  fallback = "We couldn't complete that action. Check your connection and try again.",
+) {
   const raw = (typeof error === "string" ? error : error?.message) || "";
   const message = String(raw).trim();
 
@@ -31,6 +34,10 @@ export function friendlyError(error, fallback = "Something went wrong. Please tr
 
   if (/email not confirmed|email.*confirm|not confirmed/i.test(message)) {
     return "Your Academy email is not confirmed yet. Check your inbox or use “Resend confirmation email”.";
+  }
+
+  if (/unexpected|unknown error|provider failure|internal server error/i.test(message)) {
+    return fallback;
   }
 
   if (message.length > 160) {

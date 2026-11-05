@@ -16,6 +16,7 @@ import Gradebook from "../components/academy/Gradebook";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import RefreshControl from "../components/academy/RefreshControl";
 import AcademyLeaderboardAudit from "../components/academy/AcademyLeaderboardAudit";
+import { SkeletonStatCards } from "../components/ui/Skeleton";
 
 const TABS = [
   { id: "today", label: "Today" },
@@ -113,12 +114,21 @@ export default function AcademyTeacherDashboard() {
         </p>
       ) : null}
 
-      <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 2xl:grid-cols-4">
-        <Stat label="Students" value={totals.students} Icon={FiUsers} detail="In your teaching scope" />
-        <Stat label="Courses" value={totals.courses} Icon={FiBookOpen} detail="Learning paths" />
-        <Stat label="Topics" value={totals.lessons} Icon={FiActivity} detail="Across your courses" />
-        <Stat label="Submissions" value={totals.submissions} Icon={FiFileText} detail="Student work submitted" />
-      </dl>
+      {data === null ? (
+        <div role="status" aria-busy="true" aria-label="Loading teacher dashboard">
+          <SkeletonStatCards count={4} />
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+            Loading your teaching data. This can take a moment on a slow connection.
+          </p>
+        </div>
+      ) : (
+        <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 2xl:grid-cols-4">
+          <Stat label="Students" value={totals.students} Icon={FiUsers} detail="In your teaching scope" />
+          <Stat label="Courses" value={totals.courses} Icon={FiBookOpen} detail="Learning paths" />
+          <Stat label="Topics" value={totals.lessons} Icon={FiActivity} detail="Across your courses" />
+          <Stat label="Submissions" value={totals.submissions} Icon={FiFileText} detail="Student work submitted" />
+        </dl>
+      )}
 
       <AcademyLeaderboardAudit />
 

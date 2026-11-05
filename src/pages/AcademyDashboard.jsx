@@ -15,6 +15,7 @@ import NetworkRescue from "../components/academy/NetworkRescue";
 import PasswordPolicyNotice from "../components/academy/PasswordPolicyNotice";
 import { fetchWithOfflineFallback } from "../lib/academyOffline";
 import { OFFLINE_STORES } from "../lib/offlineStore";
+import { Skeleton } from "../components/ui/Skeleton";
 
 export default function AcademyDashboard() {
   const { profile, user } = useAcademyAuth();
@@ -119,6 +120,9 @@ export default function AcademyDashboard() {
   const anyFailed = Object.values(sectionState).some(
     (value) => value === "error",
   );
+  const anyLoading = Object.values(sectionState).some(
+    (value) => value === "loading",
+  );
 
   // The database decides what comes next, because only it knows the unlock chain
   // and which topics have actually been released.
@@ -140,6 +144,16 @@ export default function AcademyDashboard() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
+      {anyLoading && (
+        <div
+          className="rounded-xl border border-primary/20 bg-primary-soft p-3 text-sm text-primary"
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+        >
+          Loading your dashboard sections…
+        </div>
+      )}
       {anyFailed && (
         <NetworkRescue onRetry={() => setReload((value) => value + 1)} />
       )}
@@ -160,6 +174,15 @@ export default function AcademyDashboard() {
         />
         <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-center lg:gap-10">
           <div>
+            {sectionState.home === "loading" && (
+              <div role="status" aria-label="Loading dashboard welcome" className="space-y-3">
+                <Skeleton className="h-4 w-36 bg-white/20" rounded="rounded-full" />
+                <Skeleton className="h-10 w-2/3 bg-white/20" />
+                <Skeleton className="h-4 w-full max-w-xl bg-white/20" rounded="rounded-full" />
+              </div>
+            )}
+            {sectionState.home !== "loading" && (
+              <>
             <p className="inline-flex items-center rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-cyan-200">
               Your learning journey
             </p>
@@ -180,6 +203,8 @@ export default function AcademyDashboard() {
                 ? "Your learning path is ready. Pick up where you left off, one step at a time."
                 : "Choose the learning path you want to explore. Once you pick a course, it becomes your current path."}
             </p>
+              </>
+            )}
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 to={
