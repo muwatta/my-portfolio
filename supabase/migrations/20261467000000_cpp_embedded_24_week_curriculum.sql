@@ -45,8 +45,9 @@ set title = curriculum.title,
     published = true,
     sort_order = curriculum.week_number
 from curriculum
-join public.academy_courses course on course.id = week.course_id
+cross join public.academy_courses course
 where course.slug = 'cpp-embedded-robotics'
+  and week.course_id = course.id
   and week.week_number = curriculum.week_number;
 
 -- Keep historical fifth lessons, but remove them from the active curriculum.
@@ -96,7 +97,15 @@ set title = lesson_titles.title,
     ],
     content = coalesce(lesson.content, '{}'::jsonb) ||
       jsonb_build_object(
-        'module', curriculum.module_name,
+        'module', case
+          when lesson_titles.week_number between 1 and 6
+            then 'C++ programming fundamentals'
+          when lesson_titles.week_number between 7 and 12
+            then 'Arduino and electronics'
+          when lesson_titles.week_number between 13 and 18
+            then 'Sensors, communication and automation'
+          else 'ESP32, robotics and intelligent systems'
+        end,
         'practical_ratio', '70% practical experimentation and debugging',
         'components', jsonb_build_array('Arduino Uno or compatible board', 'Breadboard', 'Jumper wires', 'USB cable'),
         'wiring', jsonb_build_array('Disconnect power before changing wiring.', 'Follow the pin labels in the circuit diagram supplied by your teacher.'),
@@ -109,9 +118,10 @@ set title = lesson_titles.title,
     sort_order = lesson_titles.lesson_number
 from lesson_titles
 join public.academy_weeks week on week.week_number = lesson_titles.week_number
-join public.academy_courses course on course.id = week.course_id
+cross join public.academy_courses course
 where lesson.week_id = week.id
   and course.slug = 'cpp-embedded-robotics'
+  and week.course_id = course.id
   and lesson.lesson_number = lesson_titles.lesson_number;
 
 do $$
