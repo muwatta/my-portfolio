@@ -13,6 +13,10 @@ export default function LessonContent({ content = {} }) {
   const [visibleHintCount, setVisibleHintCount] = useState(0);
   const hints = Array.isArray(content.hints) ? content.hints : [];
   const weeklyPlan = Array.isArray(content.weekly_plan) ? content.weekly_plan : [];
+  const components = Array.isArray(content.components) ? content.components : [];
+  const wiring = Array.isArray(content.wiring) ? content.wiring : [];
+  const safety = Array.isArray(content.safety) ? content.safety : [];
+  const verification = Array.isArray(content.verification) ? content.verification : [];
   const hasRenderableContent = Boolean(
     content.explanation ||
       content.connection ||
@@ -24,7 +28,12 @@ export default function LessonContent({ content = {} }) {
       (Array.isArray(content.activities) && content.activities.length) ||
       (Array.isArray(content.skills) && content.skills.length) ||
       weeklyPlan.length ||
-      hints.length,
+      hints.length ||
+      components.length ||
+      wiring.length ||
+      safety.length ||
+      verification.length ||
+      content.practical_exercise,
   );
 
   return (
@@ -111,6 +120,52 @@ export default function LessonContent({ content = {} }) {
             Build challenge
           </h2>
           <p className="mt-2">{content.project}</p>
+        </section>
+      )}
+      {content.practical_exercise && (
+        <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900 dark:bg-emerald-950/30">
+          <h2 className="font-bold text-slate-900 dark:text-white">
+            Practical build
+          </h2>
+          <p className="mt-2">{content.practical_exercise}</p>
+        </section>
+      )}
+      {components.length > 0 && (
+        <section className="rounded-xl border border-slate-200 p-5 dark:border-slate-800">
+          <h2 className="font-bold text-slate-900 dark:text-white">
+            Component checklist
+          </h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {components.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </section>
+      )}
+      {wiring.length > 0 && (
+        <section className="rounded-xl border border-cyan-200 bg-cyan-50 p-5 dark:border-cyan-900 dark:bg-cyan-950/30">
+          <h2 className="font-bold text-slate-900 dark:text-white">
+            Wiring and setup
+          </h2>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            {wiring.map((item) => <li key={item}>{item}</li>)}
+          </ol>
+        </section>
+      )}
+      {safety.length > 0 && (
+        <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          <h2 className="font-bold">Safety first</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {safety.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </section>
+      )}
+      {verification.length > 0 && (
+        <section className="rounded-xl border border-violet-200 bg-violet-50 p-5 dark:border-violet-900 dark:bg-violet-950/30">
+          <h2 className="font-bold text-slate-900 dark:text-white">
+            Practical verification
+          </h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {verification.map((item) => <li key={item}>{item}</li>)}
+          </ul>
         </section>
       )}
       {hints.length > 0 && (
