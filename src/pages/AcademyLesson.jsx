@@ -547,6 +547,12 @@ export default function AcademyLesson() {
                           {submission.status.replace(/_/g, " ")}
                         </span>
                       </p>
+                      {submission.status !== "graded" && (
+                        <p className="font-semibold text-amber-700 dark:text-amber-300">
+                          Submitted — awaiting review. You can continue to the
+                          next lesson.
+                        </p>
+                      )}
                       {score != null ? (
                         <p className="font-semibold">
                           {score}
@@ -592,8 +598,8 @@ export default function AcademyLesson() {
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           {completed
             ? practiceDone && taskDone
-              ? "Nice work. The next topic is now unlocked."
-              : "Complete every scored practice question and submit each task to unlock the next topic."
+              ? "Nice work. The next topic is now unlocked. Assignment grading can happen later."
+              : "Complete every scored practice question and submit each task to unlock the next topic. Grading is not required to continue."
             : "Mark it complete to unlock the next topic and add it to your progress."}
         </p>
         <button

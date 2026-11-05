@@ -38,6 +38,24 @@ describe("lesson activity provisioning", () => {
     expect(migration).toMatch(/create trigger academy_require_lesson_activities/);
   });
 
+  it("documents that submitted assignments unlock lessons before grading", () => {
+    const progressionMigration = readFileSync(
+      "supabase/migrations/20261465000000_assignment_submission_unlocks_lesson_progress.sql",
+      "utf8",
+    );
+    expect(progressionMigration).toContain(
+      "Assignment grading must never block lesson progression.",
+    );
+    expect(progressionMigration).toMatch(
+      /and exists \([\s\S]*from public\.academy_submissions submission[\s\S]*submission\.submitted_at is not null/,
+    );
+    expect(progressionMigration).not.toMatch(
+      /submission\.status\s*=\s*['"]graded['"]/,
+    );
+    expect(lessonPage).toContain("Submitted — awaiting review");
+    expect(lessonPage).toContain("Grading is not required to continue.");
+  });
+
   it("awards points for passing practice and published grades", () => {
     expect(migration).toMatch(/'practice',\s+new\.exercise_id,\s+5/);
     expect(migration).toMatch(/new\.review_state <> 'published'/);
