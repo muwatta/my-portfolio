@@ -68,6 +68,7 @@ describe("Academy guards configured path", () => {
   it("renders the student learning space when configured and student authorized", () => {
     state.isConfigured = true;
     state.initializing = false;
+    state.user = { id: "u1" };
     state.isAdmin = false;
     state.isSchoolAdmin = false;
 
@@ -79,6 +80,7 @@ describe("Academy guards configured path", () => {
   it("renders teacher content when configured and teacher authorized", () => {
     state.isConfigured = true;
     state.initializing = false;
+    state.user = { id: "u1" };
     state.isTeacher = true;
     state.isAdmin = false;
     state.isSchoolAdmin = false;
@@ -91,6 +93,7 @@ describe("Academy guards configured path", () => {
   it("renders school admin content when configured and school admin authorized", () => {
     state.isConfigured = true;
     state.initializing = false;
+    state.user = { id: "u1" };
     state.isSchoolAdmin = true;
 
     renderGuarded({ guard: <AcademySchoolAdminGuard />, allowed: "Academy content" });
@@ -101,6 +104,7 @@ describe("Academy guards configured path", () => {
   it("renders admin content when configured and admin authorized", () => {
     state.isConfigured = true;
     state.initializing = false;
+    state.user = { id: "u1" };
     state.isAdmin = true;
 
     renderGuarded({ guard: <AcademyAdminGuard />, allowed: "Academy content" });

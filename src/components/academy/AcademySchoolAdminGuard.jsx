@@ -4,7 +4,7 @@ import AcademyAccessUnavailable from "./AcademyAccessUnavailable";
 import AcademyLoadingScreen from "./AcademyLoadingScreen";
 
 export default function AcademySchoolAdminGuard() {
-  const { isConfigured, initializing, isSchoolAdmin } = useAcademyAuth();
+  const { isConfigured, initializing, user, isSchoolAdmin } = useAcademyAuth();
   if (!isConfigured) return <Navigate to="/academy/login" replace />;
   if (initializing) {
     return (
@@ -14,6 +14,7 @@ export default function AcademySchoolAdminGuard() {
       />
     );
   }
+  if (!user) return <Navigate to="/academy/login" replace />;
   if (isSchoolAdmin === null) return <AcademyAccessUnavailable />;
   if (!isSchoolAdmin) return <Navigate to="/academy/dashboard" replace />;
   return <Outlet />;

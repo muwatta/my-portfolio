@@ -4,7 +4,14 @@ import AcademyAccessUnavailable from "./AcademyAccessUnavailable";
 import AcademyLoadingScreen from "./AcademyLoadingScreen";
 
 export default function AcademyTeacherGuard() {
-  const { isConfigured, initializing, isTeacher, isAdmin, isSchoolAdmin } = useAcademyAuth();
+  const {
+    isConfigured,
+    initializing,
+    user,
+    isTeacher,
+    isAdmin,
+    isSchoolAdmin,
+  } = useAcademyAuth();
   if (!isConfigured) return <Navigate to="/academy/login" replace />;
   if (initializing)
     return (
@@ -13,6 +20,8 @@ export default function AcademyTeacherGuard() {
         subtitle="Loading your classes and learners"
       />
     );
+  if (!user)
+    return <Navigate to="/academy/login" replace />;
   if (isAdmin === null || isSchoolAdmin === null)
     return <AcademyAccessUnavailable />;
   if (!isTeacher && !isAdmin)

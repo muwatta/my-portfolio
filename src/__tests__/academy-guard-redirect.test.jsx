@@ -29,7 +29,12 @@ describe("Academy route guards", () => {
   it("keeps an admin on the page they refreshed", async () => {
     // First render: session restored but the profile has not resolved yet.
     // This is the exact frame that used to bounce the user away.
-    authState.current = { initializing: true, isAdmin: false, isTeacher: false };
+    authState.current = {
+      initializing: true,
+      user: { id: "u1" },
+      isAdmin: false,
+      isTeacher: false,
+    };
 
     const { rerender } = render(
       <MemoryRouter initialEntries={["/academy/admin/students"]}>
@@ -51,7 +56,12 @@ describe("Academy route guards", () => {
 
     expect(screen.queryByText("Admin students page")).toBeNull();
 
-    authState.current = { initializing: false, isAdmin: true, isTeacher: false };
+    authState.current = {
+      initializing: false,
+      user: { id: "u1" },
+      isAdmin: true,
+      isTeacher: false,
+    };
     rerender(
       <MemoryRouter initialEntries={["/academy/admin/students"]}>
         <Routes>
@@ -79,6 +89,7 @@ describe("Academy route guards", () => {
   it("allows a teacher to open their own learning space", async () => {
     authState.current = {
       initializing: false,
+      user: { id: "u1" },
       isAdmin: false,
       isTeacher: true,
     };
@@ -111,6 +122,7 @@ describe("Academy route guards", () => {
   it("allows a school administrator to open their own learning space", async () => {
     authState.current = {
       initializing: false,
+      user: { id: "u1" },
       isAdmin: false,
       isSchoolAdmin: true,
       isTeacher: false,

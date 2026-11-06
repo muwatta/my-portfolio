@@ -142,6 +142,7 @@ export function AcademyAuthProvider({ children }) {
     setProfileSettled(false);
     setAdminStatus(null);
     setSchoolAdminStatus(null);
+    let profileHydrationError = null;
     void getOfflineRecord(OFFLINE_STORES.profile, session.user.id, "profile")
       .then((cached) => {
         if (!cancelled && cached) {
@@ -165,7 +166,8 @@ export function AcademyAuthProvider({ children }) {
           ...base,
           academy_registration_codes: { registration_number: claimed, status: "claimed" },
         };
-      } catch {
+      } catch (error) {
+        profileHydrationError = error;
         return base;
       }
     };
@@ -200,7 +202,13 @@ export function AcademyAuthProvider({ children }) {
             profile: nextProfile,
           });
         }
-        setError(profileError ?? adminError ?? schoolAdminError ?? null);
+        setError(
+          profileError ??
+            adminError ??
+            schoolAdminError ??
+            profileHydrationError ??
+            null,
+        );
         setProfileLoading(false);
         setProfileSettled(true);
       })

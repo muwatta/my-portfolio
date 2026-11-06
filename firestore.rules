@@ -125,8 +125,14 @@ service cloud.firestore {
     match /likes/{likeId} {
       allow read: if isAdmin();
       allow create: if request.resource.data.article_id is string
-        && (request.resource.data.user_id == request.auth.uid
-          || request.resource.data.anonymous_identifier is string);
+        && (
+          (signedIn()
+            && request.resource.data.user_id == request.auth.uid
+            && !request.resource.data.keys().hasAny(['anonymous_identifier']))
+          || (!signedIn()
+            && request.resource.data.anonymous_identifier is string
+            && !request.resource.data.keys().hasAny(['user_id']))
+        );
       allow delete: if isAdmin()
         || (signedIn() && resource.data.user_id == request.auth.uid);
     }
