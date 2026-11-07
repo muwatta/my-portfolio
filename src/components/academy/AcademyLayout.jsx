@@ -342,9 +342,9 @@ export default function AcademyLayout({
             navigationOpen
               ? "visible translate-x-0"
               : "invisible -translate-x-full"
-          } fixed inset-y-0 left-0 z-40 w-72 overflow-y-auto bg-white px-4 pb-6 pt-20 shadow-2xl transition-[transform,visibility] dark:bg-slate-950 lg:visible lg:sticky lg:top-4 lg:z-auto lg:flex lg:h-[calc(100vh-2rem)] lg:max-h-[calc(100vh-2rem)] lg:w-64 lg:shrink-0 lg:translate-x-0 lg:flex-col lg:overflow-y-auto lg:rounded-2xl lg:border lg:border-slate-200/80 lg:bg-white/95 lg:p-3 lg:shadow-sm lg:transition-none dark:lg:border-slate-800 dark:lg:bg-slate-950/95`}
+          } fixed inset-y-0 left-0 z-40 w-72 overflow-y-auto bg-white px-4 pb-6 pt-20 text-slate-900 shadow-2xl transition-[transform,visibility] dark:bg-slate-950 dark:text-slate-100 lg:visible lg:sticky lg:top-4 lg:z-auto lg:flex lg:h-[calc(100vh-2rem)] lg:max-h-[calc(100vh-2rem)] lg:w-64 lg:shrink-0 lg:translate-x-0 lg:flex-col lg:overflow-y-auto lg:rounded-2xl lg:border lg:border-slate-300 lg:bg-white lg:p-3 lg:shadow-sm lg:transition-none dark:lg:border-slate-800 dark:lg:bg-slate-950`}
         >
-          <div className="mb-4 border-b border-slate-200 pb-4 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:border-slate-800 dark:text-slate-400 lg:mb-3 lg:pt-1">
+          <div className="mb-4 border-b border-slate-200 pb-4 text-xs font-semibold uppercase tracking-[0.16em] text-slate-700 dark:border-slate-800 dark:text-slate-400 lg:mb-3 lg:pt-1">
             <span className="lg:hidden">Menu</span>
             <span className="hidden lg:inline">{workspaceLabel}</span>
           </div>
@@ -360,7 +360,7 @@ export default function AcademyLayout({
                       ? "animate-pulse border border-red-400 bg-red-50 text-red-800 motion-reduce:animate-none dark:border-red-700 dark:bg-red-950/50 dark:text-red-200"
                       : isActive
                         ? "bg-amber-300 text-slate-950 shadow-sm shadow-amber-950/10 dark:bg-amber-300 dark:text-slate-950"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                        : "text-slate-800 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                   }`
                 }
                 aria-label={
