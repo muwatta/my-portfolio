@@ -130,7 +130,8 @@ export default function AcademyHome() {
         }}
       />
 
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8 sm:py-5">
+      <header className="border-b border-slate-800 bg-slate-950 text-white">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8 sm:py-5">
         <Link
           to="/academy"
           className={`flex min-w-0 items-center gap-2.5 rounded-lg ${focusRing}`}
@@ -147,40 +148,57 @@ export default function AcademyHome() {
             {ACADEMY.name}
           </span>
         </Link>
-        <nav aria-label="Academy links" className="flex shrink-0 items-center gap-2">
+        <nav aria-label="Academy links" className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <a
+            href="#tracks"
+            className={`hidden min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white md:inline-flex ${focusRing}`}
+          >
+            Tracks
+          </a>
+          <a
+            href="#method"
+            className={`hidden min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white md:inline-flex ${focusRing}`}
+          >
+            Method
+          </a>
           <Link
             to="/academy/faq"
-            className={`hidden min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800 sm:inline-flex ${focusRing}`}
+            className={`hidden min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white sm:inline-flex ${focusRing}`}
           >
             Help
           </Link>
           <button
             type="button"
-            className={`min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-500 ${focusRing}`}
+            className={`min-h-11 rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-500 ${focusRing}`}
             onClick={toggle}
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
           >
             {theme === "dark" ? "Light mode" : "Dark mode"}
           </button>
         </nav>
+        </div>
       </header>
 
       <main>
-        <section className="relative isolate border-y border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/50">
+        <section className="relative isolate overflow-hidden border-b border-slate-800 bg-slate-950 text-white">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-32 -z-10 h-80 w-80 rounded-full bg-cyan-400/10 blur-3xl"
+            className="pointer-events-none absolute -right-24 -top-32 -z-10 h-[28rem] w-[28rem] rounded-full bg-cyan-400/15 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-48 left-1/3 -z-10 h-96 w-96 rounded-full bg-violet-500/10 blur-3xl"
           />
           <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-16 lg:py-20">
             <div>
-              <p className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-teal-800 dark:border-teal-900 dark:bg-teal-950/60 dark:text-teal-200">
+              <p className="inline-flex items-center gap-2 rounded-full border border-teal-800 bg-teal-950/60 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-teal-200">
                 <span className="h-2 w-2 rounded-full bg-teal-500" aria-hidden="true" />
                 Learn by making
               </p>
               <h1 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
                 Build things that actually run.
               </h1>
-              <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 dark:text-slate-300 sm:text-lg sm:leading-8">
+              <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg sm:leading-8">
                 A hands-on program in Python for AI/ML and C++ for embedded
                 systems, for students who would rather ship a project than sit
                 through another slideshow. PictoBlox gives first-timers a way in.
@@ -194,26 +212,26 @@ export default function AcademyHome() {
                 </Link>
                 <Link
                   to="/academy/login"
-                  className={`inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800 ${focusRing}`}
+                  className={`inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold text-slate-100 transition hover:border-slate-500 hover:bg-slate-900 ${focusRing}`}
                 >
                   Student sign in
                 </Link>
               </div>
-              <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              <p className="mt-4 text-xs leading-5 text-slate-400">
                 New here? Apply to create your student account. Already enrolled?
                 Sign in to continue.
               </p>
-              <div className="mt-8 grid max-w-xl grid-cols-3 gap-3 border-t border-slate-200 pt-5 dark:border-slate-800">
+              <div className="mt-8 grid max-w-xl grid-cols-3 gap-3 border-t border-slate-800 pt-5">
                 {[
                   ["Weekly", "guided lessons"],
                   ["Build-first", "practical work"],
                   ["Real", "project outcomes"],
                 ].map(([value, label]) => (
                   <div key={value}>
-                    <p className="text-sm font-extrabold text-slate-950 dark:text-white">
+                    <p className="text-sm font-extrabold text-white">
                       {value}
                     </p>
-                    <p className="mt-1 text-xs leading-4 text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs leading-4 text-slate-400">
                       {label}
                     </p>
                   </div>
@@ -221,7 +239,7 @@ export default function AcademyHome() {
               </div>
             </div>
 
-            <div className="grid gap-3">
+            <div id="tracks" className="grid gap-3 scroll-mt-8">
               {tracks.map(({ name, detail, label, icon: Icon, accent }, index) => (
                 <article
                   key={name}
@@ -252,7 +270,7 @@ export default function AcademyHome() {
           </div>
         </section>
 
-        <section className="border-y border-slate-200 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/40">
+        <section id="outcomes" className="border-y border-slate-200 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/40">
           <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
             <div className="max-w-lg">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-300">
@@ -322,8 +340,8 @@ export default function AcademyHome() {
         </section>
 
         <section
-          id="learning-path"
-          className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-8 sm:py-20"
+          id="method"
+          className="mx-auto w-full max-w-6xl scroll-mt-8 px-4 py-14 sm:px-8 sm:py-20"
         >
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
