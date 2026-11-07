@@ -6,7 +6,7 @@ export const ValueProposition = () => {
   const [ref, isInView] = useInView(0.2);
 
   return (
-    <section className="always-dark py-16 md:py-24 border-y border-slate-800/50 bg-slate-900/30">
+    <section className="always-dark border-y border-slate-800/60 bg-slate-900/35 py-20 md:py-28">
       <Container>
         <motion.div
           ref={ref}
@@ -17,8 +17,8 @@ export const ValueProposition = () => {
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-blue-400">
             Backend-first engineering
           </p>
-          <h2 className="mt-3 text-3xl font-bold sm:text-4xl">
-            Production systems from backend to interface.
+          <h2 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">
+            Engineering depth, explained clearly.
           </h2>
           <p className="mt-4 leading-relaxed text-slate-400">
             I build dependable backend systems and full-stack products: APIs,
@@ -30,10 +30,11 @@ export const ValueProposition = () => {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={isInView ? { opacity: 1, y: 0 } : {}}
-          className="grid md:grid-cols-3 gap-8 md:gap-12"
+          className="grid gap-4 md:grid-cols-3"
         >
-          <div>
-            <h3 className="text-lg font-semibold text-white mb-2">
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/40 p-6">
+            <span className="font-mono text-sm text-cyan-400">01</span>
+            <h3 className="mb-2 mt-5 text-lg font-semibold text-white">
               Software Engineering
             </h3>
             <p className="text-slate-400">
@@ -41,8 +42,9 @@ export const ValueProposition = () => {
               business, and operational workflows.
             </p>
           </div>
-          <div>
-            <h3 className="text-lg font-semibold text-white mb-2">
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/40 p-6">
+            <span className="font-mono text-sm text-cyan-400">02</span>
+            <h3 className="mb-2 mt-5 text-lg font-semibold text-white">
               Product Delivery
             </h3>
             <p className="text-slate-400">
@@ -50,8 +52,9 @@ export const ValueProposition = () => {
               ongoing maintenance.
             </p>
           </div>
-          <div>
-            <h3 className="text-lg font-semibold text-white mb-2">
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/40 p-6">
+            <span className="font-mono text-sm text-cyan-400">03</span>
+            <h3 className="mb-2 mt-5 text-lg font-semibold text-white">
               Supporting Expertise
             </h3>
             <ul className="space-y-1">
