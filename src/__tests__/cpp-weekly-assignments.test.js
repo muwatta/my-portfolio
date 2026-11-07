@@ -25,6 +25,10 @@ const assignmentRetakes = readFileSync(
   "supabase/migrations/20261423000000_cpp_assignment_retakes_and_marked_progression.sql",
   "utf8",
 );
+const optionalReview = readFileSync(
+  "supabase/migrations/20261468000000_academy_progression_unblocked.sql",
+  "utf8",
+);
 const unlimitedAssignments = readFileSync(
   "supabase/migrations/20261424000000_academy_unlimited_assignment_submissions.sql",
   "utf8",
@@ -122,6 +126,18 @@ describe("these assignments are not a progress gate yet", () => {
   });
 });
 
+describe("teacher review does not block C++ progression", () => {
+  it("accepts submitted but ungraded prior assignments", () => {
+    expect(optionalReview).toMatch(/submission\.submitted_at is not null/);
+    expect(optionalReview).not.toMatch(/submission\.status\s*=\s*['"]graded['"]/);
+    expect(optionalReview).not.toMatch(/academy_submission_results/);
+    expect(optionalReview).toMatch(/late_policy = 'closed'/);
+    expect(optionalReview).toContain(
+      "The previous C++ week assignment must be submitted before starting this one.",
+    );
+  });
+});
+
 describe("the learning assignment corrections", () => {
   it("makes the Week 3 motor task self-contained for a beginner", () => {
     expect(weekThreeFix).toMatch(/program already has a distance value of 60/i);
@@ -185,7 +201,7 @@ describe("the learning assignment corrections", () => {
     const assignmentList = readFileSync("src/pages/AcademyAssignments.jsx", "utf8");
     expect(academy).toMatch(/activeCourse\.language === "cpp"[\s\S]*?assignments/);
     expect(academy).toMatch(/completed_mark:[\s\S]*?final_score/);
-    expect(academy).toMatch(/submission\.status === "graded"/);
+    expect(academy).toMatch(/submission.submitted_at != null/);
     expect(assignmentList).toMatch(/Marked · Best mark/);
     expect(assignmentList).toMatch(/submit again/);
     expect(assignmentList).toMatch(/latest_submission_status/);

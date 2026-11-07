@@ -2147,7 +2147,9 @@ export async function getAcademyAssignments(studentId) {
     const markedAssignments = new Set(
       orderedAssignments
         .filter((assignment) =>
-          bestMarkedScore(submissionsByAssignment.get(assignment.id)) != null,
+          submissionsByAssignment
+            .get(assignment.id)
+            ?.some((submission) => submission.submitted_at != null),
         )
         .map((assignment) => assignment.id),
     );
