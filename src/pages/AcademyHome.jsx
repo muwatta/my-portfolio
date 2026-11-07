@@ -12,6 +12,7 @@ const tracks = [
     name: "Python for AI/ML",
     detail: "Explore data, machine learning, and the ideas behind intelligent systems.",
     label: "Code & intelligence",
+    meta: "Build notebooks, models, and explainable experiments",
     icon: FiCode,
     accent:
       "border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-900 dark:bg-teal-950/50 dark:text-teal-200",
@@ -20,6 +21,7 @@ const tracks = [
     name: "C++ for embedded systems",
     detail: "Write firmware and learn how code connects to microcontrollers and hardware.",
     label: "Code & hardware",
+    meta: "Build sensor, automation, and robotics projects",
     icon: FiCpu,
     accent:
       "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900 dark:bg-violet-950/50 dark:text-violet-200",
@@ -28,9 +30,34 @@ const tracks = [
     name: "PictoBlox intro track",
     detail: "Start with visual programming, then grow your confidence to write code.",
     label: "A friendly first step",
+    meta: "Build confidence before your first text-based program",
     icon: FiBookOpen,
     accent:
       "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200",
+  },
+];
+
+const outcomes = [
+  "A portfolio of working projects, not just completed videos",
+  "A reliable practice habit built around small, achievable steps",
+  "The confidence to read, explain, debug, and improve your own code",
+];
+
+const experiencePoints = [
+  {
+    label: "Every week",
+    value: "Learn → build → practice",
+    detail: "Short lessons lead directly to a hands-on task and a useful next step.",
+  },
+  {
+    label: "When you get stuck",
+    value: "Support, not silence",
+    detail: "Ask for help, review feedback, and keep moving without waiting for a perfect attempt.",
+  },
+  {
+    label: "At the finish",
+    value: "Show what you made",
+    detail: "Bring your best work together into a project you can explain with confidence.",
   },
 ];
 
@@ -176,6 +203,22 @@ export default function AcademyHome() {
                 New here? Apply to create your student account. Already enrolled?
                 Sign in to continue.
               </p>
+              <div className="mt-8 grid max-w-xl grid-cols-3 gap-3 border-t border-slate-200 pt-5 dark:border-slate-800">
+                {[
+                  ["Weekly", "guided lessons"],
+                  ["Build-first", "practical work"],
+                  ["Real", "project outcomes"],
+                ].map(([value, label]) => (
+                  <div key={value}>
+                    <p className="text-sm font-extrabold text-slate-950 dark:text-white">
+                      {value}
+                    </p>
+                    <p className="mt-1 text-xs leading-4 text-slate-500 dark:text-slate-400">
+                      {label}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="grid gap-3">
@@ -198,11 +241,83 @@ export default function AcademyHome() {
                       <p className="mt-1 text-sm leading-6 opacity-90">
                         {detail}
                       </p>
+                      <p className="mt-3 text-xs font-bold uppercase tracking-wide opacity-75">
+                        {meta}
+                      </p>
                     </div>
                   </div>
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="border-y border-slate-200 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/40">
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
+            <div className="max-w-lg">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-300">
+                The point of the programme
+              </p>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                Leave with proof you can build.
+              </h2>
+              <p className="mt-4 leading-7 text-slate-600 dark:text-slate-300">
+                The Academy is designed to make progress visible. You do not
+                need to arrive as an expert; you need a path that helps you
+                practise consistently and finish useful work.
+              </p>
+              <Link
+                to="/academy/faq"
+                className={`mt-6 inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 text-sm font-bold text-slate-800 hover:border-slate-400 hover:bg-white dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800 ${focusRing}`}
+              >
+                Read how the Academy works
+              </Link>
+            </div>
+            <ul className="grid gap-3">
+              {outcomes.map((outcome, index) => (
+                <li
+                  key={outcome}
+                  className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950/60"
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-violet-100 text-xs font-extrabold text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+                    0{index + 1}
+                  </span>
+                  <span className="pt-1 text-sm font-bold leading-6 text-slate-800 dark:text-slate-100">
+                    {outcome}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section
+          id="experience"
+          className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-8 sm:py-20"
+        >
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
+              Designed for momentum
+            </p>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+              A learning system that respects your time.
+            </h2>
+          </div>
+          <div className="mt-8 grid gap-3 md:grid-cols-3">
+            {experiencePoints.map((point) => (
+              <article
+                key={point.label}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              >
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                  {point.label}
+                </p>
+                <h3 className="mt-3 text-lg font-extrabold">{point.value}</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  {point.detail}
+                </p>
+              </article>
+            ))}
           </div>
         </section>
 
