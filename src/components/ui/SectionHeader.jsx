@@ -29,7 +29,7 @@ export const SectionHeader = ({
       <Heading className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold leading-tight mb-3 md:mb-4">
         {title}{" "}
         {highlight && (
-          <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-cyan-400">
+          <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-cyan-700 dark:from-blue-400 dark:to-cyan-400">
             {highlight}
           </span>
         )}

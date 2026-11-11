@@ -24,7 +24,7 @@ export const Hero = () => {
               <span className="mb-4 block text-base font-semibold uppercase tracking-[0.16em] text-slate-400 md:text-lg">
                 Founder · software engineer · instructor
               </span>
-              <span className="block text-white">
+              <span className="block text-slate-900 dark:text-white">
                 Build useful systems.
               </span>
               <span className="home-hero-name block bg-gradient-to-r from-cyan-300 via-blue-400 to-violet-400 bg-clip-text text-transparent">
@@ -112,7 +112,7 @@ export const Hero = () => {
               initial={reduceMotion ? {} : { opacity: 0, y: 18, scale: 0.98 }}
               animate={reduceMotion ? {} : { opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.7, delay: 0.8, ease: "easeOut" }}
-              className="mx-auto mt-7 grid max-w-lg grid-cols-3 divide-x divide-slate-700/70 rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4 text-left shadow-lg shadow-slate-950/20"
+              className="always-dark mx-auto mt-7 grid max-w-lg grid-cols-3 divide-x divide-slate-700/70 rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4 text-left shadow-lg shadow-slate-950/20"
             >
               <div className="pr-3">
                 <p className="text-xl font-bold text-white">10+</p>
