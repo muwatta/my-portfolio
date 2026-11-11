@@ -469,6 +469,18 @@ pre {
     opacity: 1 !important;
     transform: none !important;
     box-shadow: none !important;
+    background-color: transparent !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  #resume-print-area header,
+  #resume-print-area article,
+  #resume-print-area aside > section > div {
+    background-color: #fff !important;
+  }
+
+  #resume-print-area header {
+    border: 1px solid #cbd5e1 !important;
   }
 
   #resume-print-area a {

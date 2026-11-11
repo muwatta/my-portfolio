@@ -21,45 +21,43 @@ describe("resume page", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: "Abdullahi Oladipupo Musliudeen",
+        name: /Abdullahi Oladipupo\s*Musliudeen/,
       }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Full-Stack Developer | React, TypeScript, Python & Django"),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("main").textContent).toContain(
+      "Full-Stack Developer · React, TypeScript, Python & Django",
+    );
     expect(
       screen.getByRole("link", { name: "abdullahimusliudeen@gmail.com" }),
     ).toHaveAttribute("href", "mailto:abdullahimusliudeen@gmail.com");
-    expect(screen.getByRole("link", { name: "+234 902 664 2320" })).toHaveAttribute(
-      "href",
-      "tel:+2349026642320",
-    );
+    expect(
+      screen.getByRole("link", { name: /\+234 902 664 2320/ }),
+    ).toHaveAttribute("href", "tel:+2349026642320");
 
+    expect(screen.getByText("Profile")).toBeInTheDocument();
     for (const section of [
-      "Professional Summary",
-      "Technical Skills",
-      "Selected Software Projects",
+      "Skills",
+      "Projects",
       "Professional Experience",
       "Education",
       "Languages",
-      "Additional Information",
+      "Interests",
     ]) {
       expect(screen.getByRole("heading", { name: section })).toBeInTheDocument();
     }
 
     for (const project of [
       "Madrasah LMS",
-      "Solace Staff Cooperative Management System",
+      "Solace Staff Cooperative",
       "AgroGuard",
       "Conference Ticket Generator",
     ]) {
       expect(screen.getByText(new RegExp(project))).toBeInTheDocument();
     }
     expect(
-      screen.getByRole("heading", {
-        name: "Bachelor of Education (B.Ed.), Arabic Education",
-      }),
+      screen.getByRole("heading", { name: "Bachelor of Education (B.Ed.)" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Arabic Education")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "LinkedIn" }),
     ).toHaveAttribute(
@@ -76,7 +74,7 @@ describe("resume page", () => {
     ).toBeInTheDocument();
     expect(
       within(screen.getByRole("contentinfo")).getByRole("link", {
-        name: "Get in Touch",
+        name: "Get in touch",
       }),
     ).toHaveAttribute("href", "/contact");
   });
