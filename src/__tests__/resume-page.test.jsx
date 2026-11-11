@@ -69,9 +69,14 @@ describe("resume page", () => {
   it("provides a print-to-PDF control and contact link", () => {
     renderResume();
 
-    expect(
-      screen.getByRole("button", { name: "Print / Save as PDF" }),
-    ).toBeInTheDocument();
+    const printButton = screen.getByRole("button", {
+      name: "Print / Save as PDF",
+    });
+    expect(printButton).toHaveStyle({
+      backgroundColor: "rgb(255, 255, 255)",
+      color: "rgb(15, 23, 42)",
+    });
+    expect(printButton.closest("header")).toHaveClass("always-dark");
     expect(
       within(screen.getByRole("contentinfo")).getByRole("link", {
         name: "Get in touch",

@@ -198,7 +198,7 @@ export const Resume = () => (
     <Seo {...PAGE_SEO["/resume"]} path="/resume" />
 
     <Container>
-      <header className="resume-section relative isolate overflow-hidden rounded-[1.75rem] bg-slate-950 px-6 py-8 text-white shadow-2xl shadow-blue-950/15 sm:px-10 sm:py-10 lg:px-12 lg:py-12">
+      <header className="resume-section always-dark relative isolate overflow-hidden rounded-[1.75rem] bg-slate-950 px-6 py-8 text-white shadow-2xl shadow-blue-950/15 sm:px-10 sm:py-10 lg:px-12 lg:py-12">
         <div
           aria-hidden="true"
           className="absolute -right-20 -top-32 -z-10 h-96 w-96 rounded-full bg-blue-600/25 blur-3xl"
@@ -219,6 +219,7 @@ export const Resume = () => (
           <button
             type="button"
             onClick={() => window.print()}
+            style={{ backgroundColor: "#fff", color: "#0f172a" }}
             className="resume-screen-only inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <HiDownload aria-hidden="true" className="h-4 w-4" />
