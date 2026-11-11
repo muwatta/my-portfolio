@@ -7,9 +7,34 @@ TOKEN_NAME="${TOKEN_NAME:-c0ffee}"
 PUBLIC_HOST="${PUBLIC_HOST:?set PUBLIC_HOST to the public hostname of this host, e.g. executor.example.com}"
 PROXY_PORT="${PROXY_PORT:-8443}"
 UPSTREAM_PORT="${UPSTREAM_PORT:-8080}"
+COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-academy-cpp-executor}"
+COMPOSE_NETWORK="${COMPOSE_NETWORK:-${COMPOSE_PROJECT_NAME}_default}"
+export COMPOSE_PROJECT_NAME COMPOSE_NETWORK
 
 say() { printf '\n=== %s ===\n' "$1"; }
 fail() { printf '\nFAILED: %s\n' "$1" >&2; exit 1; }
+
+install_firewall() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$EXECUTOR_DIR/firewall-executor.sh" install-persistence \
+      || fail "could not install persistent executor firewall rules"
+  else
+    sudo env COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" COMPOSE_NETWORK="$COMPOSE_NETWORK" \
+      "$EXECUTOR_DIR/firewall-executor.sh" install-persistence \
+      || fail "could not install persistent executor firewall rules"
+  fi
+}
+
+verify_firewall() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$EXECUTOR_DIR/firewall-executor.sh" verify \
+      || fail "executor firewall rules are missing; the service will not be started"
+  else
+    sudo env COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" COMPOSE_NETWORK="$COMPOSE_NETWORK" \
+      "$EXECUTOR_DIR/firewall-executor.sh" verify \
+      || fail "executor firewall rules are missing; the service will not be started"
+  fi
+}
 
 command -v docker >/dev/null || fail "docker is not installed"
 docker info >/dev/null 2>&1 || fail "the docker daemon is not running"
@@ -23,10 +48,29 @@ fi
 TOKEN="$(grep '^EXECUTOR_TOKEN=' "$EXECUTOR_DIR/.env" | cut -d= -f2-)"
 [ -n "$TOKEN" ] || fail "EXECUTOR_TOKEN is empty in executor/.env"
 
-say "starting the container"
-( cd "$EXECUTOR_DIR" && docker compose up -d --build )
+if docker network inspect "$COMPOSE_NETWORK" >/dev/null 2>&1; then
+  say "securing the existing executor network before rebuilding"
+  install_firewall
+  verify_firewall
+fi
+
+say "building and creating the container without starting untrusted code"
+( cd "$EXECUTOR_DIR" && docker compose -p "$COMPOSE_PROJECT_NAME" build )
+( cd "$EXECUTOR_DIR" && docker compose -p "$COMPOSE_PROJECT_NAME" create )
+
+say "installing and verifying persistent egress controls before startup"
+install_firewall
+command -v systemctl >/dev/null || fail "systemd is required to verify persistent egress rules"
+systemctl is-enabled --quiet academy-executor-firewall.service \
+  || fail "persistent firewall service is not enabled"
+systemctl is-active --quiet academy-executor-firewall.service \
+  || fail "persistent firewall service is not active"
+verify_firewall
+
+say "starting the executor after network isolation is active"
+( cd "$EXECUTOR_DIR" && docker compose -p "$COMPOSE_PROJECT_NAME" up -d )
 sleep 3
-docker compose -f "$EXECUTOR_DIR/docker-compose.yml" ps
+docker compose -p "$COMPOSE_PROJECT_NAME" -f "$EXECUTOR_DIR/docker-compose.yml" ps
 
 say "the executor answers locally"
 curl -fsS -m 10 -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:${UPSTREAM_PORT}/health" \
@@ -70,32 +114,10 @@ edge function keeps returning grading_unavailable and invents no marks.
 
 Still to do, with a public URL in hand:
   1. Put a TLS proxy in front of 127.0.0.1:8080.
-  2. ./firewall-executor.sh apply        <- egress, see below
-  3. npx supabase secrets set GRADING_EXECUTOR_URL=<url> GRADING_EXECUTOR_KEY=<token>
+  2. Rerun this script with the public URL; it installs and verifies the
+     persistent firewall before configuring Supabase.
 MSG
   exit 0
-fi
-
-say "egress"
-printf 'Has firewall-executor.sh been applied on this host? Enter "yes" if so. '
-read -r FIREWALL
-if [ "$FIREWALL" = "yes" ]; then
-  echo "good: the student's program cannot reach the network"
-else
-  cat <<'MSG'
-
-STOP. Do not point Supabase at this yet.
-
-Until egress is blocked, a student's compiled program can open a socket and reach
-the internet, the database, or anything else reachable from this host. The
-container has no network namespace of its own because it has to be reachable, so
-the host is the only place that can be cut:
-
-    sudo ./firewall-executor.sh apply
-
-Nothing is set in Supabase, so the grader still returns grading_unavailable.
-MSG
-  exit 1
 fi
 
 say "pointing Supabase at it"
@@ -114,7 +136,7 @@ Deployed.
 
   executor        $PUBLIC_URL
   token           in Supabase secrets and executor/.env, nowhere else
-  egress          blocked by firewall-executor.sh
+  egress          blocked by the persistent systemd firewall service
 
 Verified above: reachable, authenticated, and a real program graded correctly.
 
@@ -122,6 +144,7 @@ Worth doing next:
   - Confirm the student path end to end by submitting a graded assignment.
   - The image runs no TLS itself; the proxy does. Renewals and the proxy are now
     part of the availability of grading.
-  - firewall-executor.sh does not survive a daemon restart. Re-apply it, or make
-    it persistent, before you need it twice.
+  - Check the firewall service after host firewall changes with
+    "sudo ./firewall-executor.sh status". Deployment refuses to enable grading
+    if the persistent service or its rules are missing.
 MSG

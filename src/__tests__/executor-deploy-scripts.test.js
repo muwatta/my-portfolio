@@ -12,21 +12,36 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import process from "node:process";
 
 const read = (name) => readFileSync(`executor/${name}`, "utf8");
 const deploy = read("deploy.sh");
 const firewall = read("firewall-executor.sh");
 
 describe("the deploy scripts parse", () => {
-  it.each(["deploy.sh", "firewall-executor.sh"])("%s is valid shell", (name) => {
-    const check = spawnSync("bash", ["-n", `executor/${name}`], { encoding: "utf8" });
-    expect(check.stderr, check.stderr).toBe("");
-    expect(check.status).toBe(0);
-  });
+  it.skipIf(process.platform === "win32").each(["deploy.sh", "firewall-executor.sh"])(
+    "%s is valid shell",
+    (name) => {
+      const check = spawnSync("bash", ["-n", `executor/${name}`], {
+        encoding: "utf8",
+      });
+      expect(check.stderr, check.stderr).toBe("");
+      expect(check.status).toBe(0);
+    },
+  );
 
   it.each(["deploy.sh", "firewall-executor.sh"])("%s is executable", (name) => {
-    // An operator runs these by path.
-    expect(statSync(`executor/${name}`).mode & 0o111).toBeTruthy();
+    if (process.platform === "win32") {
+      const indexEntry = spawnSync(
+        "git",
+        ["ls-files", "--stage", "--", `executor/${name}`],
+        { encoding: "utf8" },
+      );
+      expect(indexEntry.status).toBe(0);
+      expect(indexEntry.stdout).toMatch(/^100755 /);
+    } else {
+      expect(statSync(`executor/${name}`).mode & 0o111).toBeTruthy();
+    }
   });
 
   it("has no apostrophe inside a parameter expansion message", () => {
@@ -70,11 +85,28 @@ describe("deploy.sh refuses to do anything half-finished", () => {
     expect(secretsCall()).toBeGreaterThan(order("expected 401 for a bad token"));
   });
 
-  it("refuses to continue until egress is blocked", () => {
-    expect(secretsCall()).toBeGreaterThan(
-      order("Has firewall-executor.sh been applied"),
-    );
-    expect(deploy).toMatch(/STOP\. Do not point Supabase at this yet\./);
+  it("verifies persistent egress rules before enabling grading", () => {
+    expect(deploy).toMatch(/systemctl is-enabled --quiet academy-executor-firewall\.service/);
+    expect(deploy).toMatch(/systemctl is-active --quiet academy-executor-firewall\.service/);
+    expect(secretsCall()).toBeGreaterThan(order('"$EXECUTOR_DIR/firewall-executor.sh" verify'));
+    expect(deploy).not.toMatch(/read -r FIREWALL/);
+  });
+
+  it("installs and verifies network isolation before starting the executor", () => {
+    const networkCheckAt = order('if docker network inspect "$COMPOSE_NETWORK"');
+    const buildAt = order('docker compose -p "$COMPOSE_PROJECT_NAME" build');
+    const createAt = order('docker compose -p "$COMPOSE_PROJECT_NAME" create');
+    const installExistingAt = deploy.indexOf("\n  install_firewall\n", networkCheckAt);
+    const verifyExistingAt = deploy.indexOf("\n  verify_firewall\n", installExistingAt);
+    const installNewAt = deploy.indexOf("\ninstall_firewall\n", createAt);
+    const verifyNewAt = deploy.indexOf("\nverify_firewall\n", installNewAt);
+    const startAt = order('docker compose -p "$COMPOSE_PROJECT_NAME" up -d');
+    expect(installExistingAt).toBeGreaterThan(networkCheckAt);
+    expect(verifyExistingAt).toBeGreaterThan(installExistingAt);
+    expect(buildAt).toBeGreaterThan(verifyExistingAt);
+    expect(installNewAt).toBeGreaterThan(createAt);
+    expect(verifyNewAt).toBeGreaterThan(installNewAt);
+    expect(startAt).toBeGreaterThan(verifyNewAt);
   });
 
   it("never puts the token on a command line", () => {
@@ -92,20 +124,34 @@ describe("deploy.sh refuses to do anything half-finished", () => {
 
 describe("the firewall script cuts egress without cutting ingress", () => {
   it("is idempotent enough to be re-applied after a daemon restart", () => {
-    // Documented as a manual step rather than pretended to be persistent, and the
-    // status subcommand exists so an operator can check.
     expect(firewall).toMatch(/status\)/);
     expect(firewall).toMatch(/remove\)/);
+    expect(firewall).toMatch(/install-persistence/);
+    expect(firewall).toMatch(/COMPOSE_PROJECT_NAME:-academy-cpp-executor/);
+    expect(firewall).toMatch(/COMPOSE_PROJECT_NAME}_default/);
+    expect(firewall).toMatch(/PartOf=docker\.service/);
+    expect(firewall).toMatch(/systemctl enable --now "\$SERVICE_NAME"/);
   });
 
   it("drops outbound traffic from the executor's network", () => {
-    expect(firewall).toMatch(/-i "\$COMPOSE_NETWORK" ! -d "\$COMPOSE_NETWORK"/);
-    expect(firewall).toMatch(/-o "\$COMPOSE_NETWORK" ! -s "\$COMPOSE_NETWORK"/);
+    expect(firewall).toMatch(/-i "\$interface" ! -d "\$subnet" -j DROP/);
+    expect(firewall).toMatch(/-o "\$interface" ! -s "\$subnet" -j DROP/);
+    expect(firewall).toMatch(/iptables -I "\$chain" 1/);
+    expect(firewall).toMatch(/add_rule INPUT -i "\$interface" -j DROP/);
+  });
+
+  it("verifies installed firewall rules rather than accepting an operator confirmation", () => {
+    expect(firewall).toMatch(/verify_rules\(\)/);
+    expect(firewall).toMatch(/iptables -C DOCKER-USER -i "\$interface" ! -d "\$subnet" -j DROP/);
+    expect(firewall).toMatch(/iptables -C DOCKER-USER -o "\$interface" ! -s "\$subnet" -j DROP/);
+    expect(firewall).toMatch(/iptables -C INPUT -i "\$interface" -j DROP/);
   });
 
   it("returns established traffic so published ports still work", () => {
-    // Without this the executor cannot answer the health check that deploy.sh
-    // relies on to decide whether it is safe to continue.
+    // Replies headed back to the executor are allowed, but established
+    // connections initiated by the executor still hit the outbound drop.
+    expect(firewall).toMatch(/add_rule DOCKER-USER -o "\$interface" \\\n\s+-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN/);
+    expect(firewall).not.toMatch(/add_rule DOCKER-USER -i "\$interface" \\\n\s+-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN/);
     expect(firewall).toMatch(/ESTABLISHED,RELATED -j RETURN/);
   });
 

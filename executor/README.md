@@ -18,15 +18,19 @@ mark. Everything trusted comes from here.
 
 ## Running it
 
-```bash
-export EXECUTOR_TOKEN=$(openssl rand -hex 32)
-docker compose up --build
-./firewall-executor.sh apply
-```
+Run `./deploy.sh` on the Linux executor host. It builds and creates the container
+without starting it, installs and verifies the persistent firewall, and only then
+starts the executor. This ordering prevents untrusted grading jobs from running
+before network isolation is active.
 
 It listens on `:8080` and the port is published on **127.0.0.1 only**. Put a TLS
 reverse proxy in front of it: the service speaks plain HTTP and holds a bearer
 token, so it must not be exposed on a public interface.
+
+The firewall command installs and enables a systemd unit that reapplies the
+egress-blocking rules after Docker starts or restarts. `deploy.sh` verifies that
+the unit is enabled and active and that the rules exist before it starts the
+executor and configures Supabase. If the checks fail, grading is not enabled.
 
 ## Configuration
 
@@ -71,8 +75,9 @@ sandbox exists to withhold.
 
 So egress is cut one level up, on the host, by `firewall-executor.sh`, which drops
 outbound traffic from the executor's Docker network while leaving published ports
-working. That is the only place it can be cut, and it has to be applied on the
-host that runs the container.
+working. That is the only place it can be cut, and its systemd unit must be
+installed on the host that runs the container. Check it with
+`sudo ./firewall-executor.sh status`.
 
 ### Two Docker defaults that silently broke grading
 
