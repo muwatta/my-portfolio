@@ -240,7 +240,7 @@ export default function AcademyHome() {
             </div>
 
             <div id="tracks" className="grid gap-3 scroll-mt-8">
-              {tracks.map(({ name, detail, label, icon: Icon, accent }, index) => (
+              {tracks.map(({ name, detail, label, meta, icon: Icon, accent }, index) => (
                 <article
                   key={name}
                   className={`rounded-2xl border p-4 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 sm:p-5 ${accent}`}
