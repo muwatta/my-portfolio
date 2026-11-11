@@ -55,7 +55,7 @@ export const PAGE_SEO = {
   "/resume": {
     title: "Resume | Abdullahi Musliudeen",
     description:
-      "Resume and CV for Abdullahi Musliudeen: Software Developer building production systems with Django, DRF, PostgreSQL, Redis and React.",
+      "Resume of Abdullahi Oladipupo Musliudeen, full-stack developer working with React, TypeScript, Python, Django, and PostgreSQL.",
     h1: "Resume",
   },
 };

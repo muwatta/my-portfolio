@@ -373,6 +373,11 @@ pre {
 
 @media print {
   @page {
+    size: portrait;
+    margin: 12mm;
+  }
+
+  @page certificate {
     size: landscape;
     margin: 8mm;
   }
@@ -387,6 +392,7 @@ pre {
   }
 
   #academy-certificates-print-area {
+    page: certificate;
     position: fixed !important;
     inset: 0 !important;
     z-index: 99999 !important;
@@ -418,6 +424,55 @@ pre {
 
   #academy-certificates-print-area .academy-certificate:last-child {
     break-after: auto;
+  }
+
+  body:has(#resume-print-area) #root header,
+  body:has(#resume-print-area) #root nav,
+  body:has(#resume-print-area) #root footer {
+    display: none !important;
+  }
+
+  #resume-print-area,
+  #resume-print-area * {
+    visibility: visible !important;
+  }
+
+  #resume-print-area {
+    page: resume;
+    position: relative !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #root #resume-print-area header {
+    display: block !important;
+  }
+
+  #resume-print-area .resume-screen-only {
+    display: none !important;
+  }
+
+  #resume-print-area .resume-project,
+  #resume-print-area .resume-experience {
+    break-inside: avoid;
+  }
+
+  #resume-print-area,
+  #resume-print-area * {
+    color: #0f172a !important;
+    opacity: 1 !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  #resume-print-area a {
+    color: #1d4ed8 !important;
   }
 }
 
