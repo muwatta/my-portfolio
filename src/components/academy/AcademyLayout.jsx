@@ -13,10 +13,11 @@ import { useTheme } from "../../context/useTheme";
 import OfflineStatus from "./OfflineStatus";
 import AcademyFooter from "./AcademyFooter";
 import AcademyAdminSignupAlert from "./AcademyAdminSignupAlert";
-import { STUDENT_NAVIGATION } from "./studentNavigation";
+import { getStudentNavigation } from "./studentNavigation";
 import {
   heartbeatAcademyLearningSession,
   startAcademyLearningSession,
+  getActiveCourseForStudent,
 } from "../../lib/academy";
 
 const TEACHER_LINKS = [
@@ -158,9 +159,32 @@ export default function AcademyLayout({
   const { theme, applyTheme } = useTheme();
   const { pathname } = useLocation();
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const [terminalLanguage, setTerminalLanguage] = useState(null);
 
   const canLearn = isStudent || isAdmin || isSchoolAdmin || isTeacher;
   useSessionHeartbeat(canLearn && workspace === "student", user?.id, pathname);
+
+  useEffect(() => {
+    if (workspace !== "student" || !user?.id) {
+      setTerminalLanguage(null);
+      return undefined;
+    }
+
+    let cancelled = false;
+    getActiveCourseForStudent(user.id)
+      .then((course) => {
+        if (!cancelled) {
+          setTerminalLanguage(course?.language?.toLowerCase() ?? null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTerminalLanguage(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace, user?.id, pathname]);
 
   useEffect(() => {
     setNavigationOpen(false);
@@ -193,7 +217,7 @@ export default function AcademyLayout({
 
   const navigationLinks =
     {
-      student: STUDENT_NAVIGATION,
+      student: getStudentNavigation(terminalLanguage),
       teacher: TEACHER_LINKS,
       grader: GRADER_LINKS,
       admin: ADMIN_LINKS,
@@ -460,7 +484,7 @@ export default function AcademyLayout({
           aria-label="Quick navigation"
           className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden dark:border-slate-800 dark:bg-slate-950/95"
         >
-          {STUDENT_NAVIGATION.filter(({ quickAccess }) => quickAccess).map(
+          {navigationLinks.filter(({ quickAccess }) => quickAccess).map(
             ({ label, to, icon: Icon, end = false }) => (
               <NavLink
                 key={to}

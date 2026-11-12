@@ -34,8 +34,8 @@ export const STUDENT_NAVIGATION = [
     quickAccess: true,
   },
   {
-    label: "Cpp Terminal",
-    to: "/academy/terminal/cpp",
+    label: "Python Terminal",
+    to: "/academy/terminal/python",
     icon: FiCode,
     quickAccess: false,
   },
@@ -106,3 +106,24 @@ export const STUDENT_NAVIGATION = [
     quickAccess: false,
   },
 ];
+
+export function getStudentNavigation(language) {
+  const normalizedLanguage = String(language ?? "").toLowerCase();
+  if (normalizedLanguage === "cpp" || normalizedLanguage === "c++") {
+    return STUDENT_NAVIGATION.map((item) =>
+      item.to === "/academy/terminal/python"
+        ? {
+            ...item,
+            label: "C++ Terminal",
+            to: "/academy/terminal/cpp",
+          }
+        : item,
+    );
+  }
+
+  if (normalizedLanguage === "python") return STUDENT_NAVIGATION;
+
+  return STUDENT_NAVIGATION.filter(
+    (item) => item.to !== "/academy/terminal/python",
+  );
+}

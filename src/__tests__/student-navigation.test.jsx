@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { STUDENT_NAVIGATION } from "../components/academy/studentNavigation";
+import {
+  getStudentNavigation,
+  STUDENT_NAVIGATION,
+} from "../components/academy/studentNavigation";
 
 const layout = readFileSync("src/components/academy/AcademyLayout.jsx", "utf8");
 
@@ -42,6 +45,36 @@ describe("student navigation", () => {
     expect(layout).not.toContain("AcademyTerminalDock");
   });
 
+  it("shows a terminal that matches the learner's active course", () => {
+    const pythonTerminal = getStudentNavigation("python").find(({ to }) =>
+      to.startsWith("/academy/terminal"),
+    );
+    const cppTerminal = getStudentNavigation("cpp").find(({ to }) =>
+      to.startsWith("/academy/terminal"),
+    );
+    const displayNameCppTerminal = getStudentNavigation("C++").find(({ to }) =>
+      to.startsWith("/academy/terminal"),
+    );
+    const unknownCourseTerminal = getStudentNavigation("shell").find(
+      ({ to }) => to.startsWith("/academy/terminal"),
+    );
+
+    expect(pythonTerminal).toMatchObject({
+      label: "Python Terminal",
+      to: "/academy/terminal/python",
+    });
+    expect(cppTerminal).toMatchObject({
+      label: "C++ Terminal",
+      to: "/academy/terminal/cpp",
+    });
+    expect(displayNameCppTerminal).toMatchObject({
+      label: "C++ Terminal",
+      to: "/academy/terminal/cpp",
+    });
+    expect(unknownCourseTerminal).toBeUndefined();
+    expect(layout).toContain("getActiveCourseForStudent(user.id)");
+  });
+
   it("does not expose projects to students", () => {
     expect(STUDENT_NAVIGATION.some(({ to }) => to === "/academy/projects")).toBe(false);
   });
@@ -63,6 +96,6 @@ describe("student navigation", () => {
   it("keeps the complete menu available to mobile users", () => {
     expect(layout).toContain("navigationLinks.map((link) =>");
     expect(layout).toContain('id="academy-navigation"');
-    expect(layout).toContain("STUDENT_NAVIGATION.filter(({ quickAccess }) => quickAccess)");
+    expect(layout).toContain("navigationLinks.filter(({ quickAccess }) => quickAccess)");
   });
 });
