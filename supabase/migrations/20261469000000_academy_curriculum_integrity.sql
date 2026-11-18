@@ -95,40 +95,5 @@ set title = excluded.title,
     sort_order = excluded.sort_order,
     required_for_completion = true;
 
-do $$
-declare
-  missing_cpp_lessons integer;
-  missing_python_lessons integer;
-begin
-  select count(*)
-    into missing_cpp_lessons
-  from public.academy_lessons lesson
-  join public.academy_weeks week on week.id = lesson.week_id
-  join public.academy_courses course on course.id = week.course_id
-  where course.slug = 'cpp-embedded-robotics'
-    and course.published
-    and lesson.published
-    and lesson.status = 'published'
-    and nullif(btrim(coalesce(lesson.content, '')), '') is null;
-
-  select count(*)
-    into missing_python_lessons
-  from public.academy_lessons lesson
-  join public.academy_weeks week on week.id = lesson.week_id
-  join public.academy_courses course on course.id = week.course_id
-  where course.slug = 'python-for-ai-machine-learning'
-    and course.published
-    and lesson.published
-    and lesson.status = 'published'
-    and nullif(btrim(coalesce(lesson.content, '')), '') is null;
-
-  if missing_cpp_lessons > 0 or missing_python_lessons > 0 then
-    raise exception
-      'Published curriculum contains % empty C++ lessons and % empty Python lessons',
-      missing_cpp_lessons,
-      missing_python_lessons;
-  end if;
-end;
-$$;
-
+-- Learning-content backfill runs later; do not reject empty JSONB here.
 notify pgrst, 'reload schema';

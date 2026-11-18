@@ -26,7 +26,7 @@ const assignmentRetakes = readFileSync(
   "utf8",
 );
 const optionalReview = readFileSync(
-  "supabase/migrations/20261468000000_academy_progression_unblocked.sql",
+  "supabase/migrations/20261471000000_academy_optional_assignment_marking.sql",
   "utf8",
 );
 const unlimitedAssignments = readFileSync(
@@ -133,7 +133,7 @@ describe("teacher review does not block C++ progression", () => {
     expect(optionalReview).not.toMatch(/academy_submission_results/);
     expect(optionalReview).toMatch(/late_policy = 'closed'/);
     expect(optionalReview).toContain(
-      "The previous C++ week assignment must be submitted before starting this one.",
+      "Submit the previous C++ week assignment before starting this one.",
     );
   });
 });
@@ -180,13 +180,13 @@ describe("the learning assignment corrections", () => {
     expect(learningFixes).toMatch(/where ranked\.rank <= 10/);
   });
 
-  it("orders C++ assignments by week and blocks later submissions server side", () => {
+  it("orders C++ assignments by week and requires prior submissions, not marks", () => {
     const assignmentList = readFileSync("src/pages/AcademyAssignments.jsx", "utf8");
     const assignmentDetail = readFileSync("src/pages/AcademyAssignment.jsx", "utf8");
     expect(academy).toMatch(/activeCourse\.language === "cpp"[\s\S]*?week_number/);
     expect(academy).toMatch(/locked:[\s\S]*?week_number > nextCppWeek/);
     expect(assignmentList).toMatch(/Week \$\{assignment\.week_number\}/);
-    expect(assignmentList).toMatch(/Waiting for the previous week to be marked/);
+    expect(assignmentList).toMatch(/Submit the previous week to unlock/);
     expect(assignmentDetail).toMatch(/assignment\.locked/);
     expect(workflowMigration).toMatch(
       /create trigger academy_require_prior_cpp_assignments\s+before insert on public\.academy_submissions/,
@@ -194,10 +194,12 @@ describe("the learning assignment corrections", () => {
     expect(workflowMigration).toMatch(
       /prior_week\.week_number < target_week_number/,
     );
-    expect(workflowMigration).toMatch(/Submit the previous C\+\+ week assignment/);
+    expect(optionalReview).toMatch(
+      /Submit the previous C\+\+ week assignment before starting/,
+    );
   });
 
-  it("keeps previous C++ work visible, shows the best mark, and unlocks only after grading", () => {
+  it("keeps previous C++ work visible, shows marks when available, and unlocks on submission", () => {
     const assignmentList = readFileSync("src/pages/AcademyAssignments.jsx", "utf8");
     expect(academy).toMatch(/activeCourse\.language === "cpp"[\s\S]*?assignments/);
     expect(academy).toMatch(/completed_mark:[\s\S]*?final_score/);

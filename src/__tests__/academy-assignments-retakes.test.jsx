@@ -10,6 +10,7 @@ vi.mock("../hooks/useNetworkStatus", () => ({
 }));
 vi.mock("../lib/academy", () => ({
   getAcademyAssignments: vi.fn(),
+  getActiveCourseForStudent: vi.fn().mockResolvedValue({ id: "cpp-course" }),
 }));
 vi.mock("../lib/academyOffline", () => ({
   fetchWithOfflineFallback: vi.fn(),
@@ -81,7 +82,7 @@ describe("weekly assignment retakes", () => {
       screen.getByRole("link", { name: /C\+\+ Week 1/ }),
     ).toHaveAttribute("href", "/academy/assignments/week-one");
     expect(
-      screen.getByText("Waiting for the previous week to be marked"),
+      screen.getByText("Submit the previous week to unlock"),
     ).toBeInTheDocument();
   });
 
@@ -110,7 +111,9 @@ describe("weekly assignment retakes", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("Latest submission · attempt 1 · waiting for your mark"),
+        screen.getByText(
+          "Latest submission · attempt 1 · awaiting feedback (you can continue learning)",
+        ),
       ).toBeInTheDocument();
     });
     expect(screen.queryByText(/Done · Best mark/)).not.toBeInTheDocument();
@@ -140,7 +143,9 @@ describe("weekly assignment retakes", () => {
     );
 
     expect(
-      await screen.findByText("Latest submission · attempt 4 · waiting for your mark"),
+      await screen.findByText(
+        "Latest submission · attempt 4 · awaiting feedback (you can continue learning)",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/mark 80\/100/)).not.toBeInTheDocument();
   });
@@ -205,7 +210,9 @@ describe("weekly assignment retakes", () => {
     );
 
     expect(
-      await screen.findByText("Latest submission · attempt 4 · waiting for your mark"),
+      await screen.findByText(
+        "Latest submission · attempt 4 · awaiting feedback (you can continue learning)",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/mark 80\/100/)).not.toBeInTheDocument();
   });

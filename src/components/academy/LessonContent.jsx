@@ -17,23 +17,27 @@ export default function LessonContent({ content = {} }) {
   const wiring = Array.isArray(content.wiring) ? content.wiring : [];
   const safety = Array.isArray(content.safety) ? content.safety : [];
   const verification = Array.isArray(content.verification) ? content.verification : [];
+  const concepts = Array.isArray(content.concepts) ? content.concepts : [];
   const hasRenderableContent = Boolean(
+    content.goal ||
     content.explanation ||
-      content.connection ||
-      content.project ||
-      content.challenge ||
-      content.reflection ||
-      (Array.isArray(content.paragraphs) && content.paragraphs.length) ||
-      (Array.isArray(content.examples) && content.examples.length) ||
-      (Array.isArray(content.activities) && content.activities.length) ||
-      (Array.isArray(content.skills) && content.skills.length) ||
-      weeklyPlan.length ||
-      hints.length ||
-      components.length ||
-      wiring.length ||
-      safety.length ||
-      verification.length ||
-      content.practical_exercise,
+    content.connection ||
+    content.project ||
+    content.challenge ||
+    content.reflection ||
+    (Array.isArray(content.paragraphs) && content.paragraphs.length) ||
+    (Array.isArray(content.examples) && content.examples.length) ||
+    (Array.isArray(content.activities) && content.activities.length) ||
+    (Array.isArray(content.skills) && content.skills.length) ||
+    weeklyPlan.length ||
+    hints.length ||
+    components.length ||
+    wiring.length ||
+    safety.length ||
+    verification.length ||
+    concepts.length ||
+    content.pattern ||
+    content.practical_exercise,
   );
 
   return (
@@ -49,6 +53,19 @@ export default function LessonContent({ content = {} }) {
             yet. Please try again shortly or contact your teacher.
           </p>
         </div>
+      )}
+      {(content.phase || content.module) && (
+        <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">
+          {[content.phase, content.module].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {content.goal && (
+        <section className="rounded-xl border border-cyan-200 bg-cyan-50 p-5 dark:border-cyan-900 dark:bg-cyan-950/30">
+          <h2 className="font-bold text-slate-900 dark:text-white">
+            Lesson goal
+          </h2>
+          <p className="mt-2">{content.goal}</p>
+        </section>
       )}
       {weeklyPlan.length > 0 && (
         <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-5 dark:border-indigo-900 dark:bg-indigo-950/30">
@@ -75,11 +92,28 @@ export default function LessonContent({ content = {} }) {
         content.paragraphs.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
+      {content.pattern && (
+        <p className="rounded-lg bg-slate-100 px-4 py-3 font-semibold text-slate-900 dark:bg-slate-800 dark:text-white">
+          Key pattern: {content.pattern}
+        </p>
+      )}
+      {concepts.length > 0 && (
+        <section className="rounded-xl border border-slate-200 p-5 dark:border-slate-800">
+          <h2 className="font-bold text-slate-900 dark:text-white">
+            Key concepts
+          </h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {concepts.map((concept) => (
+              <li key={concept}>{concept}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {Array.isArray(content.examples) &&
         content.examples.map((example) => (
           <CodeBlock key={example} code={example} />
         ))}
-      {Array.isArray(content.activities) && (
+      {Array.isArray(content.activities) && content.activities.length > 0 && (
         <section className="rounded-xl border border-cyan-200 bg-cyan-50 p-5 dark:border-cyan-900 dark:bg-cyan-950/30">
           <h2 className="font-bold text-slate-900 dark:text-white">Try this</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -136,7 +170,9 @@ export default function LessonContent({ content = {} }) {
             Component checklist
           </h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            {components.map((item) => <li key={item}>{item}</li>)}
+            {components.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
           </ul>
         </section>
       )}
@@ -146,7 +182,9 @@ export default function LessonContent({ content = {} }) {
             Wiring and setup
           </h2>
           <ol className="mt-2 list-decimal space-y-1 pl-5">
-            {wiring.map((item) => <li key={item}>{item}</li>)}
+            {wiring.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
           </ol>
         </section>
       )}
@@ -154,7 +192,9 @@ export default function LessonContent({ content = {} }) {
         <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
           <h2 className="font-bold">Safety first</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            {safety.map((item) => <li key={item}>{item}</li>)}
+            {safety.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
           </ul>
         </section>
       )}

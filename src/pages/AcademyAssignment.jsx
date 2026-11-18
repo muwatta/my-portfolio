@@ -268,7 +268,7 @@ export default function AcademyAssignment() {
   async function submit(source = sourceCode) {
     if (assignment?.locked) {
       return setNotice(
-        "The previous week's assignment must be marked before starting this one.",
+        "Submit the previous week's assignment before starting this one. Teacher marking is not required to continue.",
       );
     }
     if (!assignment) return setNotice("The assignment is not ready yet.");
@@ -339,10 +339,10 @@ export default function AcademyAssignment() {
         `assignment:${assignment.id}:source`,
       );
       let feedback =
-        "Your submission was received and is waiting for an instructor to review it.";
+        "Your submission was received. You can continue to the next lesson without waiting for teacher marking.";
       if (submitted.error) {
         feedback =
-          "Your submission was received, but its status could not be refreshed. Check your submission history shortly.";
+          "Your submission was received, but its status could not be refreshed. You can continue learning while the result is checked.";
       } else if (submission?.id) {
         try {
           const grading = await requestAcademyDeterministicGrading(
@@ -353,20 +353,20 @@ export default function AcademyAssignment() {
             grading.data?.status === "grading_unavailable"
           ) {
             feedback =
-              "Your submission was received, but automatic grading is unavailable right now. It remains saved for instructor review.";
+              "Your submission was received, but automatic grading is unavailable right now. You can continue learning without waiting for a mark.";
           } else if (grading.data?.status === "grading_failed") {
             feedback =
-              "Your submission was received, but automatic checks could not grade it. It remains saved for instructor review.";
+              "Your submission was received, but automatic checks could not grade it. You can continue learning without waiting for a mark.";
           } else if (grading.data?.status === "graded") {
             feedback =
               "Your submission was received and graded. See your result below.";
           } else {
             feedback =
-              "Your submission was received. Its grading result will appear below when ready.";
+              "Your submission was received. You can continue learning while any grading result is pending.";
           }
         } catch {
           feedback =
-            "Your submission was received, but automatic grading could not be reached. It remains saved for instructor review.";
+            "Your submission was received, but automatic grading could not be reached. You can continue learning without waiting for a mark.";
         }
       } else {
         feedback =
@@ -542,9 +542,8 @@ export default function AcademyAssignment() {
           role="status"
           className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
         >
-          You can review this assignment, but submissions and retakes are
-          locked until all earlier C++ weekly assignments have been marked.
-          Your earlier submission is still awaiting a mark.
+          Submit the previous week’s assignment to unlock this one. You do not
+          need to wait for teacher marking or grading.
         </p>
       )}
       {materialState === "missing" && (
@@ -622,13 +621,13 @@ export default function AcademyAssignment() {
         {submitting
           ? "Submitting..."
           : assignment.locked
-            ? "Waiting for previous mark"
+            ? "Waiting for previous submission"
             : "Submit assignment"}
       </button>
       {assignment.locked && (
         <p className="text-sm text-amber-800 dark:text-amber-200">
-          An instructor must mark every earlier C++ weekly assignment before
-          this assignment can be submitted.
+          You can continue as soon as the earlier assignment is submitted.
+          Teacher marking is optional for progression.
         </p>
       )}
       <section className="space-y-3">

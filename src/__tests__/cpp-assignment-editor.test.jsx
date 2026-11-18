@@ -8,6 +8,7 @@ vi.mock("../hooks/useAcademyAuth", () => ({
 vi.mock("../lib/supabase", () => ({ supabase: null }));
 vi.mock("../lib/academy", () => ({
   getAcademyAssignment: vi.fn(),
+  getActiveCourseForStudent: vi.fn().mockResolvedValue({ id: "c1" }),
   getAcademyCourseMaterials: vi.fn(),
   getAcademyMaterialUrl: vi.fn(),
   getSubmissionCount: vi.fn(),
@@ -190,10 +191,12 @@ describe("which editor an assignment offers", () => {
     renderPage();
 
     expect(
-      await screen.findByRole("button", { name: "Waiting for previous mark" }),
+      await screen.findByRole("button", {
+        name: "Waiting for previous submission",
+      }),
     ).toBeDisabled();
     expect(
-      screen.getByText(/instructor must mark every earlier c\+\+ weekly assignment/i),
+      screen.getByText(/teacher marking is optional for progression/i),
     ).toBeInTheDocument();
   });
 

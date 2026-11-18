@@ -30,4 +30,42 @@ describe("LessonContent", () => {
       screen.queryByRole("heading", { name: "Your weekly plan" }),
     ).not.toBeInTheDocument();
   });
+
+  it("shows lesson goals and key concepts stored in curriculum content", () => {
+    render(
+      <LessonContent
+        content={{
+          phase: "Sensors and control",
+          module: "Reading values",
+          goal: "Use a loop to process each sensor reading.",
+          concepts: ["iteration", "sensor readings"],
+          pattern: "Read → Process → Report",
+          activities: ["Run the program and compare the readings."],
+          verification: ["Check the result against your prediction."],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Lesson goal" })).toBeInTheDocument();
+    expect(screen.getByText("Use a loop to process each sensor reading.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Key concepts" })).toBeInTheDocument();
+    expect(screen.getByText("iteration")).toBeInTheDocument();
+    expect(screen.getByText("sensor readings")).toBeInTheDocument();
+    expect(screen.getByText("Key pattern: Read → Process → Report")).toBeInTheDocument();
+    expect(screen.getByText("Sensors and control · Reading values")).toBeInTheDocument();
+    expect(
+      screen.getByText("Run the program and compare the readings."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Check the result against your prediction."),
+    ).toBeInTheDocument();
+  });
+
+  it("explains when a published lesson has no learning notes", () => {
+    render(<LessonContent content={{}} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Lesson content is being prepared" }),
+    ).toBeInTheDocument();
+  });
 });

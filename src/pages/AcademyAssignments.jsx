@@ -142,7 +142,7 @@ export default function AcademyAssignments() {
               </span>
               {assignment.locked && (
                 <span className="text-amber-700 dark:text-amber-300">
-                  Waiting for the previous week to be marked
+                  Submit the previous week to unlock
                 </span>
               )}
               {assignment.completed_mark != null &&
@@ -170,7 +170,7 @@ export default function AcademyAssignments() {
               <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
                 {assignment.latest_submission_status === "grading"
                   ? `Latest submission · attempt ${assignment.attempts_used} · automatic grading in progress`
-                  : `Latest submission · attempt ${assignment.attempts_used} · waiting for your mark`}
+                  : `Latest submission · attempt ${assignment.attempts_used} · awaiting feedback (you can continue learning)`}
               </p>
             )}
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">

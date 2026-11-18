@@ -2092,7 +2092,7 @@ export async function getAcademyAssignments(studentId) {
       supabase
         .from("academy_submissions")
         .select(
-          "assignment_id, attempt_number, status, academy_submission_results(final_score)",
+          "assignment_id, attempt_number, status, submitted_at, academy_submission_results(final_score)",
         )
         .eq("student_id", studentId),
     ]);
@@ -2144,12 +2144,16 @@ export async function getAcademyAssignments(studentId) {
               left.title.localeCompare(right.title),
           )
         : visibleAssignments;
-    const markedAssignments = new Set(
+    const submittedAssignments = new Set(
       orderedAssignments
         .filter((assignment) =>
           submissionsByAssignment
             .get(assignment.id)
-            ?.some((submission) => submission.submitted_at != null),
+            ?.some(
+              (submission) =>
+                submission.submitted_at != null ||
+                ["submitted", "grading", "graded"].includes(submission.status),
+            ),
         )
         .map((assignment) => assignment.id),
     );
@@ -2158,7 +2162,7 @@ export async function getAcademyAssignments(studentId) {
         ? Math.min(
             ...orderedAssignments.map(
               (assignment) =>
-                markedAssignments.has(assignment.id)
+                submittedAssignments.has(assignment.id)
                   ? Number.MAX_SAFE_INTEGER
                   : assignment.academy_weeks?.week_number ??
                     Number.MAX_SAFE_INTEGER,

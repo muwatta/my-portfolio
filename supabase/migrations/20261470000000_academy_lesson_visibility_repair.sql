@@ -115,7 +115,7 @@ join public.academy_courses course on course.id = week.course_id
 where lesson.week_id = week.id
   and course.slug = 'cpp-embedded-robotics'
   and week.week_number between 1 and 24
-  and lesson.lesson_number between 1 and 4;
+  and lesson.lesson_number between 1 and 5;
 
 -- Python's published flag is the curriculum editor's release choice. Repair
 -- lifecycle metadata only for those released lessons, leaving drafts private.

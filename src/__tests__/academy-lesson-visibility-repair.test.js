@@ -37,7 +37,7 @@ describe("published Academy lesson visibility repair", () => {
 
   it("repairs all C++ weeks and only released Python lessons", () => {
     expect(migration).toMatch(
-      /course\.slug = 'cpp-embedded-robotics'[\s\S]*?week\.week_number between 1 and 24[\s\S]*?lesson\.lesson_number between 1 and 4/,
+      /course\.slug = 'cpp-embedded-robotics'[\s\S]*?week\.week_number between 1 and 24[\s\S]*?lesson\.lesson_number between 1 and 5/,
     );
     expect(migration).toMatch(
       /course\.slug = 'python-for-ai-machine-learning'[\s\S]*?week\.week_number between 1 and 12[\s\S]*?and lesson\.published/,
@@ -51,7 +51,7 @@ describe("published Academy lesson visibility repair", () => {
       migration.indexOf("-- Python's published flag"),
       migration.indexOf("with ordered_lessons"),
     );
-    expect(cppRepair).toContain("lesson.lesson_number between 1 and 4");
+    expect(cppRepair).toContain("lesson.lesson_number between 1 and 5");
     expect(cppRepair).not.toContain("python-for-ai-machine-learning");
     expect(pythonRepair).toContain("and lesson.published");
     expect(pythonRepair).not.toContain("set published = true");
