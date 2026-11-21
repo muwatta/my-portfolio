@@ -3,6 +3,26 @@ import { describe, expect, it } from "vitest";
 
 const MIGRATIONS = "supabase/migrations";
 const files = readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort();
+const integrityVerificationMigrations = new Map([
+  [
+    "20261466000000_python_lesson_content_health.sql",
+    ["Python course must have twelve published weeks"],
+  ],
+  [
+    "20261467000000_cpp_embedded_24_week_curriculum.sql",
+    ["C++ embedded course must have exactly 96 published lessons"],
+  ],
+  [
+    "20261473000000_repair_python_cpp_lesson_content.sql",
+    [
+      "Python lessons 1-11 were not fully restored",
+      "Python lesson-one objective checks were not fully restored",
+      "Python capstone quiz wording remains in lesson-one checks",
+      "Python objective questions must have four choices including the correct answer",
+      "C++ lesson-one content was not fully restored",
+    ],
+  ],
+]);
 
 /**
  * Strips comments and dollar-quoted *function* bodies, so a `raise exception`
@@ -31,13 +51,26 @@ describe("migrations cannot wedge db push", () => {
   const offenders = files.filter(
     (name) =>
       name !== "20261337000000_academy_week_one_assignments.sql" &&
+      !integrityVerificationMigrations.has(name) &&
       /raise\s+exception/i.test(
         topLevel(readFileSync(`${MIGRATIONS}/${name}`, "utf8")),
       ),
   );
 
-  it("has no top level raise exception", () => {
+  it("has no top-level exception outside approved data integrity verifications", () => {
     expect(offenders).toEqual([]);
+  });
+
+  it("keeps explicit postcondition checks in the curriculum repair migrations", () => {
+    for (const [name, requiredChecks] of integrityVerificationMigrations) {
+      const sql = readFileSync(`${MIGRATIONS}/${name}`, "utf8");
+      expect(sql, `${name} should use a bounded verification block`).toMatch(
+        /^\s*do\s*\$\$/m,
+      );
+      for (const check of requiredChecks) {
+        expect(sql, `${name} should retain its ${check} check`).toContain(check);
+      }
+    }
   });
 
   it("has a reconciliation entry for every former probe", () => {

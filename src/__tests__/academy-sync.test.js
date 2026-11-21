@@ -1,14 +1,25 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../lib/offlineStore", () => ({
   OFFLINE_STORES: { syncQueue: "syncQueue" },
+  claimOfflineRecord: vi.fn(),
   getOfflineRecords: vi.fn(),
   putOfflineRecord: vi.fn(),
+  putOfflineRecordIfAbsent: vi.fn(),
 }));
 
-const { getOfflineRecords, putOfflineRecord } = await import("../lib/offlineStore");
-const { getPendingAcademyOperations, syncAcademyOperations, subscribeToAcademySync } =
-  await import("../lib/academySync");
+const {
+  claimOfflineRecord,
+  getOfflineRecords,
+  putOfflineRecord,
+  putOfflineRecordIfAbsent,
+} = await import("../lib/offlineStore");
+const {
+  enqueueAcademyOperation,
+  getPendingAcademyOperations,
+  syncAcademyOperations,
+  subscribeToAcademySync,
+} = await import("../lib/academySync");
 
 describe("offline operation synchronization", () => {
   beforeEach(() => {
@@ -17,6 +28,27 @@ describe("offline operation synchronization", () => {
       configurable: true,
       value: true,
     });
+    claimOfflineRecord.mockImplementation(
+      async (_store, userId, operationId, ownerId) => {
+        const records = await getOfflineRecords("syncQueue", userId);
+        const operation = records
+          .map((record) => record.data)
+          .find((record) => record.operationId === operationId);
+        if (!operation || operation.status !== "pending") return null;
+        const claimed = {
+          ...operation,
+          status: "syncing",
+          syncOwner: ownerId,
+          syncLeaseUntil: new Date(Date.now() + 60000).toISOString(),
+        };
+        await putOfflineRecord("syncQueue", userId, operationId, claimed);
+        return claimed;
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("replays older queued operations before newer ones", async () => {
@@ -73,6 +105,8 @@ describe("offline operation synchronization", () => {
     });
     unsubscribe();
 
+    expect(getOfflineRecords).toHaveBeenCalled();
+    expect(claimOfflineRecord).toHaveBeenCalled();
     expect(states.at(-1)).toMatchObject({
       status: "failed",
       pending: 0,
@@ -116,16 +150,35 @@ describe("offline operation synchronization", () => {
   });
 
   it("syncs different users independently when one user's operation is slow", async () => {
-    getOfflineRecords.mockImplementation(async (_store, userId) => [
-      {
+    const recordsByUser = new Map([
+      ["student-1", [{
         data: {
-          operationId: `${userId}-operation`,
+          operationId: "student-1-operation",
           type: "lesson_complete",
           status: "pending",
           createdAt: "2026-10-09T10:01:00.000Z",
         },
-      },
+      }]],
+      ["student-2", [{
+        data: {
+          operationId: "student-2-operation",
+          type: "lesson_complete",
+          status: "pending",
+          createdAt: "2026-10-09T10:01:00.000Z",
+        },
+      }]],
     ]);
+    getOfflineRecords.mockImplementation(async (_store, userId) => [
+      ...(recordsByUser.get(userId) ?? []),
+    ]);
+    putOfflineRecord.mockImplementation(async (_store, userId, id, data) => {
+      recordsByUser.set(
+        userId,
+        (recordsByUser.get(userId) ?? []).map((record) =>
+          record.data.operationId === id ? { data } : record,
+        ),
+      );
+    });
 
     let releaseFirst;
     let markFirstStarted;
@@ -151,5 +204,244 @@ describe("offline operation synchronization", () => {
     await firstSync;
 
     expect(secondHandler).toHaveBeenCalledOnce();
+  });
+
+  it("retries a transient failure after its backoff expires", async () => {
+    let queue = [{
+      data: {
+        operationId: "retry-operation",
+        type: "lesson_complete",
+        status: "pending",
+        attempts: 0,
+        createdAt: "2026-10-09T10:01:00.000Z",
+      },
+    }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      queue = queue.map((record) =>
+        record.data.operationId === id ? { data } : record,
+      );
+    });
+
+    await syncAcademyOperations("student-1", {
+      lesson_complete: async () => {
+        throw new Error("Temporary network failure.");
+      },
+    });
+    expect(queue[0].data).toMatchObject({
+      status: "pending",
+      attempts: 1,
+      permanent: false,
+    });
+
+    queue[0].data.nextRetryAt = new Date(Date.now() - 1000).toISOString();
+    const retryHandler = vi.fn();
+    await syncAcademyOperations("student-1", {
+      lesson_complete: retryHandler,
+    });
+
+    expect(retryHandler).toHaveBeenCalledOnce();
+    expect(queue[0].data.status).toBe("synced");
+  });
+
+  it("keeps later assignment submissions queued while an earlier one backs off", async () => {
+    vi.useFakeTimers();
+    const queue = [
+      {
+        data: {
+          operationId: "week-1",
+          type: "assignment_submission",
+          status: "pending",
+          attempts: 1,
+          nextRetryAt: new Date(Date.now() + 60000).toISOString(),
+          createdAt: "2026-10-09T10:01:00.000Z",
+        },
+      },
+      {
+        data: {
+          operationId: "week-2",
+          type: "assignment_submission",
+          status: "pending",
+          attempts: 0,
+          createdAt: "2026-10-09T10:02:00.000Z",
+        },
+      },
+    ];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      const record = queue.find((item) => item.data.operationId === id);
+      if (record) record.data = data;
+    });
+    const submitAssignment = vi.fn();
+
+    await syncAcademyOperations("student-1", {
+      assignment_submission: submitAssignment,
+    });
+
+    expect(submitAssignment).not.toHaveBeenCalled();
+    expect(queue.map((record) => record.data.status)).toEqual([
+      "pending",
+      "pending",
+    ]);
+  });
+
+  it("automatically retries transient failures after their backoff", async () => {
+    vi.useFakeTimers();
+    const queue = [
+      {
+        data: {
+          operationId: "retry-on-timer",
+          type: "lesson_complete",
+          status: "pending",
+          attempts: 0,
+          createdAt: "2026-10-09T10:01:00.000Z",
+        },
+      },
+    ];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      const record = queue.find((item) => item.data.operationId === id);
+      if (record) record.data = data;
+    });
+    const handler = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Temporary network failure."))
+      .mockResolvedValue(undefined);
+
+    await syncAcademyOperations("student-1", {
+      lesson_complete: handler,
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(queue[0].data.status).toBe("synced");
+  });
+
+  it("does not replace or replay an operation enqueued twice with the same id", async () => {
+    const stored = new Map();
+    putOfflineRecordIfAbsent.mockImplementation(
+      async (_store, userId, id, data) => {
+        const key = `${userId}:${id}`;
+        if (stored.has(key)) return false;
+        stored.set(key, data);
+        return true;
+      },
+    );
+    const operation = {
+      operationId: "stable-operation",
+      type: "lesson_complete",
+      payload: { lessonId: "lesson-1" },
+    };
+
+    await enqueueAcademyOperation("student-1", operation);
+    await enqueueAcademyOperation("student-1", operation);
+    await enqueueAcademyOperation("student-2", operation);
+
+    expect(stored.size).toBe(2);
+    expect(putOfflineRecordIfAbsent).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves later operations queued when the network drops mid-sync", async () => {
+    const queue = [
+      {
+        data: {
+          operationId: "first",
+          type: "lesson_complete",
+          status: "pending",
+          createdAt: "2026-10-09T10:01:00.000Z",
+        },
+      },
+      {
+        data: {
+          operationId: "second",
+          type: "lesson_complete",
+          status: "pending",
+          createdAt: "2026-10-09T10:02:00.000Z",
+        },
+      },
+    ];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      const record = queue.find((item) => item.data.operationId === id);
+      if (record) record.data = data;
+    });
+    const completeSecond = vi.fn();
+
+    await syncAcademyOperations("student-1", {
+      lesson_complete: async (_payload, operation) => {
+        if (operation.operationId === "first") {
+          Object.defineProperty(navigator, "onLine", {
+            configurable: true,
+            value: false,
+          });
+        } else {
+          completeSecond();
+        }
+      },
+    });
+
+    expect(queue[0].data.status).toBe("synced");
+    expect(queue[1].data.status).toBe("pending");
+    expect(completeSecond).not.toHaveBeenCalled();
+  });
+
+  it("does not sync queued work after the authenticated user changes", async () => {
+    const queue = [{
+      data: {
+        operationId: "account-bound-operation",
+        type: "lesson_complete",
+        status: "pending",
+        createdAt: "2026-10-09T10:01:00.000Z",
+      },
+    }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      queue[0] = { data };
+    });
+    const handler = vi.fn();
+
+    await syncAcademyOperations(
+      "student-1",
+      { lesson_complete: handler },
+      { isSessionCurrent: async () => false },
+    );
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(queue[0].data).toMatchObject({
+      status: "pending",
+      syncOwner: null,
+    });
+  });
+
+  it("coalesces duplicate sync requests for the same user", async () => {
+    const queue = [{
+      data: {
+        operationId: "single-operation",
+        type: "lesson_complete",
+        status: "pending",
+        createdAt: "2026-10-09T10:01:00.000Z",
+      },
+    }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      queue[0] = { data };
+    });
+    let releaseHandler;
+    const gate = new Promise((resolve) => {
+      releaseHandler = resolve;
+    });
+    const handler = vi.fn(async () => gate);
+
+    const first = syncAcademyOperations("student-1", {
+      lesson_complete: handler,
+    });
+    const second = syncAcademyOperations("student-1", {
+      lesson_complete: handler,
+    });
+    await Promise.resolve();
+    releaseHandler();
+    await Promise.all([first, second]);
+
+    expect(handler).toHaveBeenCalledOnce();
   });
 });

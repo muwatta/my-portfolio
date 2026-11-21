@@ -222,7 +222,7 @@ export default function AcademyLessons() {
                   ].map(([label, count, color]) => (
                     <div key={label} className="min-w-0">
                       <div className={`h-1.5 rounded-full ${color}`} />
-                      <p className="mt-1 truncate text-[10px] font-semibold text-slate-300">
+                      <p className="mt-1 truncate text-[11px] font-semibold text-slate-300">
                         {count} {label}
                       </p>
                     </div>

@@ -1,18 +1,20 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const layout = readFileSync("src/components/academy/AcademyLayout.jsx", "utf8");
+const workspaceNavigation = readFileSync(
+  "src/components/academy/workspaceNavigation.js",
+  "utf8",
+);
 const studentNavigation = readFileSync(
   "src/components/academy/studentNavigation.js",
   "utf8",
 );
+const layout = readFileSync("src/components/academy/AcademyLayout.jsx", "utf8");
 const app = readFileSync("src/App.jsx", "utf8");
 
 function extractLinks(constantName) {
   const source =
-    constantName === "STUDENT_LINKS"
-      ? studentNavigation
-      : layout;
+    constantName === "STUDENT_LINKS" ? studentNavigation : workspaceNavigation;
   const declaration =
     constantName === "STUDENT_LINKS" ? "STUDENT_NAVIGATION" : constantName;
   const block = source.match(

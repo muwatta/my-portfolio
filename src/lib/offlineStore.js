@@ -72,6 +72,75 @@ export async function putOfflineRecord(storeName, userId, id, data) {
   return data;
 }
 
+export async function putOfflineRecordIfAbsent(storeName, userId, id, data) {
+  if (!userId) throw new Error("An authenticated student is required.");
+  const database = await openDatabase();
+  const transaction = database.transaction(storeName, "readwrite");
+  const store = transaction.objectStore(storeName);
+  const key = recordKey(userId, id);
+  let inserted = false;
+  const request = store.get(key);
+  request.onsuccess = () => {
+    if (request.result) return;
+    store.add({
+      key,
+      id,
+      userId,
+      data,
+      updatedAt: new Date().toISOString(),
+    });
+    inserted = true;
+  };
+  await transactionDone(transaction);
+  database.close();
+  return inserted;
+}
+
+export async function claimOfflineRecord(
+  storeName,
+  userId,
+  id,
+  ownerId,
+  leaseMs = 60000,
+) {
+  if (!userId) throw new Error("An authenticated student is required.");
+  const database = await openDatabase();
+  const transaction = database.transaction(storeName, "readwrite");
+  const store = transaction.objectStore(storeName);
+  const request = store.get(recordKey(userId, id));
+  let claimed = null;
+  request.onsuccess = () => {
+    const record = request.result;
+    if (!record) return;
+    const operation = record.data;
+    const now = Date.now();
+    const retryable =
+      operation.status === "pending" ||
+      (operation.status === "failed" &&
+        !operation.permanent &&
+        (operation.attempts || 0) < 5 &&
+        (!operation.nextRetryAt || Date.parse(operation.nextRetryAt) <= now));
+    const expiredLease =
+      operation.status === "syncing" &&
+      (!operation.syncLeaseUntil || Date.parse(operation.syncLeaseUntil) <= now);
+    if (!retryable && !expiredLease) return;
+    claimed = {
+      ...operation,
+      status: "syncing",
+      syncOwner: ownerId,
+      syncLeaseUntil: new Date(now + leaseMs).toISOString(),
+    };
+    store.put({
+      ...record,
+      data: claimed,
+      updatedAt: new Date(now).toISOString(),
+    });
+  };
+  await transactionDone(transaction);
+  database.close();
+  return claimed;
+}
+
 export async function getOfflineRecord(storeName, userId, id) {
   if (!userId) return null;
   const database = await openDatabase();

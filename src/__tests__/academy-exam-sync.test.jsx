@@ -29,6 +29,7 @@ vi.mock("../lib/academySync", () => ({
   syncAcademyOperations: vi.fn((userId, handlers) => {
     // Capture the handler table the component builds on mount.
     sync.handlers = handlers;
+    return Promise.resolve({ processed: 0, pending: 0, failed: 0 });
   }),
 }));
 

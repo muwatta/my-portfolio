@@ -61,7 +61,7 @@ describe("assignment file uploads", () => {
     expect(workflow).toMatch(/schedule:/);
     expect(workflow).toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
     expect(workflow).toMatch(/academy-cleanup-assignment-files/);
-    expect(readme).toMatch(/uploaded assignment files\s+after 14 days/);
+    expect(readme).toMatch(/Uploaded assignment files are removed from storage after 14 days/);
   });
 
   it("runs a scheduled cleanup daily so files expire at the 14-day threshold", () => {

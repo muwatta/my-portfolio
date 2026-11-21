@@ -349,7 +349,7 @@ export const Resume = () => (
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`View ${project.name} on GitHub`}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300"
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300"
                     >
                       GitHub
                       <HiExternalLink

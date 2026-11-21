@@ -202,7 +202,7 @@ describe("the grading screen", () => {
     expect(inbox).toMatch(/const numericScore = String\(score\)\.trim\(\)/);
     expect(inbox).toMatch(/numericScore > maximum/);
     expect(inbox).toMatch(/Enter a mark from 0 to \$\{maximum\}/);
-    expect(inbox).toMatch(/max=\{current\.max_score \?\? 100\}/);
+    expect(inbox).toMatch(/max=\{maximum\}/);
   });
 
   it("puts manual marking and feedback at the center of the review UI", () => {

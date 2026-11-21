@@ -66,7 +66,7 @@ describe("school administrator privacy boundary", () => {
 
   it("routes school admins to a distinct guarded dashboard", () => {
     expect(authContext).toMatch(
-      /const \[adminStatus, setAdminStatus\] = useState\(false\)/,
+      /const \[adminStatus, setAdminStatus\] = useState\(null\)/,
     );
     expect(authContext).toMatch(
       /const \[profileSettled, setProfileSettled\] = useState\(false\)/,

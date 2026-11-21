@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { FiBookOpen, FiCode, FiCpu } from "react-icons/fi";
 import { useTheme } from "../context/useTheme";
@@ -6,6 +7,11 @@ import AcademyFooter from "../components/academy/AcademyFooter";
 import AcademyLoadingScreen from "../components/academy/AcademyLoadingScreen";
 import Seo from "../components/seo/Seo";
 import { ACADEMY } from "../data/academy";
+import {
+  coursePath,
+  courseSummary,
+  fetchPublicCourses,
+} from "../lib/publicCourses";
 
 const tracks = [
   {
@@ -91,6 +97,54 @@ export default function AcademyHome() {
   const { theme, toggle } = useTheme();
   const { initializing, user, isAdmin, isSchoolAdmin, isTeacher } =
     useAcademyAuth();
+  const [publishedCourses, setPublishedCourses] = useState([]);
+  const [courseLoadState, setCourseLoadState] = useState("loading");
+  const [courseLoadError, setCourseLoadError] = useState(null);
+  const [selectedSubject, setSelectedSubject] = useState("All");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPublicCourses()
+      .then((courses) => {
+        if (cancelled) return;
+        setPublishedCourses(courses);
+        setCourseLoadState("ready");
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setCourseLoadError(error);
+        setCourseLoadState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const courseSubjects = useMemo(
+    () => [
+      "All",
+      ...new Set(
+        publishedCourses.map((course) => {
+          const language = course.language.trim().toLowerCase();
+          return language === "cpp" || language === "c++"
+            ? "C++"
+            : language === "python"
+              ? "Python"
+              : course.language;
+        }),
+      ),
+    ],
+    [publishedCourses],
+  );
+  const visibleCourses = publishedCourses.filter((course) => {
+    if (selectedSubject === "All") return true;
+    const language = course.language.trim().toLowerCase();
+    return selectedSubject === "C++"
+      ? language === "cpp" || language === "c++"
+      : selectedSubject === "Python"
+        ? language === "python"
+        : course.language === selectedSubject;
+  });
 
   if (initializing) {
     return (
@@ -268,6 +322,97 @@ export default function AcademyHome() {
               ))}
             </div>
           </div>
+        </section>
+
+        <section
+          aria-label="Published courses"
+          className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-8 sm:py-20"
+        >
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
+                Course library
+              </p>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                Choose a learning path
+              </h2>
+              <p className="mt-3 leading-7 text-slate-600 dark:text-slate-300">
+                Explore the courses currently published in the Academy.
+              </p>
+            </div>
+            {courseSubjects.length > 1 && (
+              <div
+                className="flex flex-wrap gap-2"
+                aria-label="Filter courses by subject"
+              >
+                {courseSubjects.map((subject) => (
+                  <button
+                    key={subject}
+                    type="button"
+                    aria-pressed={selectedSubject === subject}
+                    onClick={() => setSelectedSubject(subject)}
+                    className={`min-h-11 rounded-full border px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 ${
+                      selectedSubject === subject
+                        ? "border-slate-950 bg-slate-950 text-white dark:border-white dark:bg-white dark:text-slate-950"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {subject}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {courseLoadState === "loading" && (
+            <p className="mt-8 text-sm text-slate-600 dark:text-slate-300" role="status">
+              Loading published courses…
+            </p>
+          )}
+          {courseLoadState === "error" && (
+            <p
+              className="mt-8 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+              role="alert"
+            >
+              Published courses could not be loaded. Please try again later.
+              <span className="sr-only">{courseLoadError?.message}</span>
+            </p>
+          )}
+          {courseLoadState === "ready" && visibleCourses.length === 0 && (
+            <p className="mt-8 text-sm text-slate-600 dark:text-slate-300">
+              No published courses are available for this subject yet.
+            </p>
+          )}
+          {courseLoadState === "ready" && visibleCourses.length > 0 && (
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleCourses.map((course) => (
+                <article
+                  key={course.id}
+                  className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-teal-700 dark:text-teal-300">
+                    {course.language}
+                  </p>
+                  <h3 className="mt-2 text-xl font-extrabold text-slate-950 dark:text-white">
+                    {course.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                    {courseSummary(course)}
+                  </p>
+                  <p className="mt-4 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    {course.durationWeeks} weeks
+                  </p>
+                  <Link
+                    to={coursePath(course.slug)}
+                    aria-label={`View ${course.title}`}
+                    className={`mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-lg bg-slate-950 px-4 text-sm font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200 ${focusRing}`}
+                  >
+                    View course
+                  </Link>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <section id="outcomes" className="border-y border-slate-200 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/40">

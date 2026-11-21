@@ -17,6 +17,8 @@ It also provides separate workspaces for learners, teachers, graders, and school
 
 Privacy is enforced by the database as well as the interface: Supabase PostgreSQL Row Level Security and server-side functions scope sensitive reads and writes. Hiding a page or control in the browser is not treated as an authorization boundary.
 
+Uploaded assignment files are removed from storage after 14 days; submission history is retained with the file reference cleared.
+
 ---
 
 ## Application architecture

@@ -19,7 +19,10 @@ const sharedRequests = readFileSync(
   "src/components/academy/AcademyStudentSignupRequests.jsx",
   "utf8",
 );
-const layout = readFileSync("src/components/academy/AcademyLayout.jsx", "utf8");
+const navigation = readFileSync(
+  "src/components/academy/workspaceNavigation.js",
+  "utf8",
+);
 const academyLibrary = readFileSync("src/lib/academy.js", "utf8");
 const app = readFileSync("src/App.jsx", "utf8");
 
@@ -49,7 +52,7 @@ describe("school-scoped signup review", () => {
   it("exposes shared signup review to superadmins, assigned teachers, and school admins", () => {
     expect(adminStudents).toMatch(/isAdmin && \([\s\S]*?<AcademyStudentSignupRequests/);
     expect(teacherSignupPage).toMatch(/<AcademyStudentSignupRequests/);
-    expect(layout).toMatch(/Student signups.*\/academy\/teacher\/signups/);
+    expect(navigation).toMatch(/Student signups.*\/academy\/teacher\/signups/);
     expect(app).toMatch(/path="\/academy\/teacher\/signups"[\s\S]*?AcademyTeacherSignups/);
     expect(sharedRequests).toMatch(/Approve and create account/);
     expect(sharedRequests).toMatch(/Reject request/);

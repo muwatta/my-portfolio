@@ -507,7 +507,7 @@ export default function AcademyPractice() {
         </h1>
         <p className="mt-2 text-slate-600 dark:text-slate-300">
           {selectedLessonId
-            ? "Your session is saved as you work."
+            ? "Your teacher-prepared question set mixes easy, intermediate, and hard questions when available. Your session is saved as you work."
             : "Pick up where you left off, choose a lesson, or try a standalone command-line topic."}
         </p>
       </header>

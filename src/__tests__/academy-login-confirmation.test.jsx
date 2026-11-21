@@ -37,7 +37,7 @@ describe("Academy login confirmation resend", () => {
     );
 
     fireEvent.change(
-      screen.getByLabelText(/Verified email or registration number/),
+      screen.getByLabelText(/Email, student number, or staff ID/),
       {
         target: { value: " Student@Example.com " },
       },
@@ -62,7 +62,7 @@ describe("Academy login confirmation resend", () => {
     );
 
     fireEvent.change(
-      screen.getByLabelText(/Verified email or registration number/),
+      screen.getByLabelText(/Email, student number, or staff ID/),
       {
         target: { value: "not-an-email" },
       },

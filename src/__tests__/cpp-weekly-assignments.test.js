@@ -70,7 +70,7 @@ describe("every C++ week has a graded assignment", () => {
 
   it("sets an author, because created_by is not nullable", () => {
     expect(migration).toMatch(/created_by/);
-    expect(migration).toMatch(/coalesce\([\s\S]*?academy_primary_admin_id\(\)/);
+    expect(migration).toMatch(/coalesce\([\s\S]*?academy_seed_author\(\)/);
   });
 });
 
@@ -122,7 +122,7 @@ describe("these assignments are not a progress gate yet", () => {
   });
 
   it("is re-runnable without duplicating", () => {
-    expect(migration).toMatch(/where not exists \([\s\S]*?existing\.title = seed\.title/);
+    expect(migration).toMatch(/and not exists \([\s\S]*?existing\.title = seed\.title/);
   });
 });
 

@@ -198,12 +198,12 @@ describe("the signup form no longer asks for a number", () => {
 
   it("requires school selection before signup and explains number issuance", () => {
     expect(page).toMatch(/if \(!selectedSchool\)/);
-    expect(page).toMatch(/issued for you automatically/);
+    expect(page).toMatch(/registration number is issued automatically after email\s+confirmation/i);
   });
 
   it("allows the verified student number as a login identifier", () => {
     const loginPage = readFileSync("src/pages/AcademyLogin.jsx", "utf8");
-    expect(loginPage).toMatch(/Verified email or registration number/);
+    expect(loginPage).toMatch(/Email, student number, or staff ID/);
     expect(ctx).toMatch(/academy-registration-login/);
   });
 

@@ -99,7 +99,21 @@ export default function OfflineStatus() {
     };
     const sync = () => {
       if (user?.id && navigator.onLine) {
-        void syncAcademyOperations(user.id, handlers);
+        void syncAcademyOperations(user.id, handlers, {
+          isSessionCurrent: async (expectedUserId) => {
+            if (!supabase) return false;
+            const { data, error } = await supabase.auth.getSession();
+            if (error) throw error;
+            return data.session?.user?.id === expectedUserId;
+          },
+        }).catch((error) => {
+          setState((current) => ({
+            ...current,
+            status: "failed",
+            pending: Math.max(current.pending, 1),
+            lastError: error?.message || "Academy progress could not be synchronized.",
+          }));
+        });
       }
     };
     const handleServiceWorkerMessage = (event) => {
@@ -109,7 +123,7 @@ export default function OfflineStatus() {
     const unsubscribe = subscribeToAcademySync((nextState) => {
       setState((current) => ({ ...current, ...nextState }));
       if (nextState.online && nextState.status === "reconnected") sync();
-    });
+    }, user?.id);
     sync();
     return () => {
       navigator.serviceWorker?.removeEventListener("message", handleServiceWorkerMessage);

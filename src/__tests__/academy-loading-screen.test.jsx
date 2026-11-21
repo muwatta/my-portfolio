@@ -31,7 +31,12 @@ describe("Academy loading experience", () => {
   });
 
   it("uses the animated screen while the admin guard resolves access", () => {
-    authState.current = { initializing: true, isAdmin: false, isTeacher: false };
+    authState.current = {
+      isConfigured: true,
+      initializing: true,
+      isAdmin: false,
+      isTeacher: false,
+    };
     renderGuard(<AcademyAdminGuard />);
 
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -40,7 +45,12 @@ describe("Academy loading experience", () => {
   });
 
   it("uses a student-specific screen while student access resolves", () => {
-    authState.current = { initializing: true, isAdmin: false, isTeacher: false };
+    authState.current = {
+      isConfigured: true,
+      initializing: true,
+      isAdmin: false,
+      isTeacher: false,
+    };
     renderGuard(<AcademyStudentGuard />);
 
     expect(screen.getByRole("status")).toHaveTextContent(

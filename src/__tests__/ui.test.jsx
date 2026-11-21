@@ -24,8 +24,7 @@ describe("Portfolio UI (browser rendering)", () => {
 
   beforeEach(() => {
     localStorage.clear();
-    document.documentElement.classList.remove("light");
-    document.documentElement.classList.add("dark");
+    localStorage.setItem("theme", "dark");
   });
 
   it("renders the homepage with identity and navigation", async () => {
@@ -33,8 +32,11 @@ describe("Portfolio UI (browser rendering)", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /Abdullahi Musliudeen/i,
+        name: /Build useful systems\.\s*Teach others to build them\./i,
       }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Abdullahi Musliudeen" }),
     ).toBeInTheDocument();
     const logoLinks = await screen.findAllByRole("link", {
       name: /Muwatta home/i,

@@ -76,7 +76,7 @@ export const Skills = () => (
 
             <div className="mt-auto pt-6">
               <div className="rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-950/60">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                   Applied in
                 </p>
                 <p className="mt-1.5 text-xs font-medium leading-5 text-slate-700 dark:text-slate-300">

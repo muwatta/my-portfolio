@@ -23,13 +23,14 @@ function AdminOverview() {
 
 describe("Academy route guards", () => {
   beforeEach(() => {
-    authState.current = {};
+    authState.current = { isConfigured: true };
   });
 
   it("keeps an admin on the page they refreshed", async () => {
     // First render: session restored but the profile has not resolved yet.
     // This is the exact frame that used to bounce the user away.
     authState.current = {
+      isConfigured: true,
       initializing: true,
       user: { id: "u1" },
       isAdmin: false,
@@ -57,6 +58,7 @@ describe("Academy route guards", () => {
     expect(screen.queryByText("Admin students page")).toBeNull();
 
     authState.current = {
+      isConfigured: true,
       initializing: false,
       user: { id: "u1" },
       isAdmin: true,
@@ -88,6 +90,7 @@ describe("Academy route guards", () => {
 
   it("allows a teacher to open their own learning space", async () => {
     authState.current = {
+      isConfigured: true,
       initializing: false,
       user: { id: "u1" },
       isAdmin: false,
@@ -121,6 +124,7 @@ describe("Academy route guards", () => {
 
   it("allows a school administrator to open their own learning space", async () => {
     authState.current = {
+      isConfigured: true,
       initializing: false,
       user: { id: "u1" },
       isAdmin: false,
@@ -154,6 +158,7 @@ describe("Academy route guards", () => {
 
   it("redirects the superadmin to the management dashboard", async () => {
     authState.current = {
+      isConfigured: true,
       initializing: false,
       isAdmin: true,
       isSchoolAdmin: false,
@@ -186,6 +191,7 @@ describe("Academy route guards", () => {
 
   it("does not treat an unverified admin role as a student during a connection failure", async () => {
     authState.current = {
+      isConfigured: true,
       initializing: false,
       isAdmin: null,
       isSchoolAdmin: null,

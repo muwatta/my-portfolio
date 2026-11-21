@@ -227,7 +227,7 @@ describe("AcademyPractice saved session", () => {
     expect(screen.getAllByRole("button", { name: "Submit answer" })[0]).toBeEnabled();
   });
 
-  it("creates a fresh session and loads its prepared question set when practice opens without a session id", async () => {
+  it("creates a fresh session without loading hub-only counts when practice opens without a session id", async () => {
     renderPractice("/academy/practice?lesson=lesson-1");
 
     await screen.findByRole("radio", { name: "true" });
@@ -235,7 +235,7 @@ describe("AcademyPractice saved session", () => {
       "lesson-1",
       expect.any(String),
     );
-    expect(api.getAcademyPracticeQuestionCounts).toHaveBeenCalledWith("student-1");
+    expect(api.getAcademyPracticeQuestionCounts).not.toHaveBeenCalled();
   });
 
   it("automatically mixes practice difficulty without showing a level chooser", async () => {

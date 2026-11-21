@@ -28,7 +28,10 @@ const assignmentActivitySync = readFileSync(
 const assignmentEditor = readFileSync("src/pages/AcademyTeacherAssignments.jsx", "utf8");
 const academyLibrary = readFileSync("src/lib/academy.js", "utf8");
 const appRoutes = readFileSync("src/App.jsx", "utf8");
-const academyLayout = readFileSync("src/components/academy/AcademyLayout.jsx", "utf8");
+const academyLayout = readFileSync(
+  "src/components/academy/workspaceNavigation.js",
+  "utf8",
+);
 
 describe("manual grading authorization", () => {
   it("separates graders from teachers and limits appointment to the superadmin", () => {
@@ -79,9 +82,14 @@ describe("practice question uniqueness", () => {
     expect(practiceGenerator).toMatch(/deduplicateQuestions\(preparedQuestions/);
   });
 
-  it("rejects duplicate generated prompts and requires a complete prepared set", () => {
-    expect(practiceGenerator).toMatch(/deduplicateQuestions\(validQuestions\)\.length === QUESTION_COUNT/);
-    expect(practiceGenerator).toMatch(/selectedQuestions\.length === QUESTION_COUNT/);
+  it("rejects duplicate prompts and persists the available prepared question set", () => {
+    expect(practiceGenerator).toMatch(
+      /const eligibleQuestions = deduplicateQuestions\(preparedQuestions/,
+    );
+    expect(practiceGenerator).toMatch(/if \(selectedQuestions\.length === 0\)/);
+    expect(practiceGenerator).toMatch(
+      /saved\.data\.length !== existingQuestionCount \+ selectedQuestions\.length/,
+    );
   });
 
   it("normalizes Unicode letters and numbers when comparing prompts", () => {

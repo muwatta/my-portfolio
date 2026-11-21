@@ -37,7 +37,9 @@ describe("prepared practice session generation", () => {
     expect(generator).toContain('.eq("status", "published")');
     expect(generator).toContain('.is("practice_session_id", null)');
     expect(generator).toContain('["multiple_choice", "true_false", "short_answer"]');
-    expect(generator).toContain("selectMixedQuestionSet(eligibleQuestions)");
+    expect(generator).toMatch(
+      /selectMixedQuestionSet\(\s*unseenQuestions,\s*MAX_QUESTION_COUNT - existingQuestionCount/,
+    );
     expect(generator).toContain("No teacher-prepared practice questions are available");
     expect(generator).not.toContain("AI_PROVIDER_API_KEY");
     expect(generator).not.toContain("api.openai.com");
@@ -47,7 +49,9 @@ describe("prepared practice session generation", () => {
 
   it("accepts available question counts without requiring a fixed difficulty mix", () => {
     expect(generator).toContain("const MAX_QUESTION_COUNT = 5");
-    expect(generator).toContain("questions.length <= MAX_QUESTION_COUNT");
+    expect(generator).toContain(
+      "existingQuestions.data.length > MAX_QUESTION_COUNT",
+    );
     expect(generator).toContain("const candidates = questions.slice()");
     expect(generator).not.toContain("PRACTICE_DIFFICULTY_MIX");
     expect(generator).not.toContain("generationResponse");

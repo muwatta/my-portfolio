@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(
+  "supabase/migrations/20261440000000_academy_weekly_points_history.sql",
+  "utf8",
+);
+const topTenLeaderboard = readFileSync(
   "supabase/migrations/20261441000000_academy_weekly_leaderboard_top_ten.sql",
   "utf8",
 );
@@ -20,8 +24,10 @@ describe("weekly leaderboard and profile points", () => {
   });
 
   it("limits every viewer, including administrators, to the top ten", () => {
-    expect(migration).toMatch(/where ranked\.rank <= 10\s+order by ranked\.rank/i);
-    expect(migration).not.toMatch(/or public\.academy_is_admin\(\)/);
+    expect(topTenLeaderboard).toMatch(
+      /where ranked\.rank <= 10\s+order by ranked\.rank/i,
+    );
+    expect(topTenLeaderboard).not.toMatch(/or public\.academy_is_admin\(\)/);
   });
 
   it("normalizes current-week awards to the points shown in the guide", () => {

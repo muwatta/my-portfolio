@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { HelmetProvider } from "react-helmet-async";
 
 const authState = vi.hoisted(() => ({
   current: {
@@ -55,9 +56,11 @@ const publishedCourses = [
 
 function renderHome() {
   return render(
-    <MemoryRouter>
-      <AcademyHome />
-    </MemoryRouter>,
+    <HelmetProvider>
+      <MemoryRouter>
+        <AcademyHome />
+      </MemoryRouter>
+    </HelmetProvider>,
   );
 }
 

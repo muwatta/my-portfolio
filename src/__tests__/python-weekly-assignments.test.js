@@ -28,12 +28,12 @@ describe("the pure-Python weeks have graded assignments", () => {
     expect(migration).toMatch(
       /join public\.academy_weeks week\s*\n\s*on week\.course_id = course\.id\s*\n\s*and week\.week_number = seed\.week_number/,
     );
-    expect(migration).toMatch(/coalesce\([\s\S]*?academy_primary_admin_id\(\)/);
+    expect(migration).toMatch(/coalesce\([\s\S]*?academy_seed_author\(\)/);
   });
 
   it("does not duplicate on a re-run", () => {
     expect(migration).toMatch(
-      /where not exists \([\s\S]*?existing\.title = seed\.title/,
+      /and not exists \([\s\S]*?existing\.title = seed\.title/,
     );
   });
 });

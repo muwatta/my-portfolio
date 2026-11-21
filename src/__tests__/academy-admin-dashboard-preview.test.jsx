@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { HelmetProvider } from "react-helmet-async";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getAcademyAdminOverview } from "../lib/academy";
@@ -11,6 +12,11 @@ const adminDashboard = readFileSync(
 );
 
 vi.mock("../lib/academy", () => ({
+  getAcademyWeeklyLeaderboardAudit: vi.fn().mockResolvedValue({
+    data: [],
+    error: null,
+  }),
+  invalidateAcademyCache: vi.fn(),
   getAcademyAdminOverview: vi.fn().mockResolvedValue({
     data: {
       students: 8,
@@ -25,6 +31,16 @@ vi.mock("../lib/academy", () => ({
       overdueAssignments: 0,
     },
     error: null,
+  }),
+}));
+
+vi.mock("../hooks/useAcademyAuth", () => ({
+  useAcademyAuth: () => ({
+    user: { id: "admin-1" },
+    isConfigured: true,
+    isAdmin: true,
+    isSchoolAdmin: false,
+    isTeacher: false,
   }),
 }));
 
@@ -45,9 +61,11 @@ afterEach(() => {
 describe("admin course preview shortcuts", () => {
   it("keeps the dark dashboard header text and refresh controls readable in light mode", async () => {
     render(
-      <MemoryRouter>
-        <AcademyAdminDashboard />
-      </MemoryRouter>,
+      <HelmetProvider>
+        <MemoryRouter>
+          <AcademyAdminDashboard />
+        </MemoryRouter>
+      </HelmetProvider>,
     );
 
     await screen.findByText("Students");
@@ -66,9 +84,11 @@ describe("admin course preview shortcuts", () => {
 
   it("links directly to both learner-style course previews", async () => {
     render(
-      <MemoryRouter>
-        <AcademyAdminDashboard />
-      </MemoryRouter>,
+      <HelmetProvider>
+        <MemoryRouter>
+          <AcademyAdminDashboard />
+        </MemoryRouter>
+      </HelmetProvider>,
     );
 
     await waitFor(() => {
@@ -93,9 +113,11 @@ describe("admin course preview shortcuts", () => {
 
   it("shows learner, staff, course and assessment statistics", async () => {
     render(
-      <MemoryRouter>
-        <AcademyAdminDashboard />
-      </MemoryRouter>,
+      <HelmetProvider>
+        <MemoryRouter>
+          <AcademyAdminDashboard />
+        </MemoryRouter>
+      </HelmetProvider>,
     );
 
     expect(await screen.findByRole("heading", { name: "Academy statistics" }))
@@ -121,9 +143,11 @@ describe("admin course preview shortcuts", () => {
 
   it("links each statistic to its relevant admin workspace", async () => {
     render(
-      <MemoryRouter>
-        <AcademyAdminDashboard />
-      </MemoryRouter>,
+      <HelmetProvider>
+        <MemoryRouter>
+          <AcademyAdminDashboard />
+        </MemoryRouter>
+      </HelmetProvider>,
     );
 
     const destinations = {

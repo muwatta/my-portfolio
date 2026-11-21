@@ -15,6 +15,7 @@ const manageFunction = readFileSync(
 );
 const authContext = readFileSync("src/context/AcademyAuthContext.jsx", "utf8");
 const accessPage = readFileSync("src/pages/AcademyAdminAccess.jsx", "utf8");
+const studentsPage = readFileSync("src/pages/AcademyAdminStudents.jsx", "utf8");
 const profilePage = readFileSync("src/pages/AcademyProfile.jsx", "utf8");
 
 describe("manual staff identity", () => {
@@ -63,7 +64,7 @@ describe("duplicate identity and account deletion protection", () => {
     expect(migration).toMatch(/academy_flag_possible_duplicate_student/);
     expect(migration).toMatch(/regexp_replace\(btrim\(profile\.display_name\)/);
     expect(manageFunction).toMatch(/possible_duplicate_override/);
-    expect(accessPage).toMatch(/Possible duplicate/);
+    expect(studentsPage).toMatch(/Possible duplicate/);
     expect(manageFunction).toMatch(/same name is already recorded at this school/);
   });
 

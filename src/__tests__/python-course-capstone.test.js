@@ -62,12 +62,8 @@ describe("Python AI/ML twelve-week curriculum", () => {
   });
 
   it("requires six lesson-linked, prepared questions throughout the course", () => {
-    expect(practiceExpansion).toContain(
-      "array_prepend(\n      context.primary_objective",
-    );
-    expect(practiceExpansion).toContain(
-      "array_prepend(\n      context.lesson_goal",
-    );
+    expect(practiceExpansion).toMatch(/array_prepend\(\s*context\.primary_objective/);
+    expect(practiceExpansion).toMatch(/array_prepend\(\s*context\.lesson_goal/);
     expect(practiceExpansion).toContain("context.another_lesson_goal");
     expect(practiceExpansion).toContain(
       "Every published Python lesson must have six scored practice questions.",
