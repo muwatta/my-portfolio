@@ -465,7 +465,7 @@ begin
     where course.slug = 'cpp-embedded-robotics'
       and week.week_number between 1 and 24
       and lesson.lesson_number = 1
-      and lesson.content ->> 'explanation' not like '%final week%'
+      and lesson.content ->> 'explanation' not like '%small investigation from question to recommendation%'
       and jsonb_array_length(lesson.content -> 'examples') > 0
       and jsonb_array_length(lesson.content -> 'activities') > 0
   ) <> 24 then
