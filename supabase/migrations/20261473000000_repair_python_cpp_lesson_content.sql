@@ -407,7 +407,7 @@ begin
   end if;
 
   if (
-    select count(*)
+    select count(distinct (lesson.id, exercise.title))
     from public.academy_exercises exercise
     join public.academy_lessons lesson on lesson.id = exercise.lesson_id
     join public.academy_weeks week on week.id = lesson.week_id
@@ -416,7 +416,6 @@ begin
       and week.week_number between 1 and 11
       and lesson.lesson_number = 1
       and exercise.title like 'Lesson objective check %'
-      and exercise.instructions not like '%Capstone brief%'
   ) <> 33 then
     raise exception 'Python lesson-one objective checks were not fully restored.';
   end if;
@@ -430,7 +429,25 @@ begin
     where course.slug = 'python-for-ai-machine-learning'
       and week.week_number between 1 and 11
       and lesson.lesson_number = 1
-      and exercise.title like 'Lesson objective check 1:%'
+      and exercise.title like 'Lesson objective check %'
+      and exercise.instructions like '%Capstone brief%'
+  ) then
+    raise exception 'Python capstone quiz wording remains in lesson-one checks.';
+  end if;
+
+  if exists (
+    select 1
+    from public.academy_exercises exercise
+    join public.academy_lessons lesson on lesson.id = exercise.lesson_id
+    join public.academy_weeks week on week.id = lesson.week_id
+    join public.academy_courses course on course.id = week.course_id
+    where course.slug = 'python-for-ai-machine-learning'
+      and week.week_number between 1 and 11
+      and lesson.lesson_number = 1
+      and (
+        exercise.title like 'Lesson objective check 1:%'
+        or exercise.title like 'Lesson objective check 2:%'
+      )
       and exercise.question_type = 'multiple_choice'
       and (
         jsonb_array_length(exercise.choices) <> 4
