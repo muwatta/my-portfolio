@@ -11,6 +11,7 @@ const publishedChain = readFileSync(
   "supabase/migrations/20261343000000_published_lesson_prerequisite_chain.sql",
   "utf8",
 );
+const academyLibrary = readFileSync("src/lib/academy.js", "utf8");
 
 const authState = vi.hoisted(() => ({
   current: { user: { id: "student-1" } },
@@ -296,5 +297,17 @@ describe("a teacher's reorder drives the unlock order", () => {
 
   it("keeps a total order, so the same input always gives the same chain", () => {
     expect(followOrder).toMatch(/l\.lesson_number, l\.id/);
+  });
+
+  it("returns lessons to next-topic lookup in the instructor's display order", () => {
+    const loadLessons = academyLibrary.slice(
+      academyLibrary.indexOf("export async function getAcademyLessons"),
+      academyLibrary.indexOf("export async function getLatestIncompleteAcademyPracticeSession"),
+    );
+
+    expect(loadLessons).toMatch(
+      /a\.sort_order \?\? a\.lesson_number[\s\S]*?b\.sort_order \?\? b\.lesson_number/,
+    );
+    expect(loadLessons).toMatch(/a\.lesson_number[\s\S]*?b\.lesson_number/);
   });
 });

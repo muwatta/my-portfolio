@@ -1800,6 +1800,8 @@ export async function getAcademyLessons(studentId) {
         (a, b) =>
           (a.academy_weeks?.week_number ?? 0) -
             (b.academy_weeks?.week_number ?? 0) ||
+          (a.sort_order ?? a.lesson_number ?? 0) -
+            (b.sort_order ?? b.lesson_number ?? 0) ||
           (a.lesson_number ?? 0) - (b.lesson_number ?? 0),
       );
     return {

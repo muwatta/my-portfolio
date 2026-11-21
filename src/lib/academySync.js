@@ -5,7 +5,7 @@ import {
 } from "./offlineStore";
 
 const listeners = new Set();
-let syncPromise = null;
+const syncPromises = new Map();
 let started = false;
 let lastQueuedAt = 0;
 
@@ -75,8 +75,11 @@ export async function getPendingAcademyOperations(userId) {
 }
 
 export async function syncAcademyOperations(userId, handlers = {}) {
-  if (!userId || !online() || syncPromise) return syncPromise;
-  syncPromise = (async () => {
+  if (!userId || !online()) return;
+  const inFlight = syncPromises.get(userId);
+  if (inFlight) return inFlight;
+
+  const syncPromise = (async () => {
     const operations = await getPendingAcademyOperations(userId);
     const reportQueueState = async () => {
       const records = await getOfflineRecords(OFFLINE_STORES.syncQueue, userId);
@@ -160,8 +163,13 @@ export async function syncAcademyOperations(userId, handlers = {}) {
       }
     }
     await reportQueueState();
-  })().finally(() => {
-    syncPromise = null;
   });
-  return syncPromise;
+  syncPromises.set(userId, syncPromise);
+  try {
+    return await syncPromise;
+  } finally {
+    if (syncPromises.get(userId) === syncPromise) {
+      syncPromises.delete(userId);
+    }
+  }
 }

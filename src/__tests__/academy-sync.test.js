@@ -114,4 +114,42 @@ describe("offline operation synchronization", () => {
     expect(submitWeek2).not.toHaveBeenCalled();
     expect(queue[1].data.status).toBe("pending");
   });
+
+  it("syncs different users independently when one user's operation is slow", async () => {
+    getOfflineRecords.mockImplementation(async (_store, userId) => [
+      {
+        data: {
+          operationId: `${userId}-operation`,
+          type: "lesson_complete",
+          status: "pending",
+          createdAt: "2026-10-09T10:01:00.000Z",
+        },
+      },
+    ]);
+
+    let releaseFirst;
+    let markFirstStarted;
+    const firstStarted = new Promise((resolve) => {
+      markFirstStarted = resolve;
+    });
+    const firstGate = new Promise((resolve) => {
+      releaseFirst = resolve;
+    });
+    const secondHandler = vi.fn();
+    const firstSync = syncAcademyOperations("student-1", {
+      lesson_complete: async () => {
+        markFirstStarted();
+        await firstGate;
+      },
+    });
+
+    await firstStarted;
+    await syncAcademyOperations("student-2", {
+      lesson_complete: secondHandler,
+    });
+    releaseFirst();
+    await firstSync;
+
+    expect(secondHandler).toHaveBeenCalledOnce();
+  });
 });
