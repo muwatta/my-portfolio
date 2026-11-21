@@ -4,6 +4,7 @@ import {
   getAcademyLessons,
   getAcademyLesson,
   getAcademyPracticeQuestionCounts,
+  getAcademyExerciseFeedback,
   getNextAcademyLesson,
   generateAcademyPracticeSession,
   getLatestIncompleteAcademyPracticeSession,
@@ -378,11 +379,26 @@ export default function AcademyPractice() {
         answer,
         clientOperationId,
       );
+      if (error) {
+        setResults((current) => ({
+          ...current,
+          [exerciseId]: {
+            error: friendlyError(error, "Your answer could not be checked."),
+          },
+        }));
+        return;
+      }
+      const { data: feedback, error: feedbackError } =
+        await getAcademyExerciseFeedback(exerciseId);
       setResults((current) => ({
         ...current,
-        [exerciseId]: error
-          ? { error: friendlyError(error, "Your answer could not be checked.") }
-          : data,
+        [exerciseId]: {
+          ...data,
+          feedback,
+          feedbackError: feedbackError
+            ? friendlyError(feedbackError, "The explanation could not be loaded.")
+            : null,
+        },
       }));
     } catch (error) {
       setResults((current) => ({
@@ -789,6 +805,10 @@ export default function AcademyPractice() {
               {exercise.academy_lessons?.title} ·{" "}
               {DIFFICULTY_LABELS[exercise.difficulty] || exercise.difficulty}
             </p>
+            <p className="mt-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
+              Question {visibleExercises.indexOf(exercise) + 1} of{" "}
+              {visibleExercises.length}
+            </p>
             <h2 className="mt-2 text-xl font-bold">{exercise.title}</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
               {exercise.instructions}
@@ -832,7 +852,7 @@ export default function AcademyPractice() {
                 />
               ) : (
                 <div className="grid gap-2">
-                  {(choicesByExercise.get(exercise.id) || []).map((choice) => {
+                  {(choicesByExercise.get(exercise.id) || []).map((choice, index) => {
                     const value =
                       typeof choice === "string" ? choice : choice.value;
                     const label =
@@ -851,6 +871,11 @@ export default function AcademyPractice() {
                             updateAnswer(exercise.id, event.target.value)
                           }
                         />
+                        {exercise.question_type === "multiple_choice" && (
+                          <span className="font-bold text-slate-500 dark:text-slate-400">
+                            {String.fromCharCode(65 + index)}.
+                          </span>
+                        )}
                         <span>{label}</span>
                       </label>
                     );
@@ -880,10 +905,38 @@ export default function AcademyPractice() {
                 !results[exercise.id].pending && (
                 <p
                   role="status"
-                  className="text-sm font-semibold text-emerald-600"
+                  className={`text-sm font-semibold ${
+                    Number(results[exercise.id].passed) > 0 ||
+                    (Number(results[exercise.id].max_score) > 0 &&
+                      Number(results[exercise.id].score) >=
+                        Number(results[exercise.id].max_score))
+                      ? "text-emerald-600"
+                      : "text-amber-700 dark:text-amber-300"
+                  }`}
                 >
-                  Score: {results[exercise.id].score} /{" "}
-                  {results[exercise.id].max_score}
+                  {Number(results[exercise.id].passed) > 0 ||
+                  (Number(results[exercise.id].max_score) > 0 &&
+                    Number(results[exercise.id].score) >=
+                      Number(results[exercise.id].max_score))
+                    ? "Correct"
+                    : results[exercise.id].feedback
+                      ? "Not correct. Review the explanation below."
+                      : "Not correct yet. Try again."}{" "}
+                  Score: {results[exercise.id].score} / {results[exercise.id].max_score}
+                </p>
+              )}
+              {results[exercise.id]?.feedback?.explanation && (
+                <section className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100">
+                  <h3 className="font-bold">Explanation</h3>
+                  <p className="mt-1">
+                    {results[exercise.id].feedback.explanation}
+                  </p>
+                </section>
+              )}
+              {results[exercise.id]?.feedbackError && (
+                <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+                  Your answer was scored, but{" "}
+                  {results[exercise.id].feedbackError}
                 </p>
               )}
             </div>

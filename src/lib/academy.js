@@ -2302,6 +2302,15 @@ export async function submitObjectiveAnswer(
   return { data, error };
 }
 
+export async function getAcademyExerciseFeedback(exerciseId) {
+  if (!supabase)
+    return { data: null, error: new Error("Academy is not configured.") };
+  const { data, error } = await supabase.rpc("academy_exercise_feedback", {
+    p_exercise_id: exerciseId,
+  });
+  return { data: data?.[0] ?? null, error };
+}
+
 export async function getAcademyAssignment(id, studentId = null) {
   if (!supabase) return unavailable(null);
   const activeCourse = studentId

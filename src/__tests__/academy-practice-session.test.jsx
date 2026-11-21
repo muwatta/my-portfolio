@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   getAcademyLessons: vi.fn(),
   getAcademyExercises: vi.fn(),
   getAcademyPracticeQuestionCounts: vi.fn(),
+  getAcademyExerciseFeedback: vi.fn(),
   getLatestIncompleteAcademyPracticeSession: vi.fn(),
   generateAcademyPracticeSession: vi.fn(),
   getAcademyLesson: vi.fn(),
@@ -171,6 +172,10 @@ describe("AcademyPractice saved session", () => {
     api.getNextAcademyLesson.mockResolvedValue({ data: null, error: null });
     api.submitObjectiveAnswer.mockResolvedValue({
       data: { score: 1, max_score: 1 },
+      error: null,
+    });
+    api.getAcademyExerciseFeedback.mockResolvedValue({
+      data: null,
       error: null,
     });
   });
@@ -408,7 +413,7 @@ describe("AcademyPractice saved session", () => {
 
     try {
       renderPractice();
-      await screen.findByRole("radio", { name: correctAnswer });
+      await screen.findByRole("radio", { name: new RegExp(correctAnswer) });
       const choices = screen
         .getAllByRole("radio")
         .filter((choice) =>
@@ -440,6 +445,50 @@ describe("AcademyPractice saved session", () => {
     } finally {
       random.mockRestore();
     }
+  });
+
+  it("uses numbered A-D quiz options and shows the protected explanation after grading", async () => {
+    api.generateAcademyPracticeSession.mockResolvedValueOnce({
+      data: {
+        session_id: SESSION_ID,
+        questions: [
+          {
+            ...EXERCISES[0],
+            question_type: "multiple_choice",
+            choices: ["A useful answer", "Another answer", "A third answer", "A fourth answer"],
+          },
+        ],
+      },
+      error: null,
+    });
+    api.submitObjectiveAnswer.mockResolvedValueOnce({
+      data: { score: 0, max_score: 1, passed: 0 },
+      error: null,
+    });
+    api.getAcademyExerciseFeedback.mockResolvedValueOnce({
+      data: { explanation: "The lesson example shows why the first choice is correct." },
+      error: null,
+    });
+
+    renderPractice();
+    expect(await screen.findByText("Question 1 of 1")).toBeInTheDocument();
+    const options = screen.getAllByRole("radio");
+    expect(options).toHaveLength(4);
+    expect(options.map((option) => option.parentElement.textContent.trim()[0])).toEqual([
+      "A",
+      "B",
+      "C",
+      "D",
+    ]);
+    fireEvent.click(options[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+
+    expect(await screen.findByText("Explanation")).toBeInTheDocument();
+    expect(
+      screen.getByText("The lesson example shows why the first choice is correct."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Not correct\. Review the explanation below\./)).toBeInTheDocument();
+    expect(api.getAcademyExerciseFeedback).toHaveBeenCalledWith("quiz-1");
   });
 
   it("shows a Practice Lab with lesson choices and a separate terminal option", async () => {
