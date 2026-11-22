@@ -285,6 +285,10 @@ export default function AcademyAssignment() {
           payload: {
             assignmentId: assignment.id,
             studentId: user.id,
+            courseId: assignment.course_id ?? null,
+            weekId: assignment.week_id ?? null,
+            assignmentSequenceKey:
+              `course:${assignment.course_id ?? "unknown"}:week:${assignment.week_id ?? "unknown"}`,
             attemptNumber: attempts + 1,
             sourceCode: source || null,
             file: file || null,
@@ -397,6 +401,10 @@ export default function AcademyAssignment() {
           payload: {
             assignmentId: assignment.id,
             studentId: user.id,
+            courseId: assignment.course_id ?? null,
+            weekId: assignment.week_id ?? null,
+            assignmentSequenceKey:
+              `course:${assignment.course_id ?? "unknown"}:week:${assignment.week_id ?? "unknown"}`,
             attemptNumber: attempts + 1,
             sourceCode: source || null,
             file: file || null,

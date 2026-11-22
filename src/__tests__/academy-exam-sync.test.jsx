@@ -24,8 +24,9 @@ vi.mock("../lib/academy", () => api);
 vi.mock("../lib/supabase", () => ({ supabase: null }));
 
 vi.mock("../lib/academySync", () => ({
-  startAcademySync: vi.fn(),
+  startAcademySync: vi.fn(() => () => {}),
   subscribeToAcademySync: vi.fn(() => () => {}),
+  retryFailedAcademyOperations: vi.fn(),
   syncAcademyOperations: vi.fn((userId, handlers) => {
     // Capture the handler table the component builds on mount.
     sync.handlers = handlers;

@@ -2,6 +2,8 @@ const DB_NAME = "muwatta-academy-offline";
 const DB_VERSION = 1;
 export const OFFLINE_CONTENT_CACHE = "muwatta-academy-content-v4";
 export const OFFLINE_MATERIAL_CACHE = "muwatta-academy-materials-v1";
+export const SYNCED_QUEUE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+export const SYNCED_QUEUE_MAX_RECORDS = 200;
 
 export const OFFLINE_STORES = {
   courses: "courses",
@@ -172,6 +174,75 @@ export async function deleteOfflineRecord(storeName, userId, id) {
   transaction.objectStore(storeName).delete(recordKey(userId, id));
   await transactionDone(transaction);
   database.close();
+}
+
+export function selectSyncedRecordsToPrune(
+  records,
+  {
+    now = Date.now(),
+    retentionMs = SYNCED_QUEUE_RETENTION_MS,
+    maxRecords = SYNCED_QUEUE_MAX_RECORDS,
+    storagePressure = false,
+  } = {},
+) {
+  const synced = records
+    .filter((record) => record.data?.status === "synced")
+    .sort((left, right) =>
+      String(left.updatedAt).localeCompare(String(right.updatedAt)),
+    );
+  const excessKeys = new Set(
+    synced
+      .slice(0, Math.max(0, synced.length - maxRecords))
+      .map((record) => record.key),
+  );
+  const cutoff = now - retentionMs;
+  return synced.filter(
+    (record) =>
+      storagePressure ||
+      excessKeys.has(record.key) ||
+      !record.data?.syncedAt ||
+      Date.parse(record.data.syncedAt) < cutoff,
+  );
+}
+
+export async function pruneSyncedOfflineRecords(
+  storeName,
+  userId,
+  {
+    retentionMs = SYNCED_QUEUE_RETENTION_MS,
+    maxRecords = SYNCED_QUEUE_MAX_RECORDS,
+  } = {},
+) {
+  if (!userId) return 0;
+
+  let storagePressure = false;
+  if (navigator.storage?.estimate) {
+    try {
+      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+      storagePressure = quota > 0 && usage / quota >= 0.85;
+    } catch {
+      storagePressure = false;
+    }
+  }
+
+  const database = await openDatabase();
+  const transaction = database.transaction(storeName, "readwrite");
+  const index = transaction.objectStore(storeName).index("userId");
+  const records = await requestResult(index.getAll(userId));
+  const expired = selectSyncedRecordsToPrune(records, {
+    now: Date.now(),
+    retentionMs,
+    maxRecords,
+    storagePressure,
+  });
+  let removeCount = 0;
+  for (const record of expired) {
+    transaction.objectStore(storeName).delete(record.key);
+    removeCount += 1;
+  }
+  await transactionDone(transaction);
+  database.close();
+  return removeCount;
 }
 
 export async function clearOfflineUser(userId, { preserveQueue = false } = {}) {

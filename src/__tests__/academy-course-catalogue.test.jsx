@@ -109,4 +109,19 @@ describe("public Academy course library", () => {
       screen.queryByRole("link", { name: "View Python for AI and ML" }),
     ).not.toBeInTheDocument();
   });
+
+  it("distinguishes an empty catalogue from a failed catalogue request", async () => {
+    fetchPublicCourses.mockResolvedValueOnce([]);
+    const { unmount } = renderHome();
+    expect(
+      await screen.findByText("No published courses are available for this subject yet."),
+    ).toBeInTheDocument();
+    unmount();
+
+    fetchPublicCourses.mockRejectedValueOnce(new Error("database detail"));
+    renderHome();
+    expect(
+      await screen.findByRole("alert"),
+    ).toHaveTextContent("Published courses could not be loaded");
+  });
 });

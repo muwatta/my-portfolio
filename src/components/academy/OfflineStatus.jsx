@@ -16,7 +16,9 @@ import {
   startAcademySync,
   subscribeToAcademySync,
   syncAcademyOperations,
+  retryFailedAcademyOperations,
 } from "../../lib/academySync";
+import { pruneSyncedOfflineRecords, OFFLINE_STORES } from "../../lib/offlineStore";
 
 export default function OfflineStatus() {
   const { user } = useAcademyAuth();
@@ -28,7 +30,7 @@ export default function OfflineStatus() {
   });
 
   useEffect(() => {
-    startAcademySync();
+    let stopSyncListeners = () => undefined;
     const handlers = {
       assignment_submission: async (payload) => {
         let filePath = null;
@@ -116,17 +118,28 @@ export default function OfflineStatus() {
         });
       }
     };
+    stopSyncListeners = startAcademySync(sync);
+    if (user?.id) {
+      void pruneSyncedOfflineRecords(
+        OFFLINE_STORES.syncQueue,
+        user.id,
+      ).catch(() => undefined);
+    }
     const handleServiceWorkerMessage = (event) => {
       if (event.data?.type === "ACADEMY_SYNC_REQUESTED") sync();
     };
+    const handleRetryRequest = () => sync();
     navigator.serviceWorker?.addEventListener("message", handleServiceWorkerMessage);
+    window.addEventListener("academy-retry-failed", handleRetryRequest);
     const unsubscribe = subscribeToAcademySync((nextState) => {
       setState((current) => ({ ...current, ...nextState }));
       if (nextState.online && nextState.status === "reconnected") sync();
     }, user?.id);
     sync();
     return () => {
+      stopSyncListeners();
       navigator.serviceWorker?.removeEventListener("message", handleServiceWorkerMessage);
+      window.removeEventListener("academy-retry-failed", handleRetryRequest);
       unsubscribe();
     };
   }, [user?.id]);
@@ -140,6 +153,12 @@ export default function OfflineStatus() {
       : state.pending
         ? `${state.pending} waiting to sync`
         : "Online";
+
+  const retryFailures = async () => {
+    if (!user?.id || !navigator.onLine) return;
+    await retryFailedAcademyOperations(user.id);
+    window.dispatchEvent(new Event("academy-retry-failed"));
+  };
 
   return (
     <div
@@ -175,6 +194,16 @@ export default function OfflineStatus() {
               : "Online"}
       </span>
       <span className="hidden sm:inline">{label}</span>
+      {state.failed > 0 && navigator.onLine && (
+        <button
+          type="button"
+          onClick={() => void retryFailures()}
+          className="min-h-8 rounded-full px-2 text-[0.68rem] font-bold text-red-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:text-red-300"
+          aria-label="Retry failed Academy operations"
+        >
+          Retry
+        </button>
+      )}
     </div>
   );
 }

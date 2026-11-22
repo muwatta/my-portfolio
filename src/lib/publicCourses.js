@@ -35,8 +35,7 @@ export async function fetchPublicCourses() {
     .order("sort_order", { ascending: true });
 
   if (error) {
-    console.warn("Public course catalogue unavailable:", error.message);
-    return [];
+    throw new Error("The published course catalogue is temporarily unavailable.");
   }
   return (data || []).map(normalise);
 }

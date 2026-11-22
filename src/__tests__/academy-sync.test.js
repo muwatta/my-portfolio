@@ -19,6 +19,7 @@ const {
   getPendingAcademyOperations,
   syncAcademyOperations,
   subscribeToAcademySync,
+  retryFailedAcademyOperations,
 } = await import("../lib/academySync");
 
 describe("offline operation synchronization", () => {
@@ -311,7 +312,7 @@ describe("offline operation synchronization", () => {
     await syncAcademyOperations("student-1", {
       lesson_complete: handler,
     });
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(5000);
 
     expect(handler).toHaveBeenCalledTimes(2);
     expect(queue[0].data.status).toBe("synced");
@@ -410,6 +411,89 @@ describe("offline operation synchronization", () => {
     expect(queue[0].data).toMatchObject({
       status: "pending",
       syncOwner: null,
+    });
+  });
+
+  it("blocks Assignment 2 until Assignment 1 succeeds after backoff", async () => {
+    vi.useFakeTimers();
+    const sequenceKey = "course:python:week:1";
+    const queue = [
+      {
+        data: {
+          operationId: "assignment-1",
+          sequenceKey,
+          type: "assignment_submission",
+          status: "pending",
+          attempts: 1,
+          nextRetryAt: new Date(Date.now() + 2000).toISOString(),
+          createdAt: "2026-10-09T10:01:00.000Z",
+        },
+      },
+      {
+        data: {
+          operationId: "assignment-2",
+          sequenceKey,
+          type: "assignment_submission",
+          status: "pending",
+          attempts: 0,
+          createdAt: "2026-10-09T10:02:00.000Z",
+        },
+      },
+    ];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      const record = queue.find((item) => item.data.operationId === id);
+      if (record) record.data = data;
+    });
+    const assignmentHandler = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined);
+
+    await syncAcademyOperations("student-1", {
+      assignment_submission: assignmentHandler,
+    });
+    expect(assignmentHandler).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(queue[0].data.status).toBe("synced");
+    expect(queue[1].data.status).toBe("synced");
+    expect(assignmentHandler).toHaveBeenCalledTimes(2);
+  });
+
+  it("resetting permanent failures preserves payload and makes them retryable", async () => {
+    const payload = { assignmentId: "a-1", sourceCode: "print('ok')" };
+    let queue = [
+      {
+        data: {
+          operationId: "permanent-operation",
+          type: "assignment_submission",
+          status: "failed",
+          permanent: true,
+          attempts: 5,
+          payload,
+          lastError: "Assignment is locked.",
+          createdAt: "2026-10-09T10:01:00.000Z",
+        },
+      },
+    ];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      queue = queue.map((record) =>
+        record.data.operationId === id ? { data } : record,
+      );
+    });
+
+    const resetCount = await retryFailedAcademyOperations("student-1");
+
+    expect(resetCount).toBe(1);
+    expect(queue[0].data).toMatchObject({
+      status: "pending",
+      permanent: false,
+      attempts: 0,
+      payload,
+      lastError: null,
+      nextRetryAt: null,
     });
   });
 

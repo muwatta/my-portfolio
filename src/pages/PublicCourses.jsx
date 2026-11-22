@@ -11,6 +11,7 @@ import { ACADEMY } from "../data/academy";
 export default function PublicCourses() {
   const [academyCourses, setAcademyCourses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -18,6 +19,9 @@ export default function PublicCourses() {
       .then((academy) => {
         if (cancelled) return;
         setAcademyCourses(academy);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -74,6 +78,10 @@ export default function PublicCourses() {
 
         {loading ? (
           <p className="mt-12 text-slate-500">Loading courses…</p>
+        ) : loadError ? (
+          <p role="alert" className="mt-12 text-slate-600">
+            The course catalogue could not be loaded. Please try again later.
+          </p>
         ) : allCourses.length === 0 ? (
           <p className="mt-12 text-slate-500">
             No published courses right now.{" "}

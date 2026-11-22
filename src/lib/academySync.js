@@ -11,6 +11,7 @@ const syncPromises = new Map();
 const retryTimers = new Map();
 let started = false;
 let lastQueuedAt = 0;
+const MAX_SYNC_ATTEMPTS = 5;
 
 const emit = (state, userId = null) =>
   listeners.forEach(({ listener, userId: subscribedUserId }) => {
@@ -30,10 +31,12 @@ const nextQueuedAt = () => {
 function scheduleRetry(userId, delay, handlers, options) {
   const existingTimer = retryTimers.get(userId);
   if (existingTimer) clearTimeout(existingTimer);
-  if (delay === null) {
+  if (delay === null || !online()) {
     retryTimers.delete(userId);
     return;
   }
+  const jitter = 0.85 + Math.random() * 0.3;
+  const scheduledDelay = Math.max(250, Math.round(delay * jitter));
 
   const timer = setTimeout(() => {
     retryTimers.delete(userId);
@@ -49,8 +52,18 @@ function scheduleRetry(userId, delay, handlers, options) {
         userId,
       );
     });
-  }, Math.max(0, delay));
+  }, scheduledDelay);
   retryTimers.set(userId, timer);
+}
+
+export function stopAcademyRetryTimers(userId = null) {
+  if (userId) {
+    clearTimeout(retryTimers.get(userId));
+    retryTimers.delete(userId);
+    return;
+  }
+  retryTimers.forEach((timer) => clearTimeout(timer));
+  retryTimers.clear();
 }
 
 export function subscribeToAcademySync(listener, userId = null) {
@@ -60,20 +73,50 @@ export function subscribeToAcademySync(listener, userId = null) {
   return () => listeners.delete(subscription);
 }
 
-export function startAcademySync() {
-  if (started || typeof window === "undefined") return;
+export function startAcademySync(onRetry = null) {
+  if (typeof window === "undefined") return () => undefined;
+  if (started) return () => undefined;
   started = true;
-  window.addEventListener("online", () => emit({ online: true, status: "reconnected" }));
-  window.addEventListener("offline", () => emit({ online: false, status: "offline" }));
+  const handleOnline = () => {
+    emit({ online: true, status: "reconnected" });
+    onRetry?.();
+  };
+  const handleOffline = () => {
+    stopAcademyRetryTimers();
+    emit({ online: false, status: "offline" });
+  };
+  const handleVisibility = () => {
+    if (document.visibilityState === "visible" && online()) onRetry?.();
+  };
+  window.addEventListener("online", handleOnline);
+  window.addEventListener("offline", handleOffline);
+  document.addEventListener("visibilitychange", handleVisibility);
+  return () => {
+    window.removeEventListener("online", handleOnline);
+    window.removeEventListener("offline", handleOffline);
+    document.removeEventListener("visibilitychange", handleVisibility);
+    started = false;
+    stopAcademyRetryTimers();
+  };
 }
 
 export async function enqueueAcademyOperation(userId, operation) {
   if (!userId) throw new Error("An authenticated student is required.");
   const operationId = operation.operationId || createOperationId();
+  const sequenceKey =
+    operation.sequenceKey ||
+    operation.payload?.assignmentSequenceKey ||
+    (operation.type === "assignment_submission"
+      ? [
+          operation.payload?.courseId,
+          operation.payload?.weekId,
+        ].filter(Boolean).join(":") || "assignment"
+      : operation.type);
   const record = {
     operationId,
     userId,
     type: operation.type,
+    sequenceKey,
     payload: operation.payload,
     createdAt: operation.createdAt || nextQueuedAt(),
     status: "pending",
@@ -93,6 +136,42 @@ export async function enqueueAcademyOperation(userId, operation) {
   }
   if (inserted) emit({ online: online(), status: "pending", pending: 1 }, userId);
   return operationId;
+}
+
+export async function retryFailedAcademyOperations(userId) {
+  if (!userId) throw new Error("An authenticated student is required.");
+  const records = await getOfflineRecords(OFFLINE_STORES.syncQueue, userId);
+  let resetCount = 0;
+  for (const record of records) {
+    const operation = record.data;
+    if (operation.status !== "failed") continue;
+    await putOfflineRecord(
+      OFFLINE_STORES.syncQueue,
+      userId,
+      operation.operationId,
+      {
+        ...operation,
+        status: "pending",
+        attempts: 0,
+        permanent: false,
+        lastError: null,
+        nextRetryAt: null,
+        syncOwner: null,
+        syncLeaseUntil: null,
+      },
+    );
+    resetCount += 1;
+  }
+  emit(
+    {
+      online: online(),
+      status: resetCount ? "pending" : "synced",
+      pending: resetCount,
+      failed: 0,
+    },
+    userId,
+  );
+  return resetCount;
 }
 
 export async function getPendingAcademyOperations(userId) {
@@ -134,23 +213,29 @@ export async function syncAcademyOperations(
       OFFLINE_STORES.syncQueue,
       userId,
     );
-    const assignmentSequence = queuedRecords
+    const assignmentSequenceHeads = new Map();
+    queuedRecords
       .map((record) => record.data)
       .filter(
         (operation) =>
           operation.type === "assignment_submission" &&
-          (operation.status === "pending" ||
-            operation.status === "syncing" ||
-            (operation.status === "failed" &&
-              !operation.permanent &&
-              (operation.attempts || 0) < 5)),
+          operation.status !== "synced",
       )
       .sort(
         (left, right) =>
           Date.parse(left.createdAt) - Date.parse(right.createdAt) ||
           String(left.operationId).localeCompare(String(right.operationId)),
       )
-      .map((operation) => operation.operationId);
+      .forEach((operation) => {
+        const sequenceKey =
+          operation.sequenceKey ||
+          operation.payload?.assignmentSequenceKey ||
+          "assignment";
+        const sequence =
+          assignmentSequenceHeads.get(sequenceKey) || [];
+        sequence.push(operation.operationId);
+        assignmentSequenceHeads.set(sequenceKey, sequence);
+      });
     const reportQueueState = async () => {
       const records = await getOfflineRecords(OFFLINE_STORES.syncQueue, userId);
       const remaining = records.map((record) => record.data);
@@ -217,13 +302,13 @@ export async function syncAcademyOperations(
       return;
     }
     emit({ online: true, status: "syncing", pending: operations.length }, userId);
-    let assignmentSequenceBlocked = false;
     for (const operation of operations) {
       if (!online()) break;
       if (
         operation.type === "assignment_submission" &&
-        (assignmentSequenceBlocked ||
-          assignmentSequence[0] !== operation.operationId)
+        assignmentSequenceHeads
+            .get(operation.sequenceKey || "assignment")?.[0] !==
+            operation.operationId
       ) {
         continue;
       }
@@ -259,9 +344,6 @@ export async function syncAcademyOperations(
           syncOwner: null,
           syncLeaseUntil: null,
         });
-        if (operation.type === "assignment_submission") {
-          assignmentSequenceBlocked = true;
-        }
         continue;
       }
       try {
@@ -317,9 +399,18 @@ export async function syncAcademyOperations(
         });
         if (
           operation.type === "assignment_submission" &&
-          assignmentSequence[0] === operation.operationId
+          assignmentSequenceHeads
+            .get(operation.sequenceKey || "assignment")?.[0] ===
+            operation.operationId
         ) {
-          assignmentSequence.shift();
+          const sequenceKey = operation.sequenceKey || "assignment";
+          const sequence = assignmentSequenceHeads.get(sequenceKey) || [];
+          sequence.shift();
+          if (sequence.length) {
+            assignmentSequenceHeads.set(sequenceKey, sequence);
+          } else {
+            assignmentSequenceHeads.delete(sequenceKey);
+          }
         }
       } catch (error) {
         const attempts = (claimed.attempts || 0) + 1;
@@ -336,9 +427,6 @@ export async function syncAcademyOperations(
           syncOwner: null,
           syncLeaseUntil: null,
         });
-        if (operation.type === "assignment_submission") {
-          assignmentSequenceBlocked = true;
-        }
       }
     }
     await reportQueueState();
