@@ -374,8 +374,9 @@ export default function AcademyHome() {
               className="mt-8 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
               role="alert"
             >
-              Published courses could not be loaded. Please try again later.
-              <span className="sr-only">{courseLoadError?.message}</span>
+              {courseLoadError?.code === "SUPABASE_NOT_CONFIGURED"
+                ? "The course catalogue is temporarily unavailable."
+                : "Published courses could not be loaded. Please try again later."}
             </p>
           )}
           {courseLoadState === "ready" && visibleCourses.length === 0 && (

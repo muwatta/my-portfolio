@@ -150,6 +150,24 @@ self.addEventListener("sync", (event) => {
 });
 
 self.addEventListener("message", (event) => {
+  if (event.data?.type !== "CLEAR_ACCOUNT_CACHE") return;
+  const userId = String(event.data.userId ?? "").trim();
+  if (!userId) return;
+  event.waitUntil(
+    caches.keys().then((names) =>
+      Promise.all(
+        names
+          .filter((name) =>
+            name === `muwatta-academy-user-${userId}` ||
+            name.startsWith(`muwatta-academy-user-${userId}-`),
+          )
+          .map((name) => caches.delete(name)),
+      ),
+    ),
+  );
+});
+
+self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
   if (event.data?.type === "CLEAR_CACHE") {
     event.waitUntil(

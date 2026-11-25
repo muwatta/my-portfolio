@@ -15,10 +15,10 @@ import {
   updateAcademyStudentProfile,
   selfDeleteAcademyAccount,
 } from "../lib/academy";
-import { supabase } from "../lib/supabase";
 import { friendlyError } from "../lib/utils";
 import {
   clearOfflineDownloads,
+  clearDeletedAccountLocalData,
   estimateOfflineStorage,
   getOfflineRecords,
   OFFLINE_STORES,
@@ -61,6 +61,7 @@ export default function AcademyProfile() {
   const [deletionReason, setDeletionReason] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deletionError, setDeletionError] = useState("");
+  const [deletionAcknowledged, setDeletionAcknowledged] = useState(false);
 
   useEffect(() => {
     const savedForm = {
@@ -283,27 +284,37 @@ export default function AcademyProfile() {
   async function deleteAccount(event) {
     event.preventDefault();
     setDeletionError("");
-    if (!user?.email || !deletionPassword) {
+    if (!user?.email) {
+      setDeletionError("Password confirmation is unavailable for this account.");
+      return;
+    }
+    if (!deletionPassword) {
       setDeletionError("Enter your current password to continue.");
       return;
     }
-    if (!window.confirm("This permanently removes your account and access. Continue?"))
-      return;
-    setDeletingAccount(true);
-    const { error: reauthError } = await supabase.auth.signInWithPassword({
-      email: user.email,
-      password: deletionPassword,
-    });
-    if (reauthError) {
-      setDeletionError("Password confirmation failed. Your account was not changed.");
-      setDeletingAccount(false);
+    if (!deletionAcknowledged) {
+      setDeletionError("Acknowledge that account deletion is permanent.");
       return;
     }
+    if (!window.confirm("Permanently delete this account and all removable personal data?"))
+      return;
+    setDeletingAccount(true);
     const { error: deleteError } = await selfDeleteAcademyAccount(
       deletionReason || "User requested account deletion",
+      deletionPassword,
     );
     if (deleteError) {
       setDeletionError(friendlyError(deleteError, "Your account could not be deleted."));
+      setDeletingAccount(false);
+      return;
+    }
+    const localCleanup = await clearDeletedAccountLocalData(user.id).catch(
+      () => ({ clearedStores: [], failedStores: ["indexeddb"] }),
+    );
+    if (localCleanup.failedStores.length) {
+      setDeletionError(
+        "Your account was deleted on the server, but some browser data could not be cleared. Please retry device cleanup or sign out on this device.",
+      );
       setDeletingAccount(false);
       return;
     }
@@ -452,6 +463,12 @@ export default function AcademyProfile() {
             Reason (optional)
             <textarea className="field min-h-20" maxLength={500}
               value={deletionReason} onChange={(event) => setDeletionReason(event.target.value)} />
+          </label>
+          <label className="flex min-h-11 items-start gap-3 rounded-xl border border-red-200 p-3 text-sm text-red-900 dark:border-red-900 dark:text-red-100">
+            <input type="checkbox" checked={deletionAcknowledged}
+              onChange={(event) => setDeletionAcknowledged(event.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>I understand that this permanently removes my sign-in, personal progress and local account data.</span>
           </label>
           {deletionError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{deletionError}</p>}
           <button type="submit" className="button-secondary w-full justify-center border-red-300 text-red-700 hover:bg-red-100 sm:w-auto"

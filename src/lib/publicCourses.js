@@ -27,7 +27,11 @@ const normalise = (row) => ({
 });
 
 export async function fetchPublicCourses() {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured) {
+    const error = new Error("The public course catalogue is unavailable.");
+    error.code = "SUPABASE_NOT_CONFIGURED";
+    throw error;
+  }
   const { data, error } = await supabase
     .from("academy_courses")
     .select(CATALOGUE_COLUMNS)

@@ -8,6 +8,7 @@ import {
   OFFLINE_STORES,
 } from "../lib/offlineStore";
 import { invalidateAcademyCache } from "../lib/academy";
+import { stopAcademyRetryTimers } from "../lib/academySync";
 
 const SESSION_HINT_KEY = "academy-session-hint";
 const SESSION_HINT_MAX_AGE = 1000 * 60 * 60 * 12;
@@ -90,6 +91,8 @@ export function AcademyAuthProvider({ children }) {
           setAdminStatus(null);
           setSchoolAdminStatus(null);
           setProfileSettled(false);
+          stopAcademyRetryTimers(hint.userId);
+          void clearOfflineUser(hint.userId).catch(() => undefined);
         }
         setSession(data.session);
         setProfileSettled(!userId);
@@ -335,7 +338,8 @@ export function AcademyAuthProvider({ children }) {
     setProfileSettled(true);
     if (session?.user?.id) {
       try {
-        await clearOfflineUser(session.user.id, { preserveQueue: true });
+        stopAcademyRetryTimers(session.user.id);
+        await clearOfflineUser(session.user.id);
       } catch {
         setError(null);
       }

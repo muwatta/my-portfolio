@@ -27,6 +27,7 @@ export default function OfflineStatus() {
     status: "idle",
     pending: 0,
     failed: 0,
+    recoverableFailed: 0,
   });
 
   useEffect(() => {
@@ -106,7 +107,13 @@ export default function OfflineStatus() {
             if (!supabase) return false;
             const { data, error } = await supabase.auth.getSession();
             if (error) throw error;
-            return data.session?.user?.id === expectedUserId;
+            if (data.session?.user?.id !== expectedUserId) return false;
+            const { data: blocking, error: deletionError } =
+              await supabase.rpc("academy_account_deletion_is_blocking", {
+                p_target_user_id: expectedUserId,
+              });
+            if (deletionError) throw deletionError;
+            return blocking !== true;
           },
         }).catch((error) => {
           setState((current) => ({
@@ -194,7 +201,7 @@ export default function OfflineStatus() {
               : "Online"}
       </span>
       <span className="hidden sm:inline">{label}</span>
-      {state.failed > 0 && navigator.onLine && (
+      {state.recoverableFailed > 0 && navigator.onLine && (
         <button
           type="button"
           onClick={() => void retryFailures()}

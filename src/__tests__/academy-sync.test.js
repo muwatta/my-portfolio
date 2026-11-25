@@ -20,6 +20,7 @@ const {
   syncAcademyOperations,
   subscribeToAcademySync,
   retryFailedAcademyOperations,
+  classifyAcademySyncFailure,
 } = await import("../lib/academySync");
 
 describe("offline operation synchronization", () => {
@@ -416,7 +417,7 @@ describe("offline operation synchronization", () => {
 
   it("blocks Assignment 2 until Assignment 1 succeeds after backoff", async () => {
     vi.useFakeTimers();
-    const sequenceKey = "course:python:week:1";
+    const sequenceKey = "course:python";
     const queue = [
       {
         data: {
@@ -461,7 +462,78 @@ describe("offline operation synchronization", () => {
     expect(assignmentHandler).toHaveBeenCalledTimes(2);
   });
 
-  it("resetting permanent failures preserves payload and makes them retryable", async () => {
+  it("processes separate courses independently", async () => {
+    const python = {
+      operationId: "python-1",
+      sequenceKey: "course:python",
+      type: "assignment_submission",
+      status: "pending",
+      createdAt: "2026-10-09T10:01:00.000Z",
+    };
+    const cpp = {
+      operationId: "cpp-1",
+      sequenceKey: "course:cpp",
+      type: "assignment_submission",
+      status: "pending",
+      createdAt: "2026-10-09T10:02:00.000Z",
+    };
+    const queue = [{ data: python }, { data: cpp }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      const record = queue.find((item) => item.data.operationId === id);
+      if (record) record.data = data;
+    });
+    const handler = vi.fn();
+
+    await syncAcademyOperations("student-1", {
+      assignment_submission: handler,
+    });
+
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("allows recovery only for transient failed operations", async () => {
+    const queue = [
+      {
+        data: {
+          operationId: "recoverable",
+          status: "failed",
+          permanent: false,
+          failureCategory: "transient",
+          attempts: 2,
+          payload: { lessonId: "lesson-1" },
+          lastError: "Network unavailable",
+        },
+      },
+    ];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      const record = queue.find((item) => item.data.operationId === id);
+      if (record) record.data = data;
+    });
+
+    expect(await retryFailedAcademyOperations("student-1")).toBe(1);
+    expect(queue[0].data).toMatchObject({
+      status: "pending",
+      permanent: false,
+      attempts: 0,
+      payload: { lessonId: "lesson-1" },
+      lastError: null,
+    });
+  });
+
+  it("classifies network, authorization, missing and invalid failures deliberately", () => {
+    expect(classifyAcademySyncFailure({ status: 503, message: "Unavailable" }))
+      .toMatchObject({ permanent: false, category: "transient" });
+    expect(classifyAcademySyncFailure({ status: 403, message: "Permission denied" }))
+      .toMatchObject({ permanent: true, category: "authorization" });
+    expect(classifyAcademySyncFailure({ status: 404, message: "Assignment not found" }))
+      .toMatchObject({ permanent: true, category: "missing" });
+    expect(classifyAcademySyncFailure({ status: 422, message: "Invalid payload" }))
+      .toMatchObject({ permanent: true, category: "invalid" });
+  });
+
+  it("does not reset permanently invalid failures and preserves their payload", async () => {
     const payload = { assignmentId: "a-1", sourceCode: "print('ok')" };
     let queue = [
       {
@@ -470,6 +542,7 @@ describe("offline operation synchronization", () => {
           type: "assignment_submission",
           status: "failed",
           permanent: true,
+          failureCategory: "missing",
           attempts: 5,
           payload,
           lastError: "Assignment is locked.",
@@ -486,14 +559,13 @@ describe("offline operation synchronization", () => {
 
     const resetCount = await retryFailedAcademyOperations("student-1");
 
-    expect(resetCount).toBe(1);
+    expect(resetCount).toBe(0);
     expect(queue[0].data).toMatchObject({
-      status: "pending",
-      permanent: false,
-      attempts: 0,
+      status: "failed",
+      permanent: true,
+      failureCategory: "missing",
       payload,
-      lastError: null,
-      nextRetryAt: null,
+      lastError: "Assignment is locked.",
     });
   });
 

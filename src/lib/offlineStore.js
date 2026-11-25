@@ -259,6 +259,52 @@ export async function clearOfflineUser(userId, { preserveQueue = false } = {}) {
   database.close();
 }
 
+export async function clearOfflineStoreRecords(storeName, userId) {
+  if (!userId) return;
+  const database = await openDatabase();
+  const transaction = database.transaction(storeName, "readwrite");
+  const index = transaction.objectStore(storeName).index("userId");
+  index.delete(userId);
+  await transactionDone(transaction);
+  database.close();
+}
+
+export async function clearUserStoresResilient(storeNames, clearStore) {
+  const clearedStores = [];
+  const failedStores = [];
+  for (const storeName of storeNames) {
+    try {
+      await clearStore(storeName);
+      clearedStores.push(storeName);
+    } catch {
+      failedStores.push(storeName);
+    }
+  }
+  return { clearedStores, failedStores };
+}
+
+export async function clearDeletedAccountLocalData(userId) {
+  if (!userId) return;
+  const cleanup = await clearUserStoresResilient(
+    Object.values(OFFLINE_STORES),
+    (storeName) => clearOfflineStoreRecords(storeName, userId),
+  );
+  try {
+    localStorage.removeItem("academy-session-hint");
+  } catch {
+    cleanup.failedStores.push("local-session");
+  }
+  if ("serviceWorker" in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      registration.active?.postMessage({ type: "CLEAR_ACCOUNT_CACHE", userId });
+    } catch {
+      cleanup.failedStores.push("service-worker-cache");
+    }
+  }
+  return cleanup;
+}
+
 export async function clearOfflineDownloads(userId) {
   const stores = [
     OFFLINE_STORES.courses,

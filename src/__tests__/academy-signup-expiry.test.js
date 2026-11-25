@@ -43,16 +43,12 @@ describe("unconfirmed Academy signup expiry", () => {
 });
 
 describe("manual student account deletion", () => {
-  it("records the registration number before deleting the account", () => {
-    expect(accountFunction).toMatch(
-      /registration_number:\s*registrationCode\?\.registration_number\s*\?\?\s*"UNASSIGNED"/,
-    );
-    expect(accountFunction).toMatch(/if \(auditError\)/);
+  it("uses retryable deletion state and does not create a PII-bearing account audit", () => {
+    expect(accountFunction).toMatch(/academy_mark_account_deletion_in_progress/);
+    expect(accountFunction).toMatch(/academy_mark_account_deletion_result/);
+    expect(accountFunction).toMatch(/deleteOwnedStorage/);
+    expect(accountFunction).toMatch(/academy_delete_account_data/);
     expect(accountFunction).toMatch(/auth\.admin\.deleteUser\(target\)/);
-    // The audit must be written, and fail loudly, before the account is removed.
-    expect(accountFunction.indexOf("if (auditError)")).toBeLessThan(
-      accountFunction.indexOf("auth.admin.deleteUser(target)"),
-    );
   });
 
   it("lets admins find a student by the unique email address", () => {

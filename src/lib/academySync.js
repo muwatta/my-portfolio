@@ -28,6 +28,65 @@ const nextQueuedAt = () => {
   return new Date(lastQueuedAt).toISOString();
 };
 
+export function classifyAcademySyncFailure(error) {
+  const status = Number(error?.statusCode ?? error?.status ?? 0);
+  const code = String(error?.code ?? "").toUpperCase();
+  const message = String(error?.message ?? error ?? "").toLowerCase();
+
+  if (
+    error?.permanent === true ||
+    status === 403 ||
+    /permission denied|not owner|ownership|forbidden|unauthorized|access denied/.test(message)
+  ) {
+    return {
+      permanent: true,
+      category: "authorization",
+      resolution: "This operation is not authorized for the signed-in account.",
+    };
+  }
+  if (
+    status === 404 ||
+    /not found|does not exist|deleted|archived/.test(message)
+  ) {
+    return {
+      permanent: true,
+      category: "missing",
+      resolution: "The original assignment or resource is no longer available.",
+    };
+  }
+  if (
+    status === 400 ||
+    status === 422 ||
+    code === "PGRST116" ||
+    /invalid payload|invalid input|required field|malformed|missing required/.test(message)
+  ) {
+    return {
+      permanent: true,
+      category: "invalid",
+      resolution: "This saved submission needs to be corrected or re-created.",
+    };
+  }
+  if (
+    status === 408 ||
+    status === 429 ||
+    status >= 500 ||
+    !status ||
+    /network|timeout|timed out|failed to fetch|connection|temporarily unavailable|service unavailable/.test(message)
+  ) {
+    return {
+      permanent: false,
+      category: "transient",
+      resolution: "Retry when the connection and server are available.",
+    };
+  }
+
+  return {
+    permanent: false,
+    category: "transient",
+    resolution: "Retry after checking the connection.",
+  };
+}
+
 function scheduleRetry(userId, delay, handlers, options) {
   const existingTimer = retryTimers.get(userId);
   if (existingTimer) clearTimeout(existingTimer);
@@ -107,10 +166,7 @@ export async function enqueueAcademyOperation(userId, operation) {
     operation.sequenceKey ||
     operation.payload?.assignmentSequenceKey ||
     (operation.type === "assignment_submission"
-      ? [
-          operation.payload?.courseId,
-          operation.payload?.weekId,
-        ].filter(Boolean).join(":") || "assignment"
+      ? `course:${operation.payload?.courseId || "unknown"}`
       : operation.type);
   const record = {
     operationId,
@@ -142,9 +198,23 @@ export async function retryFailedAcademyOperations(userId) {
   if (!userId) throw new Error("An authenticated student is required.");
   const records = await getOfflineRecords(OFFLINE_STORES.syncQueue, userId);
   let resetCount = 0;
+  let resolutionCount = 0;
   for (const record of records) {
     const operation = record.data;
     if (operation.status !== "failed") continue;
+    if (
+      operation.permanent ||
+      operation.failureCategory === "authorization" ||
+      operation.failureCategory === "missing" ||
+      operation.failureCategory === "invalid"
+    ) {
+      resolutionCount += 1;
+      continue;
+    }
+    if ((operation.attempts || 0) >= 5) {
+      resolutionCount += 1;
+      continue;
+    }
     await putOfflineRecord(
       OFFLINE_STORES.syncQueue,
       userId,
@@ -165,9 +235,9 @@ export async function retryFailedAcademyOperations(userId) {
   emit(
     {
       online: online(),
-      status: resetCount ? "pending" : "synced",
+      status: resetCount ? "pending" : resolutionCount ? "failed" : "synced",
       pending: resetCount,
-      failed: 0,
+      failed: resolutionCount,
     },
     userId,
   );
@@ -245,8 +315,20 @@ export async function syncAcademyOperations(
           operation.status === "failed" &&
           (operation.permanent || (operation.attempts || 0) >= 5),
       );
+      const recoverableFailed = remaining.filter(
+        (operation) =>
+          operation.status === "failed" &&
+          !operation.permanent &&
+          operation.failureCategory !== "retry-limit" &&
+          (operation.attempts || 0) < MAX_SYNC_ATTEMPTS,
+      );
       const lastError = failed
         .map((operation) => operation.lastError)
+        .filter(Boolean)
+        .pop();
+      const resolution = remaining
+        .filter((operation) => operation.status === "failed")
+        .map((operation) => operation.resolution)
         .filter(Boolean)
         .pop();
       const pending = remaining.filter(
@@ -294,7 +376,8 @@ export async function syncAcademyOperations(
               : "synced",
         pending: pending.length,
         failed: failed.length,
-        lastError,
+        recoverableFailed: recoverableFailed.length,
+        lastError: resolution || lastError,
       }, userId);
     };
     if (!operations.length) {
@@ -340,6 +423,8 @@ export async function syncAcademyOperations(
           ...claimed,
           status: "failed",
           permanent: true,
+          failureCategory: "invalid",
+          resolution: "This operation has no compatible sync handler.",
           lastError: "No sync handler is available for this operation.",
           syncOwner: null,
           syncLeaseUntil: null,
@@ -414,12 +499,23 @@ export async function syncAcademyOperations(
         }
       } catch (error) {
         const attempts = (claimed.attempts || 0) + 1;
-        const permanent = attempts >= 5 || error?.permanent === true;
+        const classification = classifyAcademySyncFailure(error);
+        const retryLimitReached = attempts >= MAX_SYNC_ATTEMPTS;
+        const permanent =
+          classification.permanent || retryLimitReached;
+        const failureCategory = retryLimitReached
+          ? "retry-limit"
+          : classification.category;
+        const resolution = retryLimitReached
+          ? "Automatic retries stopped after repeated failures. Review the saved operation before retrying."
+          : classification.resolution;
         await putOfflineRecord(OFFLINE_STORES.syncQueue, userId, operation.operationId, {
           ...claimed,
           attempts,
           status: permanent ? "failed" : "pending",
           permanent,
+          failureCategory,
+          resolution,
           lastError: error?.message || "Sync failed.",
           nextRetryAt: permanent
             ? null

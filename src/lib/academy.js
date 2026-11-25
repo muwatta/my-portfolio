@@ -3150,12 +3150,18 @@ export async function adminDeleteAcademyUser(targetUserId, reason) {
   return { data, error: null };
 }
 
-export async function selfDeleteAcademyAccount(reason) {
+export async function selfDeleteAcademyAccount(reason, password) {
   if (!supabase)
     return { data: null, error: new Error("Academy is not configured.") };
   const { data, error } = await supabase.functions.invoke(
     "academy-admin-manage-user",
-    { body: { action: "self_delete", reason: String(reason ?? "").trim() } },
+    {
+      body: {
+        action: "self_delete",
+        reason: String(reason ?? "").trim(),
+        password: String(password ?? ""),
+      },
+    },
   );
   if (error) return { data: null, error: await friendlyFunctionError(error) };
   await supabase.auth.signOut();

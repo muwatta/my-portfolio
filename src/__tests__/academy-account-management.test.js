@@ -253,11 +253,12 @@ describe("account management cannot lock the Academy out", () => {
     expect(fn).not.toMatch(/That is the last removable administrator/);
   });
 
-  it("requires a reason before deleting, and records it", () => {
+  it("requires a reason before deleting and records deletion through the server state", () => {
     expect(fn).toMatch(
       /if \(!reason\)\s*return json\(\s*\{ error: "A reason is required before deleting an account\." \}/,
     );
-    expect(fn).toMatch(/action: "account_deleted"/);
+    expect(fn).toMatch(/academy_mark_account_deletion_in_progress/);
+    expect(fn).toMatch(/academy_mark_account_deletion_result/);
     expect(fn).toMatch(/action: "account_updated"/);
   });
 

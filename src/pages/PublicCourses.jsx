@@ -12,6 +12,7 @@ export default function PublicCourses() {
   const [academyCourses, setAcademyCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [catalogueUnavailable, setCatalogueUnavailable] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -20,8 +21,11 @@ export default function PublicCourses() {
         if (cancelled) return;
         setAcademyCourses(academy);
       })
-      .catch(() => {
-        if (!cancelled) setLoadError(true);
+      .catch((error) => {
+        if (!cancelled) {
+          setLoadError(true);
+          setCatalogueUnavailable(error?.code === "SUPABASE_NOT_CONFIGURED");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -80,7 +84,9 @@ export default function PublicCourses() {
           <p className="mt-12 text-slate-500">Loading courses…</p>
         ) : loadError ? (
           <p role="alert" className="mt-12 text-slate-600">
-            The course catalogue could not be loaded. Please try again later.
+            {catalogueUnavailable
+              ? "The course catalogue is temporarily unavailable."
+              : "The course catalogue could not be loaded. Please try again later."}
           </p>
         ) : allCourses.length === 0 ? (
           <p className="mt-12 text-slate-500">

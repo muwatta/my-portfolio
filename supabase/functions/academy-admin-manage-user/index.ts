@@ -3,6 +3,7 @@ import {
   readTextBodyLimited,
   RequestBodyTooLargeError,
 } from "../_shared/http.ts";
+import { deleteOwnedStorageObjects } from "../_shared/account-deletion.ts";
 
 // Administrator account management.
 //
@@ -47,6 +48,65 @@ const MAX_REQUEST_BYTES = 16_384;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+async function deleteOwnedStorage(
+  service: ReturnType<typeof createClient>,
+  userId: string,
+) {
+  return await deleteOwnedStorageObjects(
+    service as unknown as Parameters<typeof deleteOwnedStorageObjects>[0],
+    userId,
+  );
+}
+
+async function markDeletionStage(
+  service: ReturnType<typeof createClient>,
+  targetUserId: string,
+  stage: string,
+) {
+  let lastResult: { error: unknown | null } = { error: null };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    lastResult = await service.rpc("academy_mark_account_deletion_in_progress", {
+      p_target_user_id: targetUserId,
+      p_stage: stage,
+    });
+    if (!lastResult.error) return lastResult;
+  }
+  return lastResult;
+}
+
+async function markDeletionResult(
+  service: ReturnType<typeof createClient>,
+  targetUserId: string,
+  status: "failed" | "completed",
+  stage: string,
+  failureReason: string | null,
+) {
+  let lastResult: { error: unknown | null } = { error: null };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    lastResult = await service.rpc("academy_mark_account_deletion_result", {
+      p_target_user_id: targetUserId,
+      p_status: status,
+      p_stage: stage,
+      p_failure_reason: failureReason,
+    });
+    if (!lastResult.error) return lastResult;
+  }
+  return lastResult;
+}
+
+async function revokeAccountSessions(
+  service: ReturnType<typeof createClient>,
+  targetUserId: string,
+) {
+  const admin = service.auth.admin as typeof service.auth.admin & {
+    signOut?: (userId: string, scope?: "global" | "local" | "others") => Promise<{ error: unknown | null }>;
+  };
+  if (typeof admin.signOut !== "function") {
+    return { error: "Session revocation is unavailable." };
+  }
+  return await admin.signOut(targetUserId, "global");
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "POST required" }, 405);
@@ -80,6 +140,7 @@ Deno.serve(async (request) => {
     city?: string | null;
     student_level?: string | null;
     reason?: string;
+    password?: string;
     temp_password?: string;
     possible_duplicate_override?: boolean;
     course_id?: string | null;
@@ -113,64 +174,95 @@ Deno.serve(async (request) => {
     const reason = String(input.reason ?? "").trim();
     if (!reason || reason.length > 500)
       return json({ error: "A deletion reason under 500 characters is required." }, 400);
-    const userOwnedFiles: Array<{ bucket: string; path: string }> = [];
-    for (const bucket of ["assignment-submissions", "live-voice-notes"]) {
-      const { data: objects, error: objectError } = await service
-        .from("objects")
-        .select("name")
-        .eq("bucket_id", bucket)
-        .like("name", `${userResult.user.id}/%`);
-      if (objectError)
-        return json(
-          { error: "Your account could not be prepared for deletion. Please try again." },
-          500,
-        );
-      for (const object of objects ?? []) {
-        if (object.name) userOwnedFiles.push({ bucket, path: object.name });
-      }
+    const password = String(input.password ?? "");
+    if (!password)
+      return json({ error: "Confirm your current password to delete the account." }, 400);
+    if (!userResult.user.email)
+      return json({ error: "Password confirmation is unavailable for this account." }, 400);
+    const { error: passwordError } = await callerClient.auth.signInWithPassword({
+      email: userResult.user.email,
+      password,
+    });
+    if (passwordError)
+      return json({ error: "Password confirmation failed. The account was not changed." }, 401);
+
+    const markStorage = await markDeletionStage(
+      service,
+      userResult.user.id,
+      "storage_pending",
+    );
+    if (markStorage.error)
+      return json({ error: "The deletion request could not be started safely." }, 500);
+
+    const storageResult = await deleteOwnedStorage(service, userResult.user.id);
+    if (storageResult.error) {
+      const stateResult = await markDeletionResult(
+        service,
+        userResult.user.id,
+        "failed",
+        "storage_failed",
+        storageResult.error,
+      );
+      if (stateResult.error)
+        return json({ error: "Deletion failed and the failure state could not be recorded." }, 500);
+      return json({ error: "Your account could not be fully deleted because owned files could not be removed. Please try again." }, 500);
     }
-    for (const bucket of ["assignment-submissions", "live-voice-notes"]) {
-      const paths = userOwnedFiles
-        .filter((file) => file.bucket === bucket)
-        .map((file) => file.path);
-      if (!paths.length) continue;
-      const { error: removeError } = await service.storage.from(bucket).remove(paths);
-      if (removeError)
-        return json(
-          { error: "Your account could not be fully deleted because its files could not be removed. Please try again." },
-          500,
-        );
+
+    const markDatabase = await markDeletionStage(
+      service,
+      userResult.user.id,
+      "database_pending",
+    );
+    if (markDatabase.error)
+      return json({ error: "The database deletion stage could not be started." }, 500);
+
+    const { error: cleanupError } = await service.rpc(
+      "academy_delete_account_data",
+      { p_target_user_id: userResult.user.id },
+    );
+    if (cleanupError) {
+      const stateResult = await markDeletionResult(
+        service,
+        userResult.user.id,
+        "failed",
+        "database_failed",
+        "Database cleanup failed.",
+      );
+      if (stateResult.error)
+        return json({ error: "Database cleanup failed and the recovery state could not be recorded." }, 500);
+      return json({ error: "Your account data could not be fully deleted. Please try again." }, 500);
     }
-    const { data: targetProfile } = await service
-      .from("academy_profiles")
-      .select("display_name, role, registration_code_id")
-      .eq("id", userResult.user.id)
-      .maybeSingle();
-    const { data: deletionAudit, error: auditError } = await service
-      .from("academy_registration_audit")
-      .insert({
-        actor_id: userResult.user.id,
-        student_id: userResult.user.id,
-        registration_code_id: targetProfile?.registration_code_id ?? null,
-        registration_number: "SELF_SERVICE",
-        action: "account_deleted",
-        metadata: {
-          reason,
-          self_service: true,
-          display_name: targetProfile?.display_name ?? null,
-          role: targetProfile?.role ?? null,
-          email: userResult.user.email ?? null,
-        },
-      })
-      .select("id")
-      .single();
-    if (auditError || !deletionAudit)
-      return json({ error: "The deletion could not be recorded." }, 500);
+
+    const markAuth = await markDeletionStage(
+      service,
+      userResult.user.id,
+      "auth_pending",
+    );
+    if (markAuth.error)
+      return json({ error: "The authentication deletion stage could not be started." }, 500);
+
     const { error: deleteError } = await service.auth.admin.deleteUser(userResult.user.id);
     if (deleteError) {
-      await service.from("academy_registration_audit").delete().eq("id", deletionAudit.id);
-      return json({ error: `The account could not be deleted: ${deleteError.message}` }, 500);
+      const stateResult = await markDeletionResult(
+        service,
+        userResult.user.id,
+        "failed",
+        "auth_failed",
+        "Authentication identity deletion failed.",
+      );
+      if (stateResult.error)
+        return json({ error: "Authentication deletion failed and the recovery state could not be recorded." }, 500);
+      return json({ error: "The account could not be fully deleted. Please try again." }, 500);
     }
+    const completion = await markDeletionResult(
+      service,
+      userResult.user.id,
+      "completed",
+      "completed",
+      null,
+    );
+    if (completion.error)
+      return json({ error: "The account was deleted, but its completion state could not be recorded. Contact an administrator." }, 500);
     return json({ deleted: true, user_id: userResult.user.id });
   }
   const signupActions = [
@@ -730,56 +822,73 @@ Deno.serve(async (request) => {
         { error: "A reason is required before deleting an account." },
         400,
       );
+    const markStorage = await markDeletionStage(service, target, "storage_pending");
+    if (markStorage.error)
+      return json({ error: "The deletion request could not be started safely." }, 500);
 
-    const { data: registrationCode } = targetProfile?.registration_code_id
-      ? await service
-          .from("academy_registration_codes")
-          .select("registration_number")
-          .eq("id", targetProfile.registration_code_id)
-          .maybeSingle()
-      : { data: null };
-    const { data: deletionAudit, error: auditError } = await service
-      .from("academy_registration_audit")
-      .insert({
-        actor_id: userResult.user.id,
-        student_id: target,
-        registration_code_id: targetProfile?.registration_code_id ?? null,
-        registration_number:
-          registrationCode?.registration_number ?? "UNASSIGNED",
-        action: "account_deleted",
-        metadata: {
-          reason,
-          display_name: targetProfile?.display_name ?? null,
-          role: targetProfile?.role ?? null,
-          email: targetAuth?.user?.email ?? null,
-        },
-      })
-      .select("id")
-      .single();
-    if (auditError || !deletionAudit)
-      return json(
-        {
-          error: `The deletion could not be recorded: ${auditError?.message ?? "No audit row was returned."}`,
-        },
-        500,
+    const storageResult = await deleteOwnedStorage(service, target);
+    if (storageResult.error) {
+      const stateResult = await markDeletionResult(
+        service, target, "failed", "storage_failed", storageResult.error,
       );
-
-    const { error: deleteError } = await service.auth.admin.deleteUser(target);
-    if (deleteError) {
-      const { error: auditCleanupError } = await service
-        .from("academy_registration_audit")
-        .delete()
-        .eq("id", deletionAudit.id);
+      if (stateResult.error)
+        return json({ error: "Deletion failed and the failure state could not be recorded." }, 500);
       return json(
-        {
-          error: auditCleanupError
-            ? `The account could not be deleted: ${deleteError.message}. The unsuccessful deletion attempt could not be removed from the audit log: ${auditCleanupError.message}`
-            : `The account could not be deleted: ${deleteError.message}`,
-        },
+        { error: "The account could not be deleted because owned storage could not be removed." },
         500,
       );
     }
 
+    const markDatabase = await markDeletionStage(service, target, "database_pending");
+    if (markDatabase.error)
+      return json({ error: "The database deletion stage could not be started." }, 500);
+
+    const { error: cleanupError } = await service.rpc(
+      "academy_delete_account_data",
+      { p_target_user_id: target },
+    );
+    if (cleanupError) {
+      const stateResult = await markDeletionResult(
+        service, target, "failed", "database_failed", "Database cleanup failed.",
+      );
+      if (stateResult.error)
+        return json({ error: "Database cleanup failed and the recovery state could not be recorded." }, 500);
+      return json(
+        { error: "The account data could not be fully deleted." },
+        500,
+      );
+    }
+
+    const markAuth = await markDeletionStage(service, target, "auth_pending");
+    if (markAuth.error)
+      return json({ error: "The authentication deletion stage could not be started." }, 500);
+
+    const { error: deleteError } = await service.auth.admin.deleteUser(target);
+    if (deleteError) {
+      const stateResult = await markDeletionResult(
+        service,
+        target,
+        "failed",
+        "auth_failed",
+        "Authentication identity deletion failed.",
+      );
+      if (stateResult.error)
+        return json({ error: "Authentication deletion failed and the recovery state could not be recorded." }, 500);
+      return json(
+        { error: "The account could not be fully deleted." },
+        500,
+      );
+    }
+
+    const completion = await markDeletionResult(
+      service,
+      target,
+      "completed",
+      "completed",
+      null,
+    );
+    if (completion.error)
+      return json({ error: "The account was deleted, but its completion state could not be recorded." }, 500);
     return json({ deleted: true, user_id: target });
   }
 
