@@ -12,7 +12,9 @@ async function loadWorker() {
   const loadPackage = vi.fn().mockResolvedValue(undefined);
   loadPyodide.mockResolvedValue({
     runPythonAsync: vi.fn().mockResolvedValue(undefined),
-    runPython: vi.fn().mockResolvedValue("done"),
+    runPython: vi.fn((name) =>
+      Promise.resolve(name === "__academy_images_json__" ? "[]" : "done"),
+    ),
     loadPackage,
   });
   return { worker: globalThis.self, loadPyodide, loadPackage, messages };

@@ -13,6 +13,10 @@ const visibilityRepair = readFileSync(
   "supabase/migrations/20261470000000_academy_lesson_visibility_repair.sql",
   "utf8",
 );
+const topicAlignment = readFileSync(
+  "supabase/migrations/20261477000000_cpp_lesson_one_topic_alignment.sql",
+  "utf8",
+);
 
 describe("C++ embedded 24-week curriculum", () => {
   it("defines the 96-lesson core plan and preserves old rows", () => {
@@ -42,5 +46,19 @@ describe("C++ embedded 24-week curriculum", () => {
     expect(lessonContent).toContain("Wiring and setup");
     expect(lessonContent).toContain("Safety first");
     expect(lessonContent).toContain("Practical verification");
+  });
+
+  it("aligns lesson-one examples and explanations to the current week topics", () => {
+    expect(topicAlignment).toContain("topic alignment must cover all 24 weeks");
+    expect((topicAlignment.match(/\(\d+, \$\$/g) ?? [])).toHaveLength(24);
+    expect(topicAlignment).toContain("Functions give a reusable block of code a name");
+    expect(topicAlignment).toContain("An if/else statement selects a path");
+    expect(topicAlignment).toContain("A digital output is set HIGH or LOW");
+    expect(topicAlignment).toContain("An IoT device connects readings to a network service");
+    expect(topicAlignment).toContain("readingValid || distanceCm < 20.0f");
+    expect(topicAlignment).toContain("lesson.lesson_number = 1");
+    expect(topicAlignment).toContain("lesson.published");
+    expect(topicAlignment).toContain("jsonb_build_object(");
+    expect(topicAlignment).toContain("notify pgrst, 'reload schema'");
   });
 });

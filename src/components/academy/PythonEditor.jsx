@@ -70,7 +70,10 @@ function getWorker() {
     if (event.data.type === "result") {
       window.clearTimeout(job.timeout);
       activeJob = null;
-      job.resolve(event.data.output);
+      job.resolve({
+        output: event.data.output,
+        images: Array.isArray(event.data.images) ? event.data.images : [],
+      });
       dispatchJob();
     }
     if (event.data.type === "error") {
@@ -144,6 +147,7 @@ export default function PythonEditor({
   const [programInput, setProgramInput] = useState(starterInput);
   const readsStandardInput = /\binput\s*\(/.test(code);
   const [output, setOutput] = useState("");
+  const [images, setImages] = useState([]);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const [loadingRuntime, setLoadingRuntime] = useState(false);
@@ -156,6 +160,7 @@ export default function PythonEditor({
     runId.current += 1;
     setLocalCode(editableStarterCode);
     setOutput("");
+    setImages([]);
     setError("");
   }, [editableStarterCode]);
 
@@ -175,6 +180,7 @@ export default function PythonEditor({
     const currentRun = ++runId.current;
     setRunning(true);
     setOutput("");
+    setImages([]);
     setError("");
     try {
       const result = await runPython(
@@ -187,7 +193,10 @@ export default function PythonEditor({
           if (currentRun === runId.current) setLoadingPackages(packages);
         },
       );
-      if (currentRun === runId.current) setOutput(result);
+      if (currentRun === runId.current) {
+        setOutput(result.output);
+        setImages(result.images);
+      }
     } catch (runError) {
       if (currentRun === runId.current) {
         setError(runError.message || "Python execution failed.");
@@ -272,6 +281,7 @@ export default function PythonEditor({
             onCodeChange?.(editableStarterCode);
             setProgramInput(starterInput);
             setOutput("");
+            setImages([]);
             setError("");
           }}
         >
@@ -295,6 +305,25 @@ export default function PythonEditor({
         >
           {error || output}
         </pre>
+      )}
+      {images.length > 0 && (
+        <div
+          aria-label="Generated charts"
+          className="space-y-4 border-t border-slate-800 p-4"
+        >
+          {images.map((image, index) => (
+            <figure key={`${index}-${image.slice(0, 40)}`} className="space-y-2">
+              <img
+                src={image}
+                alt={`Generated chart ${index + 1}`}
+                className="h-auto max-w-full rounded-lg"
+              />
+              <figcaption className="text-xs text-slate-400">
+                Chart {index + 1}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
       )}
     </TerminalFrame>
   );

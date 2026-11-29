@@ -83,8 +83,11 @@ async function ensurePackages(runtime, code) {
 const runner = `
 import ast
 import builtins
+import base64
 import contextlib
 import io
+import json
+import sys
 import traceback
 
 class _LimitedWriter:
@@ -172,6 +175,26 @@ elif __ACADEMY_REPL__:
     __academy_result__ = ""
 else:
     __academy_result__ = "Program finished with no output."
+
+_academy_images = []
+if "matplotlib.pyplot" in sys.modules:
+    import matplotlib.pyplot as _academy_plt
+    for _academy_number in _academy_plt.get_fignums()[:3]:
+        _academy_figure = _academy_plt.figure(_academy_number)
+        _academy_width, _academy_height = _academy_figure.get_size_inches()
+        _academy_figure.set_size_inches(
+            min(_academy_width, 8), min(_academy_height, 6), forward=True
+        )
+        _academy_buffer = io.BytesIO()
+        _academy_figure.savefig(
+            _academy_buffer, format="png", dpi=100, bbox_inches="tight"
+        )
+        _academy_images.append(
+            "data:image/png;base64,"
+            + base64.b64encode(_academy_buffer.getvalue()).decode("ascii")
+        )
+    _academy_plt.close("all")
+__academy_images_json__ = json.dumps(_academy_images)
 `;
 
 self.onmessage = async (event) => {
@@ -210,11 +233,14 @@ self.onmessage = async (event) => {
       .replace("__ACADEMY_STDIN__", () => JSON.stringify(String(stdin ?? "")));
     await runtime.runPythonAsync(wrapped);
     const result = await runtime.runPython("__academy_result__");
+    const imageResult = await runtime.runPython("__academy_images_json__");
     const output = String(result ?? "");
+    const images = JSON.parse(String(imageResult ?? "[]"));
     self.postMessage({
       type: "result",
       id,
       output: output || "Program finished with no output.",
+      images,
     });
   } catch (error) {
     const message = String(error?.message || "");

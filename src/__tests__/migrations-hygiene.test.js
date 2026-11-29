@@ -22,6 +22,10 @@ const integrityVerificationMigrations = new Map([
       "C++ lesson-one content was not fully restored",
     ],
   ],
+  [
+    "20261477000000_cpp_lesson_one_topic_alignment.sql",
+    ["C++ lesson-one topic alignment must cover all 24 weeks"],
+  ],
 ]);
 
 /**

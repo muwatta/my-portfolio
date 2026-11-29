@@ -90,12 +90,12 @@ select w.id, 'Lesson 2: Listing What Is There', 'lesson-2-listing-what-is-there'
 hello from the terminal
 #photos/sunset.jpg
 ',
-    'examples', jsonb_build_array('Run ls. Then run ls / to see the whole filesystem from the root.'),
-    'activities', jsonb_build_array('Run ls. Then run ls / to see the whole filesystem from the root.'),
+    'examples', jsonb_build_array('Run ls to list the current folder. Run ls / to list the root of this lesson sandbox, not your computer''s filesystem.'),
+    'activities', jsonb_build_array('Compare ls with ls /. Explain why / is only the root of this in-memory lesson sandbox.'),
     'skills', jsonb_build_array('ls', 'listing', 'paths'),
     'hints', jsonb_build_array('If a command prints nothing, check where you are with pwd.'),
-    'project', 'Run ls. Then run ls / to see the whole filesystem from the root.',
-    'reflection', 'What did the command change, and how would you check that it worked?'
+    'project', 'Use ls to find notes.txt and the photos folder. Explain what changes when you list / in this sandbox.',
+    'reflection', 'What did ls show in the current folder, and how is the sandbox root different from a real computer''s root?'
   ),
   'published', true
 from public.academy_weeks w
@@ -202,7 +202,7 @@ start here
 ',
     'examples', jsonb_build_array('Run mkdir projects, then run mkdir projects/day-one, then ls projects to see it worked.'),
     'activities', jsonb_build_array('Run mkdir projects, then run mkdir projects/day-one, then ls projects to see it worked.'),
-    'skills', jsonb_build_array('mkdir', 'organisation', 'undefined'),
+    'skills', jsonb_build_array('mkdir', 'organisation', 'paths'),
     'hints', jsonb_build_array('If a command prints nothing, check where you are with pwd.'),
     'project', 'Run mkdir projects, then run mkdir projects/day-one, then ls projects to see it worked.',
     'reflection', 'What did the command change, and how would you check that it worked?'
@@ -226,7 +226,7 @@ an existing file
 ',
     'examples', jsonb_build_array('Make an empty file called ideas.txt, then ls to confirm it exists.'),
     'activities', jsonb_build_array('Make an empty file called ideas.txt, then ls to confirm it exists.'),
-    'skills', jsonb_build_array('touch', 'empty files', 'undefined'),
+    'skills', jsonb_build_array('touch', 'empty files', 'files'),
     'hints', jsonb_build_array('If a command prints nothing, check where you are with pwd.'),
     'project', 'Make an empty file called ideas.txt, then ls to confirm it exists.',
     'reflection', 'What did the command change, and how would you check that it worked?'
@@ -242,8 +242,8 @@ select w.id, 'Lesson 3: Deleting Things', 'lesson-3-deleting-things', 3,
   array['Use rm, and understand that it does not ask twice.'],
   jsonb_build_object(
     'goal', 'Use rm, and understand that it does not ask twice.',
-    'explanation', 'In a real terminal rm does not check with you first. In this sandbox it cannot reach anything real, but the habit is worth learning here.',
-    'paragraphs', jsonb_build_array('In a real terminal rm does not check with you first. In this sandbox it cannot reach anything real, but the habit is worth learning here.'),
+    'explanation', 'A real shell commonly removes a named file without asking, and recovery may not be possible. This lesson terminal can remove only a file in its temporary in-memory workspace. Never copy a deletion command to a real device unless you understand exactly what it targets.',
+    'paragraphs', jsonb_build_array('A real shell commonly removes a named file without asking, and recovery may not be possible. This lesson terminal can remove only a file in its temporary in-memory workspace. Never copy a deletion command to a real device unless you understand exactly what it targets.'),
     -- Lines shaped "# path text" become the files the terminal starts with.
     'starter_code', '#scratch.txt
 this file is temporary

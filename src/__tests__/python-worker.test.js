@@ -12,6 +12,12 @@ async function loadWorker() {
   return { worker: globalThis.self, importScripts, loadPyodide };
 }
 
+function mockPythonRuntimeResult(output) {
+  return vi.fn((name) =>
+    Promise.resolve(name === "__academy_images_json__" ? "[]" : output),
+  );
+}
+
 describe("python practice worker", () => {
   let messages;
   let originalImportScripts;
@@ -34,7 +40,7 @@ describe("python practice worker", () => {
 
   it("pins the Pyodide version and reports loading before execution", async () => {
     const runPythonAsync = vi.fn().mockResolvedValue(undefined);
-    const runPython = vi.fn().mockResolvedValue("hello from python");
+    const runPython = mockPythonRuntimeResult("hello from python");
     const { worker, importScripts, loadPyodide } = await loadWorker();
     loadPyodide.mockResolvedValue({ runPythonAsync, runPython });
 
@@ -56,7 +62,7 @@ describe("python practice worker", () => {
 
   it("passes student code to the runtime and reads the captured result", async () => {
     const runPythonAsync = vi.fn().mockResolvedValue(undefined);
-    const runPython = vi.fn().mockResolvedValue("42");
+    const runPython = mockPythonRuntimeResult("42");
     const { worker, loadPyodide } = await loadWorker();
     loadPyodide.mockResolvedValue({ runPythonAsync, runPython });
 
@@ -68,11 +74,13 @@ describe("python practice worker", () => {
     expect(submitted).toContain('print(\\"total\\", 6 * 7)');
     expect(submitted).toContain("__academy_result__");
     expect(runPython).toHaveBeenCalledWith("__academy_result__");
+    expect(submitted).toContain("get_fignums()[:3]");
+    expect(submitted).toContain('format="png"');
   });
 
   it("passes input lines into Python's input() shim", async () => {
     const runPythonAsync = vi.fn().mockResolvedValue(undefined);
-    const runPython = vi.fn().mockResolvedValue("36");
+    const runPython = mockPythonRuntimeResult("36");
     const { worker, loadPyodide } = await loadWorker();
     loadPyodide.mockResolvedValue({ runPythonAsync, runPython });
 
@@ -95,7 +103,7 @@ describe("python practice worker", () => {
 
   it("keeps a persistent namespace for the terminal REPL and isolates graded runs", async () => {
     const runPythonAsync = vi.fn().mockResolvedValue(undefined);
-    const runPython = vi.fn().mockResolvedValue("");
+    const runPython = mockPythonRuntimeResult("");
     const { worker, loadPyodide } = await loadWorker();
     loadPyodide.mockResolvedValue({ runPythonAsync, runPython });
 
@@ -124,7 +132,7 @@ describe("python practice worker", () => {
 
   it("clears the terminal REPL namespace when the terminal is reset", async () => {
     const runPythonAsync = vi.fn().mockResolvedValue(undefined);
-    const runPython = vi.fn().mockResolvedValue("");
+    const runPython = mockPythonRuntimeResult("");
     const { worker, loadPyodide } = await loadWorker();
     loadPyodide.mockResolvedValue({ runPythonAsync, runPython });
 
@@ -137,7 +145,7 @@ describe("python practice worker", () => {
 
   it("returns a readable message and allows a retry when the runtime fails", async () => {
     const runPythonAsync = vi.fn().mockResolvedValue(undefined);
-    const runPython = vi.fn().mockResolvedValue("recovered");
+    const runPython = mockPythonRuntimeResult("recovered");
     const { worker, loadPyodide } = await loadWorker();
     loadPyodide.mockRejectedValueOnce(new Error("network down"));
     loadPyodide.mockResolvedValue({ runPythonAsync, runPython });
@@ -164,5 +172,36 @@ describe("python practice worker", () => {
 
     const failure = messages.find((message) => message.type === "error");
     expect(failure.message).toMatch(/cannot start the Python practice terminal/i);
+  });
+
+  it("returns captured matplotlib figures as PNG images", async () => {
+    const runPythonAsync = vi.fn().mockResolvedValue(undefined);
+    const runPython = vi.fn((name) =>
+      Promise.resolve(
+        name === "__academy_images_json__"
+          ? '["data:image/png;base64,abc"]'
+          : "Chart ready",
+      ),
+    );
+    const { worker, loadPyodide } = await loadWorker();
+    loadPyodide.mockResolvedValue({
+      runPythonAsync,
+      runPython,
+      loadPackage: vi.fn().mockResolvedValue(undefined),
+    });
+
+    await worker.onmessage({
+      data: {
+        type: "run",
+        id: "chart-job",
+        code: "import matplotlib.pyplot as plt\nplt.plot([1, 2])",
+      },
+    });
+
+    const result = messages.find((message) => message.type === "result");
+    expect(result).toMatchObject({
+      output: "Chart ready",
+      images: ["data:image/png;base64,abc"],
+    });
   });
 });

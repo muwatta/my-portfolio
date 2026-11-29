@@ -4,6 +4,7 @@ import PythonEditor from "../components/academy/PythonEditor";
 
 class MockWorker {
   static lastMessage;
+  static response = { output: "12", images: [] };
 
   constructor() {
     this.onmessage = null;
@@ -13,7 +14,7 @@ class MockWorker {
   postMessage(message) {
     MockWorker.lastMessage = message;
     this.onmessage?.({
-      data: { type: "result", id: message.id, output: "12" },
+      data: { type: "result", id: message.id, ...MockWorker.response },
     });
   }
 
@@ -23,6 +24,7 @@ class MockWorker {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  MockWorker.response = { output: "12", images: [] };
 });
 
 describe("Python practice terminal input", () => {
@@ -44,5 +46,24 @@ describe("Python practice terminal input", () => {
       });
       expect(screen.getByRole("status")).toHaveTextContent("12");
     });
+  });
+
+  it("renders charts returned by the Python worker", async () => {
+    vi.stubGlobal("Worker", MockWorker);
+    MockWorker.response = {
+    output: "Chart ready",
+    images: ["data:image/png;base64,abc"],
+    };
+    render(
+    <PythonEditor
+      starterCode={"import matplotlib.pyplot as plt\nplt.plot([1, 2])"}
+    />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Run Python" }));
+
+    expect(
+    await screen.findByRole("img", { name: "Generated chart 1" }),
+    ).toHaveAttribute("src", "data:image/png;base64,abc");
   });
 });

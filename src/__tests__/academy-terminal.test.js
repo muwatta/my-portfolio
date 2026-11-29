@@ -315,6 +315,10 @@ describe("the Terminal course content", () => {
     "supabase/migrations/20261309000000_terminal_course.sql",
     "utf8",
   );
+  const contentRepair = readFileSync(
+    "supabase/migrations/20261475000000_terminal_lesson_content_quality.sql",
+    "utf8",
+  );
 
   it("is a course the lesson page knows how to render", () => {
     // The lesson page picks the terminal from academy_courses.language, so the
@@ -347,5 +351,38 @@ describe("the Terminal course content", () => {
 
   it("is not re-runnable into duplicates", () => {
     expect((course.match(/not exists/g) ?? []).length).toBe(25);
+  });
+
+  it("keeps the virtual filesystem distinct from the host filesystem", () => {
+    expect(course).not.toContain("whole filesystem from the root");
+    expect(course).toContain("root of this in-memory lesson sandbox");
+    expect(contentRepair).toContain(
+      "cannot inspect files on your computer",
+    );
+  });
+
+  it("uses valid skills and explains real rm risks without implying host access", () => {
+    expect(course).not.toContain("'undefined'");
+    expect(contentRepair).toContain(
+      "jsonb_build_array('mkdir', 'directories', 'paths')",
+    );
+    expect(contentRepair).toContain(
+      "jsonb_build_array('touch', 'empty files', 'files')",
+    );
+    expect(contentRepair).toContain(
+      "Never copy a deletion command to a real device",
+    );
+  });
+
+  it("repairs existing lesson content without changing IDs or progress", () => {
+    expect(contentRepair).toContain("update public.academy_lessons");
+    expect(contentRepair).toContain(
+      "course.slug = 'terminal-and-command-line'",
+    );
+    expect(contentRepair).toContain("lesson.lesson_number = revisions.lesson_number");
+    expect(contentRepair).not.toMatch(
+      /\b(insert into|delete from)\s+public\.academy_(lessons|lesson_progress)\b/i,
+    );
+    expect(contentRepair).not.toMatch(/set\s+id\s*=/i);
   });
 });
