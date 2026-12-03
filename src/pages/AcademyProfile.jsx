@@ -189,6 +189,9 @@ export default function AcademyProfile() {
   );
   const currentWeekPoints =
     weeklyPoints.find((week) => week.status === "active")?.points ?? 0;
+  const historicalWeeklyPoints = weeklyPoints.filter(
+    (week) => week.status !== "active",
+  );
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
     setMessage("");
@@ -417,9 +420,9 @@ export default function AcademyProfile() {
           <p role="status" className="mt-4 text-sm text-slate-500 dark:text-slate-400">
             Loading your weekly points…
           </p>
-        ) : weeklyPoints.length > 0 ? (
+        ) : historicalWeeklyPoints.length > 0 ? (
           <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {weeklyPoints.map((week) => (
+            {historicalWeeklyPoints.map((week) => (
               <li
                 key={week.period_id}
                 className="flex items-center justify-between gap-3 rounded-xl border border-white/80 bg-white/80 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950/50"
@@ -439,11 +442,11 @@ export default function AcademyProfile() {
               </li>
             ))}
           </ul>
-        ) : (
+        ) : weeklyPoints.length === 0 ? (
           <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
             Points from verified learning activity will appear here.
           </p>
-        )}
+        ) : null}
       </section>
 
       <section className="rounded-2xl border border-red-200 bg-red-50/60 p-4 shadow-sm dark:border-red-900 dark:bg-red-950/20 sm:p-6">

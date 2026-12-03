@@ -57,6 +57,8 @@ describe("weekly leaderboard and profile points", () => {
     expect(profile).toContain("Points earned by week");
     expect(profile).toContain("All-time");
     expect(profile).toContain("This week");
-    expect(profile).toContain("weeklyPoints.map((week)");
+    expect(profile).toContain('weeklyPoints.filter(\n    (week) => week.status !== "active"');
+    expect(profile).toContain("historicalWeeklyPoints.map((week)");
+    expect(profile).toContain("weeklyPoints.find((week) => week.status === \"active\")");
   });
 });
