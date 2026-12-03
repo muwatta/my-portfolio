@@ -1895,7 +1895,6 @@ export async function getAcademyLesson(id, studentId) {
       { data: subtopics },
       { data: progress },
       { data: activities, error: activitiesError },
-      { data: submissions, error: submissionsError },
       { data: exerciseAttempts, error: exerciseAttemptsError },
       { data: latestPracticeSession, error: practiceSessionError },
     ] = await Promise.all([
@@ -1932,13 +1931,6 @@ export async function getAcademyLesson(id, studentId) {
           .order("sort_order"),
         studentId
           ? supabase
-              .from("academy_submissions")
-              .select("id, assignment_id, attempt_number, status, submitted_at, academy_submission_results(final_score, max_score, objective_score, teacher_feedback, ai_feedback, reviewed_at)")
-              .eq("student_id", studentId)
-              .order("submitted_at", { ascending: false })
-          : Promise.resolve({ data: [] }),
-        studentId
-          ? supabase
               .from("academy_exercise_attempts")
               .select("exercise_id, passed, academy_exercises!inner(lesson_id)")
               .eq("student_id", studentId)
@@ -1960,7 +1952,6 @@ export async function getAcademyLesson(id, studentId) {
     if (
       exercisesError ||
       activitiesError ||
-      submissionsError ||
       exerciseAttemptsError ||
       practiceSessionError
     ) {
@@ -1969,7 +1960,6 @@ export async function getAcademyLesson(id, studentId) {
         error:
           exercisesError ||
           activitiesError ||
-          submissionsError ||
           exerciseAttemptsError ||
           practiceSessionError,
         configured: true,
@@ -1977,20 +1967,36 @@ export async function getAcademyLesson(id, studentId) {
     }
 
     const assignmentIds = (activities ?? []).map((activity) => activity.ref_id);
-    const { data: assignments, error: assignmentsError } = assignmentIds.length
-      ? await supabase
-          .from("academy_assignments")
-          .select(
-            "id, title, instructions, points, due_at, late_policy, retry_limit, allowed_submission_types, allowed_file_types, max_file_size_bytes, status, release_at, published, is_draft",
-          )
-          .in("id", assignmentIds)
-          .eq("published", true)
-          .eq("is_draft", false)
-          .eq("status", "published")
-          .or(`release_at.is.null,release_at.lte.${new Date().toISOString()}`)
-      : { data: [], error: null };
+    const [
+      { data: assignments, error: assignmentsError },
+      { data: submissions, error: submissionsError },
+    ] = await Promise.all([
+      assignmentIds.length
+        ? supabase
+            .from("academy_assignments")
+            .select(
+              "id, title, instructions, points, due_at, late_policy, retry_limit, allowed_submission_types, allowed_file_types, max_file_size_bytes, status, release_at, published, is_draft",
+            )
+            .in("id", assignmentIds)
+            .eq("published", true)
+            .eq("is_draft", false)
+            .eq("status", "published")
+            .or(`release_at.is.null,release_at.lte.${new Date().toISOString()}`)
+        : Promise.resolve({ data: [], error: null }),
+      studentId && assignmentIds.length
+        ? supabase
+            .from("academy_submissions")
+            .select("id, assignment_id, attempt_number, status, submitted_at, academy_submission_results(final_score, max_score, objective_score, teacher_feedback, ai_feedback, reviewed_at)")
+            .eq("student_id", studentId)
+            .in("assignment_id", assignmentIds)
+            .order("submitted_at", { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+    ]);
     if (assignmentsError) {
       return { data: null, error: assignmentsError, configured: true };
+    }
+    if (submissionsError) {
+      return { data: null, error: submissionsError, configured: true };
     }
 
     const assignmentsById = new Map(

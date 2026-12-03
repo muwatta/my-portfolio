@@ -194,7 +194,20 @@ describe("the learner pages use the server answer", () => {
     expect(lessonQuery).toMatch(/from\("academy_lesson_activities"\)/);
     expect(lessonQuery).toMatch(/from\("academy_assignments"\)/);
     expect(lessonQuery).toMatch(/\.in\("id", assignmentIds\)/);
+    expect(lessonQuery).toMatch(/\.in\("assignment_id", assignmentIds\)/);
+    expect(lessonQuery).toMatch(/Promise\.all\(\[[\s\S]*academy_submissions/);
     expect(lessonQuery).not.toMatch(/academy_assignments!inner/);
+  });
+
+  it("queues opened lesson progress for offline recovery", () => {
+    const syncHandlers = readFileSync(
+      "src/components/academy/OfflineStatus.jsx",
+      "utf8",
+    );
+    expect(lesson).toMatch(/type: "lesson_start"/);
+    expect(lesson).toMatch(/sequenceKey: `lesson:\$\{id\}`/);
+    expect(syncHandlers).toMatch(/lesson_start: async/);
+    expect(syncHandlers).toMatch(/markLessonStarted\(lessonId, studentId\)/);
   });
 
   it("keeps the three step flow in order", () => {

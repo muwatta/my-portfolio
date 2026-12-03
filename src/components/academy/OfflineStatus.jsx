@@ -4,6 +4,7 @@ import {
   getAcademySubmissionHistory,
   markAcademyNotificationRead,
   markLessonComplete,
+  markLessonStarted,
   markProjectMilestoneComplete,
   requestAcademyDeterministicGrading,
   saveAcademyExamAnswer,
@@ -77,6 +78,10 @@ export default function OfflineStatus() {
       },
       lesson_complete: async ({ lessonId, studentId }) => {
         const { error } = await markLessonComplete(lessonId, studentId);
+        if (error) throw error;
+      },
+      lesson_start: async ({ lessonId, studentId }) => {
+        const { error } = await markLessonStarted(lessonId, studentId);
         if (error) throw error;
       },
       // Replayed exam writes go through the same server functions as a live

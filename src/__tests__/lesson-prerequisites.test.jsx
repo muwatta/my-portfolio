@@ -42,6 +42,12 @@ vi.mock("../lib/academySync", () => ({
   }),
 }));
 
+vi.mock("../lib/offlineStore", () => ({
+  OFFLINE_STORES: { lessons: "lessons", drafts: "drafts" },
+  getOfflineRecord: vi.fn().mockResolvedValue(null),
+  putOfflineRecord: vi.fn().mockResolvedValue(undefined),
+}));
+
 import AcademyLessons from "../pages/AcademyLessons";
 import AcademyLesson from "../pages/AcademyLesson";
 
@@ -199,6 +205,10 @@ describe("a locked lesson is not a link", () => {
 describe("a locked lesson will not open", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: true,
+    });
     authState.current = { user: { id: "student-1" } };
     api.getAcademyLesson.mockResolvedValue({
       data: { id: "l3", title: "Your First Program", progress: {} },
@@ -228,6 +238,43 @@ describe("a locked lesson will not open", () => {
       expect(api.isAcademyLessonUnlocked).toHaveBeenCalledWith("l2", "student-1"),
     );
     expect(api.markLessonStarted).toHaveBeenCalledWith("l2", "student-1");
+  });
+
+  it("queues lesson-start progress while offline", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    renderLesson("l2");
+
+    await waitFor(() =>
+      expect(queue.operations).toContainEqual(
+        expect.objectContaining({
+          type: "lesson_start",
+          payload: { lessonId: "l2", studentId: "student-1" },
+        }),
+      ),
+    );
+    expect(api.markLessonStarted).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(/progress is saved on this device and will sync/i),
+    ).toBeInTheDocument();
+  });
+
+  it("queues progress when the online start request fails", async () => {
+    api.markLessonStarted.mockResolvedValue({
+      error: new Error("Temporary network failure"),
+    });
+    renderLesson("l2");
+
+    await waitFor(() =>
+      expect(queue.operations).toContainEqual(
+        expect.objectContaining({
+          type: "lesson_start",
+          payload: { lessonId: "l2", studentId: "student-1" },
+        }),
+      ),
+    );
   });
 
   it("shows a locked screen and never loads the content", async () => {

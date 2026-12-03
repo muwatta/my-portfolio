@@ -67,8 +67,30 @@ export default function AcademyLesson() {
         return;
       }
       setLocked(false);
+      const queueLessonStart = async () => {
+        try {
+          await enqueueAcademyOperation(user.id, {
+            type: "lesson_start",
+            payload: { lessonId: id, studentId: user.id },
+            sequenceKey: `lesson:${id}`,
+          });
+          if (!cancelled) {
+            setNotice("Lesson progress is saved on this device and will sync when connected.");
+          }
+        } catch {
+          if (!cancelled) {
+            setNotice("Lesson progress could not be saved. Check your connection and reopen this lesson.");
+          }
+        }
+      };
       if (navigator.onLine) {
-        void markLessonStarted(id, user.id).catch(() => undefined);
+        void markLessonStarted(id, user.id)
+          .then(({ error: startError }) => {
+            if (startError) return queueLessonStart();
+          })
+          .catch(queueLessonStart);
+      } else {
+        void queueLessonStart();
       }
       const result = await fetchWithOfflineFallback({
         userId: user.id,
