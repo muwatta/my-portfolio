@@ -679,26 +679,6 @@ export default function AcademyPractice() {
             </div>
           </section>
 
-          <section className="flex flex-col gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-950 dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800 dark:text-emerald-300">
-                Standalone topic
-              </p>
-              <h2 className="mt-1 text-lg font-bold text-slate-950 dark:text-white">
-                Command-line terminal
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Try shell-style commands in a safe browser simulator, separate
-                from lesson progress and leaderboard points.
-              </p>
-            </div>
-            <Link
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-700 dark:text-emerald-200 dark:hover:bg-emerald-950"
-              to="/academy/terminal"
-            >
-              Open terminal
-            </Link>
-          </section>
         </div>
       )}
       {offline && (

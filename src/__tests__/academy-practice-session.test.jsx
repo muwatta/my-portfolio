@@ -491,7 +491,7 @@ describe("AcademyPractice saved session", () => {
     expect(api.getAcademyExerciseFeedback).toHaveBeenCalledWith("quiz-1");
   });
 
-  it("shows a Practice Lab with lesson choices and a separate terminal option", async () => {
+  it("shows a Practice Lab with lesson choices without the standalone terminal card", async () => {
     renderPractice("/academy/practice");
 
     expect(
@@ -503,10 +503,7 @@ describe("AcademyPractice saved session", () => {
       "href",
       "/academy/practice?lesson=lesson-1",
     );
-    expect(screen.getByRole("link", { name: "Open terminal" })).toHaveAttribute(
-      "href",
-      "/academy/terminal",
-    );
+    expect(screen.queryByRole("link", { name: "Open terminal" })).not.toBeInTheDocument();
     expect(api.getAcademyExercises).not.toHaveBeenCalled();
     expect(api.generateAcademyPracticeSession).not.toHaveBeenCalled();
   });
