@@ -6,6 +6,7 @@ import App from "./App";
 import "./index.css";
 
 const PRELOAD_RELOAD_KEY = "vite-preload-reload";
+const DEV_SERVICE_WORKER_RELOAD_KEY = "vite-dev-service-worker-cleanup";
 
 function wasPreloadReloaded() {
   try {
@@ -50,8 +51,36 @@ ReactDOM.createRoot(document.getElementById("root")).render(
   </React.StrictMode>,
 );
 
-// Register Service Worker for PWA support
-if ("serviceWorker" in navigator) {
+async function cleanupDevelopmentServiceWorker() {
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  const isControlled = Boolean(navigator.serviceWorker.controller);
+
+  if (registrations.length === 0 && !isControlled) {
+    sessionStorage.removeItem(DEV_SERVICE_WORKER_RELOAD_KEY);
+    return;
+  }
+
+  await Promise.all(
+    registrations.map((registration) => registration.unregister()),
+  );
+  const cacheNames = await caches.keys();
+  await Promise.all(
+    cacheNames
+      .filter((name) => name.startsWith("muwatta-academy-"))
+      .map((name) => caches.delete(name)),
+  );
+
+  if (sessionStorage.getItem(DEV_SERVICE_WORKER_RELOAD_KEY) === "1") return;
+  sessionStorage.setItem(DEV_SERVICE_WORKER_RELOAD_KEY, "1");
+  window.location.reload();
+}
+
+// Register the service worker only for production; it can cache stale Vite modules.
+if ("serviceWorker" in navigator && import.meta.env.DEV) {
+  void cleanupDevelopmentServiceWorker().catch((error) => {
+    console.error("Failed to remove the development service worker:", error);
+  });
+} else if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })

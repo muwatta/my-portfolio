@@ -107,6 +107,14 @@ describe("the service worker hands back a fresh app", () => {
     expect(main).toMatch(/window\.location\.reload\(\)/);
   });
 
+  it("removes cached service workers in development and registers them only in production", () => {
+    expect(main).toMatch(/import\.meta\.env\.DEV[\s\S]*cleanupDevelopmentServiceWorker\(\)/);
+    expect(main).toMatch(/navigator\.serviceWorker\.getRegistrations\(\)/);
+    expect(main).toMatch(/registration\.unregister\(\)/);
+    expect(main).toMatch(/name\.startsWith\("muwatta-academy-"\)/);
+    expect(main).toMatch(/else if \("serviceWorker" in navigator\) \{[\s\S]*serviceWorker[\s\S]*\.register\("\/sw\.js"/);
+  });
+
   it("does not cache the app shell or service worker, but keeps hashed assets immutable", () => {
     const headerValue = (source) =>
       vercel.headers.find((entry) => entry.source === source)?.headers[0]?.value;
