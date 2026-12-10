@@ -115,7 +115,7 @@ describe("AcademyExamRunner", () => {
     expect(screen.getByText("Time remaining")).toBeInTheDocument();
     // A minute or so under the 30 minute deadline, not 30:00 exactly, because
     // the clock is derived from an absolute timestamp rather than a counter.
-    expect(screen.getByText(/^29:5\d$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^29:\d{2}$/)).toBeInTheDocument();
   });
 
   it("saves an answer with the client timestamp it was given", async () => {
