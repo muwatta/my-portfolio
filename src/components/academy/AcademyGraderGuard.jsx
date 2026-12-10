@@ -1,16 +1,33 @@
+import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { useAcademyAuth } from "../../hooks/useAcademyAuth";
-import AcademyAccessUnavailable from "./AcademyAccessUnavailable";
+import { supabase } from "../../lib/supabase";
 import AcademyLoadingScreen from "./AcademyLoadingScreen";
 
 export default function AcademyGraderGuard() {
-  const { isConfigured, initializing, user, isGrader } = useAcademyAuth();
+  const { isConfigured, initializing, user } = useAcademyAuth();
+  const [allowed, setAllowed] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (initializing) return undefined;
+    if (!user?.id || !supabase) {
+      setAllowed(false);
+      return undefined;
+    }
+    supabase.rpc("academy_can_grade").then(({ data, error }) => {
+      if (!cancelled) setAllowed(!error && data === true);
+    }).catch(() => {
+      if (!cancelled) setAllowed(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initializing, user?.id]);
 
   if (!isConfigured) return <Navigate to="/academy/login" replace />;
-  if (initializing) {
+  if (initializing || allowed === null) {
     return <AcademyLoadingScreen title="Checking grading access" />;
   }
-  if (!user) return <Navigate to="/academy/login" replace />;
-  if (isGrader === null) return <AcademyAccessUnavailable />;
-  return isGrader ? <Outlet /> : <Navigate to="/academy/login" replace />;
+  return allowed ? <Outlet /> : <Navigate to="/academy/login" replace />;
 }

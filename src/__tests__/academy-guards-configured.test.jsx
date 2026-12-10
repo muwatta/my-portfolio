@@ -13,7 +13,6 @@ const state = vi.hoisted(() => ({
   role: null,
   isAdmin: false,
   isSchoolAdmin: false,
-  isGrader: false,
   isTeacher: false,
   isStudent: false,
   signIn: vi.fn(),
@@ -25,8 +24,15 @@ const state = vi.hoisted(() => ({
   isConfigured: true,
 }));
 
+const mockRpc = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: true, error: null })));
+
 vi.mock("../hooks/useAcademyAuth", () => ({
   useAcademyAuth: () => state,
+}));
+
+vi.mock("../lib/supabase", () => ({
+  isSupabaseConfigured: true,
+  supabase: { rpc: mockRpc },
 }));
 
 import AcademyGuard from "../components/academy/AcademyGuard";
@@ -106,11 +112,10 @@ describe("Academy guards configured path", () => {
     expect(screen.getByText("Academy content")).toBeInTheDocument();
   });
 
-  it("renders grading content for an appointed grader", async () => {
+  it("renders grading content when configured and the grade call succeeds", async () => {
     state.isConfigured = true;
     state.initializing = false;
     state.user = { id: "u1" };
-    state.isGrader = true;
 
     renderGuarded({ guard: <AcademyGraderGuard />, allowed: "Academy content" });
 

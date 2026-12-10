@@ -95,8 +95,6 @@ describe("Academy route guards", () => {
       user: { id: "u1" },
       isAdmin: false,
       isTeacher: true,
-      isSchoolAdmin: false,
-      isGrader: false,
     };
 
     render(
@@ -114,7 +112,6 @@ describe("Academy route guards", () => {
           </Route>
           <Route path="/academy/teacher" element={<p>Teacher home</p>} />
           <Route path="/academy/admin" element={<AdminOverview />} />
-          <Route path="/academy/grading" element={<p>Grading workspace</p>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -133,7 +130,6 @@ describe("Academy route guards", () => {
       isAdmin: false,
       isSchoolAdmin: true,
       isTeacher: false,
-      isGrader: false,
     };
 
     render(
@@ -150,7 +146,6 @@ describe("Academy route guards", () => {
             <Route path="/academy/dashboard" element={<StudentPage />} />
           </Route>
           <Route path="/academy/school-admin" element={<p>School admin home</p>} />
-          <Route path="/academy/grading" element={<p>Grading workspace</p>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -161,38 +156,6 @@ describe("Academy route guards", () => {
     expect(screen.queryByText("School admin home")).toBeNull();
   });
 
-  it("redirects an appointed grader to the grading workspace", async () => {
-    authState.current = {
-      isConfigured: true,
-      initializing: false,
-      user: { id: "u1" },
-      isAdmin: false,
-      isSchoolAdmin: false,
-      isGrader: true,
-    };
-
-    render(
-      <MemoryRouter initialEntries={["/academy/dashboard"]}>
-        <Routes>
-          <Route
-            path="/academy/dashboard"
-            element={
-              <AcademyStudentGuard>
-                <Outlet />
-              </AcademyStudentGuard>
-            }
-          >
-            <Route path="/academy/dashboard" element={<StudentPage />} />
-          </Route>
-          <Route path="/academy/grading" element={<p>Grading workspace</p>} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    expect(await screen.findByText("Grading workspace")).toBeInTheDocument();
-    expect(screen.queryByText("Student dashboard")).toBeNull();
-  });
-
   it("redirects the superadmin to the management dashboard", async () => {
     authState.current = {
       isConfigured: true,
@@ -200,7 +163,6 @@ describe("Academy route guards", () => {
       isAdmin: true,
       isSchoolAdmin: false,
       isTeacher: false,
-      isGrader: false,
     };
 
     render(
@@ -233,7 +195,6 @@ describe("Academy route guards", () => {
       initializing: false,
       isAdmin: null,
       isSchoolAdmin: null,
-      isGrader: null,
       error: new Error("Connection failed"),
     };
 

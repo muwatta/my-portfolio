@@ -57,7 +57,6 @@ export function AcademyAuthProvider({ children }) {
   });
   const [adminStatus, setAdminStatus] = useState(null);
   const [schoolAdminStatus, setSchoolAdminStatus] = useState(null);
-  const [graderStatus, setGraderStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSettled, setProfileSettled] = useState(false);
@@ -83,7 +82,6 @@ export function AcademyAuthProvider({ children }) {
           setProfile(null);
           setAdminStatus(null);
           setSchoolAdminStatus(null);
-          setGraderStatus(null);
         } else if (hint && hint.userId !== userId) {
           // A different account is taking over this tab. Cached Academy reads
           // belong to the previous user, so drop them before they are served.
@@ -92,7 +90,6 @@ export function AcademyAuthProvider({ children }) {
           setProfile(null);
           setAdminStatus(null);
           setSchoolAdminStatus(null);
-          setGraderStatus(null);
           setProfileSettled(false);
           stopAcademyRetryTimers(hint.userId);
           void clearOfflineUser(hint.userId).catch(() => undefined);
@@ -119,14 +116,12 @@ export function AcademyAuthProvider({ children }) {
         setProfile(null);
         setAdminStatus(null);
         setSchoolAdminStatus(null);
-        setGraderStatus(null);
       }
       setSession(nextSession);
       setProfileSettled(!nextSession);
       if (!nextSession) {
         setAdminStatus(null);
         setSchoolAdminStatus(null);
-        setGraderStatus(null);
         setProfile(null);
       }
       setLoading(false);
@@ -150,7 +145,6 @@ export function AcademyAuthProvider({ children }) {
     setProfileSettled(false);
     setAdminStatus(null);
     setSchoolAdminStatus(null);
-    setGraderStatus(null);
     let profileHydrationError = null;
     void getOfflineRecord(OFFLINE_STORES.profile, session.user.id, "profile")
       .then((cached) => {
@@ -190,13 +184,11 @@ export function AcademyAuthProvider({ children }) {
         .maybeSingle(),
       supabase.rpc("academy_is_admin"),
       supabase.rpc("academy_is_school_admin"),
-      supabase.rpc("academy_can_grade"),
     ])
       .then(async ([
         { data, error: profileError },
         { data: isAdmin, error: adminError },
         { data: isSchoolAdmin, error: schoolAdminError },
-        { data: canGrade, error: graderError },
       ]) => {
         const resolved = await hydrateProfile(data);
         if (cancelled) return;
@@ -208,7 +200,6 @@ export function AcademyAuthProvider({ children }) {
         setSchoolAdminStatus(
           schoolAdminError ? null : Boolean(isSchoolAdmin),
         );
-        setGraderStatus(graderError ? null : Boolean(canGrade));
         if (nextProfile) {
           writeSessionCache(session.user.id, {
             profile: nextProfile,
@@ -218,7 +209,6 @@ export function AcademyAuthProvider({ children }) {
           profileError ??
             adminError ??
             schoolAdminError ??
-            graderError ??
             profileHydrationError ??
             null,
         );
@@ -345,7 +335,6 @@ export function AcademyAuthProvider({ children }) {
     setProfile(null);
     setAdminStatus(null);
     setSchoolAdminStatus(null);
-    setGraderStatus(null);
     setProfileSettled(true);
     if (session?.user?.id) {
       try {
@@ -376,7 +365,6 @@ export function AcademyAuthProvider({ children }) {
         role: profile?.role ?? null,
         isAdmin: adminStatus,
         isSchoolAdmin: schoolAdminStatus,
-        isGrader: graderStatus,
         isTeacher: profile?.role === "teacher" && !schoolAdminStatus,
         isStudent: profile?.role === "student",
         signIn,
