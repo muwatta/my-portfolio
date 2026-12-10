@@ -83,7 +83,7 @@ const CONTACT_INFO = [
   },
   {
     icon: FaWhatsapp,
-    value: "+234 902 664 2320",
+    value: "+234 902 664 ****",
     href: "https://wa.me/2349026642320",
     color: "text-green-500",
   },
