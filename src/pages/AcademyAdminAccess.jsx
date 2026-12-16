@@ -214,10 +214,9 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
           {settingsPage ? "Academy settings" : "Access and roles"}
         </h1>
         <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">
-          Manage Academy roles, grading privileges, and school-scoped access.
-          School viewers see and support students at one assigned school;
-          assigned teachers can review student signup requests for one school;
-          grading editors can review and publish submissions across schools.
+          Manage Academy roles and school access. Viewers are limited to one
+          school; teachers review signups for theirs; grading editors review and
+          publish submissions across schools.
           Only you can change these permissions or access the all-school dashboard.
         </p>
       </header>
@@ -285,7 +284,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
             <span>
               <span className="block text-lg font-bold">Add a staff member</span>
               <span className="mt-1 block max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-                Create a teacher account without email. The Academy generates a unique staff ID; you can add an email or reset the password later.
+                Create a teacher login without email. We’ll issue a staff ID; add an email or reset its password later.
               </span>
             </span>
             <span className="rounded-lg bg-cyan-50 px-3 py-2 text-sm font-bold text-cyan-800 group-open:hidden dark:bg-cyan-950/60 dark:text-cyan-200">
