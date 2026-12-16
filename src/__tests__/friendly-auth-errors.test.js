@@ -14,6 +14,14 @@ describe("friendly authentication errors", () => {
     );
   });
 
+  it("explains how to recover from a missing CAPTCHA token", () => {
+    expect(
+      friendlyError(
+        new Error("captcha protection: request disallowed (no captcha_token found)"),
+      ),
+    ).toContain("verify the Turnstile site-key configuration");
+  });
+
   it("preserves the network recovery guidance", () => {
     expect(friendlyError(new Error("Failed to fetch"))).toContain(
       "internet connection",

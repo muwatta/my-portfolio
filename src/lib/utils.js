@@ -16,6 +16,10 @@ export function friendlyError(
 
   if (!message) return fallback;
 
+  if (/captcha|turnstile/i.test(message)) {
+    return "The security check was missing or expired. Reload the page, complete the check, and try again. If it keeps happening, verify the Turnstile site-key configuration.";
+  }
+
   if (RATE_LIMIT_PATTERN.test(message)) {
     return "You have sent too many requests recently. Please wait a few minutes and try again.";
   }
