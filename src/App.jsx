@@ -617,7 +617,8 @@ function App() {
   const isAcademyRoute = pathname.startsWith("/academy");
   useAcademyBranding(isAcademyRoute);
   const needsFirebaseAuth =
-    pathname.startsWith("/admin") || pathname.startsWith("/courses");
+    pathname.startsWith("/admin") ||
+    pathname.replace(/\/+$/, "").startsWith("/courses/");
   const app = <AppShell />;
 
   const needsAcademyAuth = isAcademyRoute && !isPublicAcademyPage(pathname);
