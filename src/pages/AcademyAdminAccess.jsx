@@ -502,7 +502,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
             </label>
           </div>
         </section>
-        <div className="space-y-3 md:hidden">
+        <div className="space-y-3 xl:hidden">
           {filteredProfiles.map((profile) => {
             const isPrimaryAdmin = isAdmin && profile.id === user?.id;
             const name =
@@ -511,9 +511,9 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
             return (
               <article
                 key={profile.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 sm:gap-x-5"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 sm:col-span-2">
                   <div className="min-w-0">
                     <h2 className="break-words font-semibold">{name}</h2>
                     {profile.email && (
@@ -533,7 +533,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                     </span>
                   )}
                 </div>
-                <label className="label mt-4 block">
+                <label className="label block sm:mt-0">
                   Academy role
                   <select
                     className="field mt-1"
@@ -547,22 +547,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                     <option value="teacher">Teacher</option>
                   </select>
                 </label>
-                {!isPrimaryAdmin && (
-                  <button
-                    type="button"
-                    className="button-secondary mt-4 w-full"
-                    onClick={() => {
-                      setAccountTarget(profile);
-                      setAccountName(profile.display_name ?? "");
-                      setAccountEmail(profile.email ?? "");
-                      setAccountPassword("");
-                      setAccountPasswordConfirm("");
-                    }}
-                  >
-                    Edit email / reset password
-                  </button>
-                )}
-                <label className="mt-4 flex min-h-11 items-center gap-3 text-sm">
+                <label className="flex min-h-11 items-center gap-3 text-sm">
                   <input
                     className="h-5 w-5 shrink-0"
                     type="checkbox"
@@ -581,7 +566,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                         : "Appoint as grading editor"}
                   </span>
                 </label>
-                <label className="label mt-4 block">
+                <label className="label block">
                   School viewer access
                   <select
                     className="field mt-1"
@@ -638,9 +623,24 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                     </span>
                   </label>
                 )}
+                {!isPrimaryAdmin && (
+                  <button
+                    type="button"
+                    className="button-secondary w-full self-end sm:col-span-2"
+                    onClick={() => {
+                      setAccountTarget(profile);
+                      setAccountName(profile.display_name ?? "");
+                      setAccountEmail(profile.email ?? "");
+                      setAccountPassword("");
+                      setAccountPasswordConfirm("");
+                    }}
+                  >
+                    Edit email / reset password
+                  </button>
+                )}
                 {profile.role === "student" && !isPrimaryAdmin && (
                   <Link
-                    className="button-secondary mt-4 inline-flex min-h-11 items-center justify-center"
+                    className="button-secondary inline-flex min-h-11 items-center justify-center sm:col-span-2"
                     to={`/academy/admin/students/${profile.id}`}
                   >
                     Manage account
@@ -657,16 +657,24 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
             </p>
           )}
         </div>
-        <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 md:block">
-          <table className="min-w-[68rem] w-full text-left text-sm">
+        <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:block">
+          <table className="!table !w-full table-fixed !overflow-visible text-left text-xs 2xl:text-sm">
+            <colgroup>
+              <col className="w-[19%]" />
+              <col className="w-[11%]" />
+              <col className="w-[15%]" />
+              <col className="w-[18%]" />
+              <col className="w-[21%]" />
+              <col className="w-[16%]" />
+            </colgroup>
             <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950">
               <tr>
-                <th scope="col" className="px-5 py-4">Name</th>
-                <th scope="col" className="px-5 py-4">Academy role</th>
-                <th scope="col" className="px-5 py-4">Grading editor</th>
-                <th scope="col" className="px-5 py-4">School viewer</th>
-                <th scope="col" className="px-5 py-4">Signup review school</th>
-                <th scope="col" className="px-5 py-4">Account</th>
+                <th scope="col" className="px-2 py-3 2xl:px-5 2xl:py-4">Name</th>
+                <th scope="col" className="px-2 py-3 2xl:px-5 2xl:py-4">Academy role</th>
+                <th scope="col" className="px-2 py-3 2xl:px-5 2xl:py-4">Grading editor</th>
+                <th scope="col" className="px-2 py-3 2xl:px-5 2xl:py-4">School viewer</th>
+                <th scope="col" className="px-2 py-3 2xl:px-5 2xl:py-4">Signup review school</th>
+                <th scope="col" className="px-2 py-3 2xl:px-5 2xl:py-4">Account</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -677,7 +685,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                     key={profile.id}
                     className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                   >
-                    <td className="px-5 py-4 font-semibold">
+                    <td className="px-2 py-3 font-semibold 2xl:px-5 2xl:py-4">
                       <div>
                         {profile.display_name ||
                           (isPrimaryAdmin
@@ -685,7 +693,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                             : "Unnamed user")}
                       </div>
                       {profile.email && (
-                        <div className="mt-1 break-all text-xs font-normal text-slate-500">
+                        <div className="mt-1 break-all text-[11px] font-normal leading-4 text-slate-500 2xl:text-xs">
                           {profile.email}
                         </div>
                       )}
@@ -695,9 +703,9 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                         </div>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-3 py-3 2xl:px-5 2xl:py-4">
                       <select
-                        className="field"
+                        className="field min-w-0 text-xs"
                         value={profile.role}
                         disabled={isPrimaryAdmin}
                         onChange={(event) =>
@@ -713,15 +721,16 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-3 py-3 2xl:px-5 2xl:py-4">
                       <input
                         type="checkbox"
+                        className="h-4 w-4 align-middle"
                         checked={isPrimaryAdmin || graderIds.has(profile.id)}
                         disabled={isPrimaryAdmin}
                         aria-label={`Appoint ${profile.display_name || (isPrimaryAdmin ? "the superadmin" : "this user")} as a grading editor`}
                         onChange={(event) => changeGrader(profile.id, event.target.checked)}
                       />
-                      <span className="ml-2">
+                      <span className="ml-1 inline align-middle text-[11px] leading-4 2xl:ml-2 2xl:text-xs">
                         {isPrimaryAdmin
                           ? "Superadmin"
                           : graderIds.has(profile.id)
@@ -729,9 +738,9 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                             : "Appoint grading editor"}
                       </span>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-3 py-3 2xl:px-5 2xl:py-4">
                       <select
-                        className="field min-w-48"
+                        className="field min-w-0 text-xs"
                         value={schoolByAdmin.get(profile.id) || ""}
                         aria-label={`School viewer access for ${profile.display_name || (isPrimaryAdmin ? "the superadmin" : "this user")}`}
                         disabled={isPrimaryAdmin}
@@ -756,10 +765,10 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                         ))}
                       </select>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-3 py-3 2xl:px-5 2xl:py-4">
                       {profile.role === "teacher" ? (
                         <select
-                          className="field min-w-48"
+                          className="field min-w-0 text-xs"
                           value={schoolByTeacher.get(profile.id) || ""}
                           aria-label={`Student signup review school for ${profile.display_name || "this user"}`}
                           disabled={isPrimaryAdmin}
@@ -783,10 +792,10 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                         <span className="text-slate-400">Not a teacher</span>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-3 py-3 2xl:px-5 2xl:py-4">
                       {profile.role === "student" && !isPrimaryAdmin ? (
                         <Link
-                          className="button-secondary inline-flex min-h-10 items-center justify-center whitespace-nowrap"
+                          className="button-secondary inline-flex min-h-10 w-full items-center justify-center whitespace-normal px-2 text-center text-[11px] leading-4 2xl:text-xs"
                           to={`/academy/admin/students/${profile.id}`}
                         >
                           Manage account
@@ -796,7 +805,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                           <span className="text-slate-400">—</span>
                         ) : (
                           <button
-                            className="button-secondary inline-flex min-h-10 items-center justify-center whitespace-nowrap"
+                            className="button-secondary inline-flex min-h-10 w-full items-center justify-center whitespace-normal px-2 text-center text-[11px] leading-4 2xl:text-xs"
                             type="button"
                             onClick={() => {
                               setAccountTarget(profile);
