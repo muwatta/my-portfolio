@@ -32,6 +32,8 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
   const [staffPassword, setStaffPassword] = useState("");
   const [staffPasswordConfirm, setStaffPasswordConfirm] = useState("");
   const [creatingStaff, setCreatingStaff] = useState(false);
+  const [accountSearch, setAccountSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
   const [accountTarget, setAccountTarget] = useState(null);
   const [accountName, setAccountName] = useState("");
   const [accountEmail, setAccountEmail] = useState("");
@@ -185,6 +187,22 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
   const schoolByTeacher = new Map(
     data.teacherSchools.map((teacher) => [teacher.user_id, teacher.school_id]),
   );
+  const filteredProfiles = data.profiles.filter((profile) => {
+    if (roleFilter !== "all" && profile.role !== roleFilter) return false;
+    const searchTerm = accountSearch.trim().toLowerCase();
+    if (!searchTerm) return true;
+    return [
+      profile.display_name,
+      profile.email,
+      staffNumberByUser.get(profile.id),
+    ].some((value) => String(value ?? "").toLowerCase().includes(searchTerm));
+  });
+  const studentCount = data.profiles.filter(
+    (profile) => profile.role === "student",
+  ).length;
+  const teacherCount = data.profiles.filter(
+    (profile) => profile.role === "teacher",
+  ).length;
 
   return (
     <div className="space-y-8">
@@ -211,14 +229,73 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
           {message}
         </p>
       )}
+      {state === "ready" && (
+        <section
+          aria-label="Academy account overview"
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {[
+            {
+              label: "Total accounts",
+              value: data.profiles.length,
+              detail: "Across the Academy",
+              color: "text-slate-900 dark:text-white",
+            },
+            {
+              label: "Students",
+              value: studentCount,
+              detail: "Learner accounts",
+              color: "text-blue-700 dark:text-blue-300",
+            },
+            {
+              label: "Teachers",
+              value: teacherCount,
+              detail: "Teaching accounts",
+              color: "text-violet-700 dark:text-violet-300",
+            },
+            {
+              label: "School viewers",
+              value: data.schoolAdmins.length,
+              detail: "Assigned school access",
+              color: "text-cyan-700 dark:text-cyan-300",
+            },
+          ].map((stat) => (
+            <article
+              key={stat.label}
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+            >
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                {stat.label}
+              </p>
+              <div className="mt-3 flex items-end justify-between gap-3">
+                <p className={`text-3xl font-bold tracking-tight ${stat.color}`}>
+                  {stat.value}
+                </p>
+                <p className="pb-1 text-right text-xs text-slate-500 dark:text-slate-400">
+                  {stat.detail}
+                </p>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
       {isAdmin && (
-        <section className="rounded-2xl border border-cyan-200 bg-white p-4 shadow-sm dark:border-cyan-900 dark:bg-slate-900 sm:p-6">
-          <div className="max-w-2xl">
-            <h2 className="text-lg font-bold">Add a staff member</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Create a teacher account without email. The Academy generates a unique staff ID; you can add an email or reset the password later.
-            </p>
-            <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createStaff}>
+        <details className="group rounded-2xl border border-cyan-200 bg-white p-4 shadow-sm dark:border-cyan-900 dark:bg-slate-900 sm:p-6">
+          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3">
+            <span>
+              <span className="block text-lg font-bold">Add a staff member</span>
+              <span className="mt-1 block max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+                Create a teacher account without email. The Academy generates a unique staff ID; you can add an email or reset the password later.
+              </span>
+            </span>
+            <span className="rounded-lg bg-cyan-50 px-3 py-2 text-sm font-bold text-cyan-800 group-open:hidden dark:bg-cyan-950/60 dark:text-cyan-200">
+              Create account
+            </span>
+            <span className="hidden rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 group-open:inline-flex dark:bg-slate-800 dark:text-slate-200">
+              Close
+            </span>
+          </summary>
+            <form className="mt-5 grid gap-3 border-t border-slate-100 pt-5 dark:border-slate-800 sm:grid-cols-2" onSubmit={createStaff}>
               <label className="label sm:col-span-2">
                 Full name
                 <input
@@ -258,8 +335,7 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                 </button>
               </div>
             </form>
-          </div>
-        </section>
+        </details>
       )}
       {accountTarget && (
         <form
@@ -372,8 +448,62 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
       )}
       {state === "ready" && (
         <>
+        <section
+          aria-label="Filter Academy accounts"
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">Academy accounts</h2>
+              <p
+                className="mt-1 text-sm text-slate-500 dark:text-slate-400"
+                aria-live="polite"
+              >
+                {filteredProfiles.length}{" "}
+                {filteredProfiles.length === 1 ? "account" : "accounts"} shown
+              </p>
+            </div>
+            {(accountSearch || roleFilter !== "all") && (
+              <button
+                type="button"
+                className="button-ghost"
+                onClick={() => {
+                  setAccountSearch("");
+                  setRoleFilter("all");
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem]">
+            <label className="label">
+              Search accounts
+              <input
+                className="field mt-1"
+                type="search"
+                autoComplete="off"
+                placeholder="Name, email, or staff ID"
+                value={accountSearch}
+                onChange={(event) => setAccountSearch(event.target.value)}
+              />
+            </label>
+            <label className="label">
+              Filter by role
+              <select
+                className="field mt-1"
+                value={roleFilter}
+                onChange={(event) => setRoleFilter(event.target.value)}
+              >
+                <option value="all">All roles</option>
+                <option value="student">Students</option>
+                <option value="teacher">Teachers</option>
+              </select>
+            </label>
+          </div>
+        </section>
         <div className="space-y-3 md:hidden">
-          {data.profiles.map((profile) => {
+          {filteredProfiles.map((profile) => {
             const isPrimaryAdmin = isAdmin && profile.id === user?.id;
             const name =
               profile.display_name ||
@@ -519,29 +649,34 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
               </article>
             );
           })}
-          {!data.profiles.length && (
+          {!filteredProfiles.length && (
             <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
-              No Academy accounts to manage.
+              {data.profiles.length
+                ? "No accounts match your search and role filters."
+                : "No Academy accounts to manage."}
             </p>
           )}
         </div>
-        <div className="hidden overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 md:block">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-800">
+        <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 md:block">
+          <table className="min-w-[68rem] w-full text-left text-sm">
+            <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950">
               <tr>
-                <th className="px-5 py-4">Name</th>
-                <th className="px-5 py-4">Academy role</th>
-                <th className="px-5 py-4">Grading editor</th>
-                <th className="px-5 py-4">School viewer</th>
-                <th className="px-5 py-4">Signup review school</th>
-                <th className="px-5 py-4">Account</th>
+                <th scope="col" className="px-5 py-4">Name</th>
+                <th scope="col" className="px-5 py-4">Academy role</th>
+                <th scope="col" className="px-5 py-4">Grading editor</th>
+                <th scope="col" className="px-5 py-4">School viewer</th>
+                <th scope="col" className="px-5 py-4">Signup review school</th>
+                <th scope="col" className="px-5 py-4">Account</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {data.profiles.map((profile) => {
+              {filteredProfiles.map((profile) => {
                 const isPrimaryAdmin = isAdmin && profile.id === user?.id;
                 return (
-                  <tr key={profile.id}>
+                  <tr
+                    key={profile.id}
+                    className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                  >
                     <td className="px-5 py-4 font-semibold">
                       <div>
                         {profile.display_name ||
@@ -679,6 +814,18 @@ export default function AcademyAdminAccess({ settingsPage = false }) {
                   </tr>
                 );
               })}
+              {!filteredProfiles.length && (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-5 py-12 text-center text-sm text-slate-500 dark:text-slate-400"
+                  >
+                    {data.profiles.length
+                      ? "No accounts match your search and role filters."
+                      : "No Academy accounts to manage."}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
