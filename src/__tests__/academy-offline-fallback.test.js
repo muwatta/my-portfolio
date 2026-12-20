@@ -7,7 +7,10 @@ vi.mock("../lib/offlineStore", () => ({
 }));
 
 const { getOfflineRecord, putOfflineRecord } = await import("../lib/offlineStore");
-const { fetchWithOfflineFallback } = await import("../lib/academyOffline");
+const {
+  fetchWithOfflineFallback,
+  isAcademyNetworkError,
+} = await import("../lib/academyOffline");
 
 describe("fetchWithOfflineFallback", () => {
   beforeEach(() => {
@@ -64,5 +67,14 @@ describe("fetchWithOfflineFallback", () => {
 
     expect(result.error).toBe(queryError);
     expect(result.offline).toBe(false);
+  });
+});
+
+describe("offline lesson fallback error classification", () => {
+  it("uses lesson packs only for network failures, not server validation errors", () => {
+    expect(isAcademyNetworkError(new TypeError("Failed to fetch"))).toBe(true);
+    expect(isAcademyNetworkError({ message: "Network connection lost" })).toBe(true);
+    expect(isAcademyNetworkError({ status: 422, message: "Invalid lesson" })).toBe(false);
+    expect(isAcademyNetworkError({ status: 503, message: "Service unavailable" })).toBe(false);
   });
 });

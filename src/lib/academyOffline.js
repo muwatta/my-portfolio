@@ -71,6 +71,17 @@ export const academyOfflineStores = OFFLINE_STORES;
 
 export const ACADEMY_LESSON_PACK_VERSION = 1;
 
+export function isAcademyNetworkError(error) {
+  const status = Number(error?.statusCode ?? error?.status ?? 0);
+  if (status >= 400) return false;
+  return (
+    error instanceof TypeError ||
+    /network|failed to fetch|load failed|connection|timed out|timeout|networkerror/i.test(
+      String(error?.message ?? error ?? ""),
+    )
+  );
+}
+
 export function getAcademyLessonPack(userId, lessonId) {
   return getOfflineRecord(
     OFFLINE_STORES.lessons,

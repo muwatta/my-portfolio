@@ -7,7 +7,11 @@ import {
   markLessonComplete,
   markLessonStarted,
 } from "../lib/academy";
-import { fetchWithOfflineFallback } from "../lib/academyOffline";
+import {
+  cacheAcademySnapshot,
+  getAcademyLessonPack,
+  isAcademyNetworkError,
+} from "../lib/academyOffline";
 import { enqueueAcademyOperation } from "../lib/academySync";
 import {
   getOfflineRecord,
@@ -37,6 +41,7 @@ export default function AcademyLesson() {
   const [stepReady, setStepReady] = useState(false);
   const [codeDrafts, setCodeDrafts] = useState({});
   const [notice, setNotice] = useState("");
+  const [servedFromPack, setServedFromPack] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const automaticCompletionStarted = useRef(false);
   const requestedStep = searchParams.get("step");
@@ -51,22 +56,78 @@ export default function AcademyLesson() {
     // this used to do, meant a locked lesson still displayed its content and the
     // refusal was invisible.
     (async () => {
-      const { data: available, error: checkError } = await isAcademyLessonUnlocked(
-        id,
-        user.id,
-      );
-      if (cancelled) return;
-      // Only an explicit "no" locks the lesson. If the question could not be
-      // asked, showing a locked screen would strand a student on a network blip,
-      // and it would be a lie about their progress. The server still refuses a
-      // locked lesson when it is actually started, so the worst case here is a
-      // page whose actions then fail, which is the lesser of the two.
-      if (!checkError && available === false) {
-        setLocked(true);
-        setState("ready");
-        return;
+      let lessonResult;
+      let offlinePack = false;
+      if (!navigator.onLine) {
+        const pack = await getAcademyLessonPack(user.id, id);
+        if (cancelled) return;
+        if (!pack) {
+          setLesson(null);
+          setLocked(false);
+          setServedFromPack(false);
+          setState("error");
+          setStepReady(true);
+          return;
+        }
+        if (!pack.unlockedAtDownload) {
+          setLocked(true);
+          setState("ready");
+          setStepReady(true);
+          return;
+        }
+        lessonResult = { data: pack, error: null, configured: true };
+        offlinePack = true;
+      } else {
+        const { data: available, error: checkError } =
+          await isAcademyLessonUnlocked(id, user.id);
+        if (cancelled) return;
+        if (!checkError && available === false) {
+          setLocked(true);
+          setState("ready");
+          return;
+        }
+        const fetched = await getAcademyLesson(id, user.id);
+        if (cancelled) return;
+        if (fetched.error && isAcademyNetworkError(fetched.error)) {
+          const pack = await getAcademyLessonPack(user.id, id);
+          if (cancelled) return;
+          if (!pack) {
+            lessonResult = {
+              data: null,
+              error: fetched.error,
+              configured: fetched.configured,
+            };
+          } else if (!pack.unlockedAtDownload) {
+            setLocked(true);
+            setState("ready");
+            setStepReady(true);
+            return;
+          } else {
+            lessonResult = {
+              data: pack,
+              error: null,
+              configured: true,
+            };
+            offlinePack = true;
+          }
+        } else {
+          lessonResult = fetched;
+          if (!fetched.error && fetched.data) {
+            try {
+              await cacheAcademySnapshot(
+                user.id,
+                OFFLINE_STORES.lessons,
+                id,
+                fetched.data,
+              );
+            } catch {
+              setNotice("The lesson loaded, but its latest content could not be cached on this device.");
+            }
+          }
+        }
       }
       setLocked(false);
+      setServedFromPack(offlinePack);
       const queueLessonStart = async () => {
         try {
           await enqueueAcademyOperation(user.id, {
@@ -92,14 +153,7 @@ export default function AcademyLesson() {
       } else {
         void queueLessonStart();
       }
-      const result = await fetchWithOfflineFallback({
-        userId: user.id,
-        store: OFFLINE_STORES.lessons,
-        id,
-        fetcher: () => getAcademyLesson(id, user.id),
-      });
-      if (cancelled) return;
-      const { data, error, configured, offline } = result;
+      const { data, error, configured } = lessonResult;
       let savedStep = null;
       let savedCode = null;
       try {
@@ -122,7 +176,6 @@ export default function AcademyLesson() {
       setLesson(data);
       setCompleted(Boolean(data?.progress?.completed_at));
       setState(error ? "error" : configured ? "ready" : "unconfigured");
-      if (offline) setCompleted(Boolean(data?.progress?.completed_at));
       const availableSteps = [
         "learn",
         ...(data?.exercises?.length ||
@@ -329,7 +382,7 @@ export default function AcademyLesson() {
         description={
           network.online
             ? "It may still be a draft, or it may have moved. Open the lesson list to see what is published."
-            : "Reconnect once to open this lesson, then download the course to keep it available offline."
+            : "This lesson has no downloaded pack. Reconnect and download the course to keep it available offline."
         }
         onRetry={
           network.online
@@ -391,6 +444,15 @@ export default function AcademyLesson() {
         </h1>
       </header>
 
+      {servedFromPack && (
+        <p
+          role="status"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+        >
+          Offline lesson pack in use. Progress and practice results will sync
+          when you reconnect.
+        </p>
+      )}
       <TopicStepper
         current={step}
         learnDone={completed}
@@ -411,6 +473,32 @@ export default function AcademyLesson() {
         </ul>
       </section>
       <LessonContent content={content} />
+      {lesson.subtopics?.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-xl font-bold">Subtopics</h2>
+          {lesson.subtopics.map((subtopic) => (
+            <article
+              key={subtopic.id}
+              className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
+            >
+              <h3 className="font-semibold">{subtopic.title}</h3>
+              {subtopic.concept && (
+                <p className="text-sm font-medium">{subtopic.concept}</p>
+              )}
+              {subtopic.explanation && (
+                <p className="whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
+                  {subtopic.explanation}
+                </p>
+              )}
+              {subtopic.example && (
+                <pre className="overflow-x-auto rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-950">
+                  {subtopic.example}
+                </pre>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
       {isCppCourse && content.starter_code && (
         <section className="space-y-3">
           <div>
@@ -556,6 +644,11 @@ export default function AcademyLesson() {
                       {task.dueAt ? ` · due ${new Date(task.dueAt).toLocaleString()}` : ""}
                     </span>
                   </div>
+                  {task.instructions && (
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
+                      {task.instructions}
+                    </p>
+                  )}
 
                   {submission ? (
                     <div className="mt-2 space-y-1 text-sm">

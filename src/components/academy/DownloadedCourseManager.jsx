@@ -14,6 +14,7 @@ import {
   ACADEMY_LESSON_PACK_VERSION,
   cacheAcademyLessonPack,
   cacheAcademySnapshot,
+  getAcademyLessonPack,
 } from "../../lib/academyOffline";
 import {
   getOfflineRecord,
@@ -111,6 +112,20 @@ export default function DownloadedCourseManager({ course, week }) {
       const completedLessonIds = new Set(
         retryIds ? previousMetadata.completedLessonIds ?? [] : [],
       );
+      const unlockedByLesson = new Map();
+      if (retryIds) {
+        await Promise.all(
+          [...completedLessonIds].map(async (lessonId) => {
+            const pack = await getAcademyLessonPack(user.id, lessonId);
+            if (pack) {
+              unlockedByLesson.set(
+                lessonId,
+                pack.unlockedAtDownload === true,
+              );
+            }
+          }),
+        );
+      }
       const results = retryIds
         ? lessons
             .filter((lesson) => completedLessonIds.has(lesson.id))
@@ -144,6 +159,7 @@ export default function DownloadedCourseManager({ course, week }) {
             downloadedAt,
             unlockedAtDownload: unlockResult.data === true,
           });
+          unlockedByLesson.set(lesson.id, unlockResult.data === true);
           completedLessonIds.add(lesson.id);
           results.push({ lessonId: lesson.id, title: lesson.title, status: "success" });
         } catch (error) {
@@ -166,6 +182,12 @@ export default function DownloadedCourseManager({ course, week }) {
           scope: week ? "week" : "course",
           sizeBytes,
           completedLessonIds: [...completedLessonIds],
+          unlockedLessonIds: [...unlockedByLesson]
+            .filter(([, unlocked]) => unlocked)
+            .map(([lessonId]) => lessonId),
+          lockedLessonIds: [...unlockedByLesson]
+            .filter(([, unlocked]) => !unlocked)
+            .map(([lessonId]) => lessonId),
           failedLessonIds: [
             ...(retryIds
               ? previousMetadata.failedLessonIds.filter(
@@ -195,6 +217,12 @@ export default function DownloadedCourseManager({ course, week }) {
           scope: week ? "week" : "course",
           sizeBytes,
           completedLessonIds: [...completedLessonIds],
+          unlockedLessonIds: [...unlockedByLesson]
+            .filter(([, unlocked]) => unlocked)
+            .map(([lessonId]) => lessonId),
+          lockedLessonIds: [...unlockedByLesson]
+            .filter(([, unlocked]) => !unlocked)
+            .map(([lessonId]) => lessonId),
           failedLessonIds: [...new Set(failedLessonIds)],
         });
         setProgress(100);
@@ -220,7 +248,16 @@ export default function DownloadedCourseManager({ course, week }) {
       const payload = {
         course,
         week: week ?? null,
-        lessons,
+        lessons: lessons.map((lesson) => ({
+          ...lesson,
+          status: lesson.status === "completed"
+            ? "completed"
+            : lesson.status === "in-progress"
+              ? "in-progress"
+              : unlockedByLesson.get(lesson.id)
+                ? "available"
+                : "locked",
+        })),
         exercises: exercisesResult.data ?? [],
         assignments,
         materials: materialsResult.data ?? [],
@@ -232,7 +269,21 @@ export default function DownloadedCourseManager({ course, week }) {
         cacheAcademySnapshot(user.id, OFFLINE_STORES.courses, id, payload),
         cacheAcademySnapshot(user.id, OFFLINE_STORES.courses, "list:courses", [course]),
         cacheAcademySnapshot(user.id, OFFLINE_STORES.progress, "overview", overviewResult.data ?? null),
-        cacheAcademySnapshot(user.id, OFFLINE_STORES.lessons, "list:lessons", lessonsResult.data ?? []),
+        cacheAcademySnapshot(
+          user.id,
+          OFFLINE_STORES.lessons,
+          "list:lessons",
+          lessonsResult.data?.map((lesson) => ({
+            ...lesson,
+            status: lesson.status === "completed"
+              ? "completed"
+              : lesson.status === "in-progress"
+                ? "in-progress"
+                : unlockedByLesson.get(lesson.id)
+                  ? "available"
+                  : "locked",
+          })) ?? [],
+        ),
         cacheAcademySnapshot(user.id, OFFLINE_STORES.exercises, "list:exercises", exercisesResult.data ?? []),
         cacheAcademySnapshot(user.id, OFFLINE_STORES.assignments, `course:${course.id}`, assignments),
         cacheAcademySnapshot(user.id, OFFLINE_STORES.materials, "list:materials", materialsResult.data ?? []),
@@ -254,6 +305,12 @@ export default function DownloadedCourseManager({ course, week }) {
         scope: week ? "week" : "course",
         status: "ready",
         completedLessonIds: [...completedLessonIds],
+        unlockedLessonIds: [...unlockedByLesson]
+          .filter(([, unlocked]) => unlocked)
+          .map(([lessonId]) => lessonId),
+        lockedLessonIds: [...unlockedByLesson]
+          .filter(([, unlocked]) => !unlocked)
+          .map(([lessonId]) => lessonId),
         failedLessonIds: [],
       });
       setProgress(100);

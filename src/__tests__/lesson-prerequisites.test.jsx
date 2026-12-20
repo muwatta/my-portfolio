@@ -32,8 +32,12 @@ vi.mock("../hooks/useAcademyAuth", () => ({
 vi.mock("../lib/academy", () => api);
 
 vi.mock("../lib/academyOffline", () => ({
+  cacheAcademySnapshot: vi.fn().mockResolvedValue(undefined),
   fetchWithOfflineFallback: ({ fetcher }) =>
     fetcher().then((result) => ({ ...result, offline: false })),
+  getAcademyLessonPack: vi.fn(),
+  isAcademyNetworkError: (error) =>
+    /network|failed to fetch/i.test(error?.message || ""),
 }));
 
 vi.mock("../lib/academySync", () => ({
@@ -50,6 +54,7 @@ vi.mock("../lib/offlineStore", () => ({
 
 import AcademyLessons from "../pages/AcademyLessons";
 import AcademyLesson from "../pages/AcademyLesson";
+import { getAcademyLessonPack } from "../lib/academyOffline";
 
 const COURSE = { id: "course-1", title: "C++ for Robotics" };
 const WEEK = { id: "week-1", week_number: 1, title: "Thinking Like a Programmer" };
@@ -205,6 +210,7 @@ describe("a locked lesson is not a link", () => {
 describe("a locked lesson will not open", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    queue.operations = [];
     Object.defineProperty(navigator, "onLine", {
       configurable: true,
       value: true,
@@ -217,6 +223,23 @@ describe("a locked lesson will not open", () => {
     });
     api.isAcademyLessonUnlocked.mockResolvedValue({ data: true, error: null });
     api.markLessonStarted.mockResolvedValue({ error: null });
+    getAcademyLessonPack.mockResolvedValue({
+      id: "l2",
+      title: "C++ Fundamentals",
+      progress: {},
+      subtopics: [
+        {
+          id: "subtopic-1",
+          title: "Variables",
+          concept: "Named values",
+          explanation: "A variable stores a value.",
+          example: "int count = 1;",
+        },
+      ],
+      exercises: [],
+      tasks: [],
+      unlockedAtDownload: true,
+    });
   });
 
   function renderLesson(lessonId) {
@@ -256,8 +279,64 @@ describe("a locked lesson will not open", () => {
       ),
     );
     expect(api.markLessonStarted).not.toHaveBeenCalled();
+    expect(api.isAcademyLessonUnlocked).not.toHaveBeenCalled();
+    expect(api.getAcademyLesson).not.toHaveBeenCalled();
+    expect(await screen.findByText("Variables")).toBeInTheDocument();
+    expect(screen.getByText(/Offline lesson pack in use/)).toBeInTheDocument();
     expect(
       await screen.findByText(/progress is saved on this device and will sync/i),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a lesson locked when its downloaded pack recorded it locked", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    getAcademyLessonPack.mockResolvedValueOnce({
+      id: "l3",
+      title: "Your First Program",
+      unlockedAtDownload: false,
+    });
+
+    renderLesson("l3");
+
+    expect(
+      await screen.findByText(/this lesson is not unlocked yet/i),
+    ).toBeInTheDocument();
+    expect(api.isAcademyLessonUnlocked).not.toHaveBeenCalled();
+    expect(api.getAcademyLesson).not.toHaveBeenCalled();
+    expect(queue.operations).toEqual([]);
+  });
+
+  it("falls back to an unlocked pack when the online detail request loses its network", async () => {
+    api.isAcademyLessonUnlocked.mockResolvedValue({
+      data: null,
+      error: new TypeError("Failed to fetch"),
+    });
+    api.getAcademyLesson.mockResolvedValue({
+      data: null,
+      error: new TypeError("Failed to fetch"),
+      configured: true,
+    });
+
+    renderLesson("l2");
+
+    expect(await screen.findByText("Variables")).toBeInTheDocument();
+    expect(screen.getByText(/Offline lesson pack in use/)).toBeInTheDocument();
+  });
+
+  it("clearly reports when the lesson has no offline pack", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    getAcademyLessonPack.mockResolvedValueOnce(null);
+
+    renderLesson("l2");
+
+    expect(
+      await screen.findByText(/This lesson has no downloaded pack/i),
     ).toBeInTheDocument();
   });
 
