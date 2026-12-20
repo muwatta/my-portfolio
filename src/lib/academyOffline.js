@@ -68,3 +68,22 @@ export function getOfflineWeekSnapshotId(courseId, weekId) {
 }
 
 export const academyOfflineStores = OFFLINE_STORES;
+
+export const ACADEMY_LESSON_PACK_VERSION = 1;
+
+export function getAcademyLessonPack(userId, lessonId) {
+  return getOfflineRecord(
+    OFFLINE_STORES.lessons,
+    userId,
+    `pack:${lessonId}`,
+  );
+}
+
+export function cacheAcademyLessonPack(userId, lessonId, payload) {
+  return putOfflineRecord(
+    OFFLINE_STORES.lessons,
+    userId,
+    `pack:${lessonId}`,
+    payload,
+  );
+}

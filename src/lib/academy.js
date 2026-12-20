@@ -2045,6 +2045,8 @@ export async function getAcademyLesson(id, studentId) {
         ...data,
         tasks,
         practiceSessionCompleted: Boolean(latestPracticeSession?.completed_at),
+        exerciseAttempts: exerciseAttempts ?? [],
+        submissions: submissions ?? [],
         exercises: (exercises ?? []).map((exercise) => ({
           ...exercise,
           completed: passedExerciseIds.has(exercise.id),
