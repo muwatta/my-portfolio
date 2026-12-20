@@ -54,6 +54,20 @@ describe("Academy routes", () => {
     expect(screen.queryByText(/Academy sign-in is not configured/i)).toBeNull();
   });
 
+  it.each([
+    ["/academy/delete-account", /delete your account/i],
+    ["/academy/privacy", /privacy policy/i],
+  ])("renders %s without requiring Academy authentication", async (route, heading) => {
+    render(
+      <MemoryRouter initialEntries={[route]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(screen.queryByText(/Academy sign-in is not configured/i)).toBeNull();
+  });
+
   it("treats a trailing slash on the academy front page as the same public page", async () => {
     // "/academy" is a prefix of every academy route, so this exact match is the
     // only thing stopping the whole application being opted back in.
