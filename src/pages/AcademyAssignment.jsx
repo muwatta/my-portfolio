@@ -12,7 +12,11 @@ import {
 } from "../lib/academy";
 import { validateAcademyFile } from "../lib/academyFiles";
 import { fetchWithOfflineFallback } from "../lib/academyOffline";
-import { enqueueAcademyOperation } from "../lib/academySync";
+import {
+  classifyAcademySyncFailure,
+  enqueueAcademyOperation,
+  requestAcademyOperationSync,
+} from "../lib/academySync";
 import {
   deleteOfflineRecord,
   getOfflineRecord,
@@ -274,11 +278,12 @@ export default function AcademyAssignment() {
     if (!assignment) return setNotice("The assignment is not ready yet.");
     setSubmitting(true);
     setNotice("");
-    try {
-      if (!navigator.onLine) {
-        const operationId =
-          crypto.randomUUID?.() ||
-          `assignment-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const operationId =
+      crypto.randomUUID?.() ||
+      `assignment-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let queueFailure = null;
+    const queueSubmission = async () => {
+      try {
         await enqueueAcademyOperation(user.id, {
           operationId,
           type: "assignment_submission",
@@ -298,30 +303,36 @@ export default function AcademyAssignment() {
             clientOperationId: operationId,
           },
         });
+      } catch (error) {
+        queueFailure = error;
+        throw error;
+      }
+      void requestAcademyOperationSync(user.id, operationId);
+      setAttempts((value) => value + 1);
+      clearSelectedFile();
+      setNotice(
+        "Submission saved on this device. It will retry automatically when the service is available.",
+      );
+    };
+    try {
+      if (!navigator.onLine) {
+        await queueSubmission();
         await deleteOfflineRecord(
           OFFLINE_STORES.drafts,
           user.id,
           `assignment:${assignment.id}:source`,
-        );
-        setAttempts((value) => value + 1);
-        clearSelectedFile();
-        setNotice(
-          "Submission saved on this device. It will be submitted automatically when you reconnect.",
         );
         return;
       }
       let filePath = null;
       if (file) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        filePath = `${user.id}/${assignment.id}/${crypto.randomUUID()}-${safeName}`;
+        filePath = `${user.id}/${assignment.id}/${operationId}-${safeName}`;
         const { error: uploadError } = await supabase.storage
           .from("assignment-submissions")
-          .upload(filePath, file, { upsert: false });
+          .upload(filePath, file, { upsert: true });
         if (uploadError) throw uploadError;
       }
-      const clientOperationId =
-        crypto.randomUUID?.() ||
-        `assignment-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const { error } = await submitAssignment({
         assignmentId: assignment.id,
         studentId: user.id,
@@ -330,7 +341,7 @@ export default function AcademyAssignment() {
         originalFilename: file?.name || null,
         mimeType: file?.type || null,
         fileSizeBytes: file?.size || null,
-        clientOperationId,
+        clientOperationId: operationId,
       });
       if (error) throw error;
       const submitted = await getAcademySubmissionHistory(id, user.id);
@@ -391,34 +402,19 @@ export default function AcademyAssignment() {
         navigate(returnTo, { replace: true });
       }
     } catch (error) {
-      if ((error?.message || "").toLowerCase().includes("network")) {
-        const operationId =
-          crypto.randomUUID?.() ||
-          `assignment-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        await enqueueAcademyOperation(user.id, {
-          operationId,
-          type: "assignment_submission",
-          payload: {
-            assignmentId: assignment.id,
-            studentId: user.id,
-            courseId: assignment.course_id ?? null,
-            weekId: assignment.week_id ?? null,
-            assignmentSequenceKey:
-              `course:${assignment.course_id ?? "unknown"}`,
-            attemptNumber: attempts + 1,
-            sourceCode: source || null,
-            file: file || null,
-            originalFilename: file?.name || null,
-            mimeType: file?.type || null,
-            fileSizeBytes: file?.size || null,
-            clientOperationId: operationId,
-          },
-        });
-        setAttempts((value) => value + 1);
-        clearSelectedFile();
-        setNotice(
-          "Submission saved on this device. It will be submitted automatically when you reconnect.",
-        );
+      if (queueFailure) {
+        setNotice(friendlyError(queueFailure, "The submission could not be saved for retry."));
+      } else if (!classifyAcademySyncFailure(error).permanent) {
+        try {
+          await queueSubmission();
+        } catch (queueError) {
+          setNotice(
+            friendlyError(
+              queueError,
+              "The submission could not be saved for retry.",
+            ),
+          );
+        }
       } else {
         setNotice(friendlyError(error, "Submission failed."));
       }

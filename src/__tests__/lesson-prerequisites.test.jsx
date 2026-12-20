@@ -35,15 +35,25 @@ vi.mock("../lib/academyOffline", () => ({
   cacheAcademySnapshot: vi.fn().mockResolvedValue(undefined),
   fetchWithOfflineFallback: ({ fetcher }) =>
     fetcher().then((result) => ({ ...result, offline: false })),
+  getAcademyLessonProgress: vi.fn(async (_userId, lessonId) => ({
+    progress: {
+      ...(lessonId === "l2" ? {} : null),
+    },
+  })),
   getAcademyLessonPack: vi.fn(),
+  getOfflineNextLesson: vi.fn(),
   isAcademyNetworkError: (error) =>
     /network|failed to fetch/i.test(error?.message || ""),
+  saveOptimisticAcademyLessonProgress: vi.fn().mockResolvedValue(undefined),
+  rollbackOptimisticAcademyLessonProgress: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../lib/academySync", () => ({
+  createAcademyOperationId: vi.fn(() => `operation-${queue.operations.length + 1}`),
   enqueueAcademyOperation: vi.fn(async (userId, operation) => {
     queue.operations.push(operation);
   }),
+  requestAcademyOperationSync: vi.fn(async () => ({ status: "synced" })),
 }));
 
 vi.mock("../lib/offlineStore", () => ({
@@ -54,7 +64,12 @@ vi.mock("../lib/offlineStore", () => ({
 
 import AcademyLessons from "../pages/AcademyLessons";
 import AcademyLesson from "../pages/AcademyLesson";
-import { getAcademyLessonPack } from "../lib/academyOffline";
+import {
+  getAcademyLessonPack,
+  getOfflineNextLesson,
+} from "../lib/academyOffline";
+import { getOfflineRecord } from "../lib/offlineStore";
+import { enqueueAcademyOperation } from "../lib/academySync";
 
 const COURSE = { id: "course-1", title: "C++ for Robotics" };
 const WEEK = { id: "week-1", week_number: 1, title: "Thinking Like a Programmer" };
@@ -216,6 +231,8 @@ describe("a locked lesson will not open", () => {
       value: true,
     });
     authState.current = { user: { id: "student-1" } };
+    getOfflineRecord.mockResolvedValue(null);
+    getOfflineNextLesson.mockReset();
     api.getAcademyLesson.mockResolvedValue({
       data: { id: "l3", title: "Your First Program", progress: {} },
       error: null,
@@ -242,9 +259,9 @@ describe("a locked lesson will not open", () => {
     });
   });
 
-  function renderLesson(lessonId) {
+  function renderLesson(lessonId, query = "") {
     return render(
-      <MemoryRouter initialEntries={[`/academy/lessons/${lessonId}`]}>
+      <MemoryRouter initialEntries={[`/academy/lessons/${lessonId}${query}`]}>
         <Routes>
           <Route path="/academy/lessons/:id" element={<AcademyLesson />} />
           <Route path="/academy/lessons" element={<p>Lessons list</p>} />
@@ -254,13 +271,20 @@ describe("a locked lesson will not open", () => {
   }
 
   it("asks the server before rendering, rather than after", async () => {
-    // It used to mark the lesson started first and swallow the refusal, which
-    // meant a locked lesson still displayed its content.
     renderLesson("l2");
     await waitFor(() =>
       expect(api.isAcademyLessonUnlocked).toHaveBeenCalledWith("l2", "student-1"),
     );
-    expect(api.markLessonStarted).toHaveBeenCalledWith("l2", "student-1");
+    await waitFor(() =>
+      expect(enqueueAcademyOperation).toHaveBeenCalledWith(
+        "student-1",
+        expect.objectContaining({
+          type: "lesson_start",
+          payload: { lessonId: "l2", studentId: "student-1" },
+        }),
+      ),
+    );
+    expect(api.markLessonStarted).not.toHaveBeenCalled();
   });
 
   it("queues lesson-start progress while offline", async () => {
@@ -309,6 +333,119 @@ describe("a locked lesson will not open", () => {
     expect(queue.operations).toEqual([]);
   });
 
+  it("auto-advances offline only to a lesson unlocked in its downloaded pack", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    const course = { id: "course-1", language: "python" };
+    const lessons = [
+      {
+        id: "l2",
+        lesson_number: 2,
+        course_id: course.id,
+        academy_weeks: { ...WEEK, academy_courses: course },
+      },
+      {
+        id: "l3",
+        lesson_number: 3,
+        course_id: course.id,
+        academy_weeks: { ...WEEK, academy_courses: course },
+      },
+    ];
+    const packs = {
+      l2: {
+        id: "l2",
+        title: "Current lesson",
+        academy_weeks: { ...WEEK, academy_courses: course },
+        progress: {},
+        exercises: [],
+        tasks: [],
+        practiceSessionCompleted: true,
+        unlockedAtDownload: true,
+      },
+      l3: {
+        id: "l3",
+        title: "Next lesson",
+        academy_weeks: { ...WEEK, academy_courses: course },
+        progress: {},
+        exercises: [],
+        tasks: [],
+        unlockedAtDownload: true,
+      },
+    };
+    getAcademyLessonPack.mockImplementation(
+      async (_userId, lessonId) => packs[lessonId] ?? null,
+    );
+    getOfflineNextLesson.mockResolvedValue({
+      lesson: lessons[1],
+      found: true,
+      unlocked: true,
+    });
+    getOfflineRecord.mockImplementation(async (_store, _userId, key) =>
+      key === "list:lessons" ? lessons : null,
+    );
+
+    renderLesson("l2", "?autoComplete=1");
+
+    expect(
+      await screen.findByRole("heading", { name: "Next lesson" }),
+    ).toBeInTheDocument();
+    expect(queue.operations).toContainEqual(
+      expect.objectContaining({ type: "lesson_complete" }),
+    );
+  });
+
+  it("keeps the student on the lesson when the next pack was locked at download", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    const course = { id: "course-1", language: "python" };
+    const lessons = [
+      {
+        id: "l2",
+        lesson_number: 2,
+        course_id: course.id,
+        academy_weeks: { ...WEEK, academy_courses: course },
+      },
+      {
+        id: "l3",
+        lesson_number: 3,
+        course_id: course.id,
+        academy_weeks: { ...WEEK, academy_courses: course },
+      },
+    ];
+    const currentPack = {
+      id: "l2",
+      title: "Current lesson",
+      academy_weeks: { ...WEEK, academy_courses: course },
+      progress: {},
+      exercises: [],
+      tasks: [],
+      practiceSessionCompleted: true,
+      unlockedAtDownload: true,
+    };
+    getAcademyLessonPack.mockImplementation(async (_userId, lessonId) =>
+      lessonId === "l2"
+        ? currentPack
+        : { id: "l3", unlockedAtDownload: false },
+    );
+    getOfflineNextLesson.mockResolvedValue({
+      lesson: lessons[1],
+      found: true,
+      unlocked: false,
+    });
+    getOfflineRecord.mockImplementation(async (_store, _userId, key) =>
+      key === "list:lessons" ? lessons : null,
+    );
+
+    renderLesson("l2", "?autoComplete=1");
+
+    expect(await screen.findByText("Next lesson unlocks after sync.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Current lesson" })).toBeInTheDocument();
+  });
+
   it("falls back to an unlocked pack when the online detail request loses its network", async () => {
     api.isAcademyLessonUnlocked.mockResolvedValue({
       data: null,
@@ -340,10 +477,7 @@ describe("a locked lesson will not open", () => {
     ).toBeInTheDocument();
   });
 
-  it("queues progress when the online start request fails", async () => {
-    api.markLessonStarted.mockResolvedValue({
-      error: new Error("Temporary network failure"),
-    });
+  it("routes online lesson starts through the queue", async () => {
     renderLesson("l2");
 
     await waitFor(() =>

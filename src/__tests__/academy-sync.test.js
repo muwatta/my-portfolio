@@ -21,6 +21,8 @@ const {
   subscribeToAcademySync,
   retryFailedAcademyOperations,
   classifyAcademySyncFailure,
+  startAcademySync,
+  stopAcademyRetryTimers,
 } = await import("../lib/academySync");
 
 describe("offline operation synchronization", () => {
@@ -50,6 +52,7 @@ describe("offline operation synchronization", () => {
   });
 
   afterEach(() => {
+    stopAcademyRetryTimers();
     vi.useRealTimers();
   });
 
@@ -114,6 +117,43 @@ describe("offline operation synchronization", () => {
       pending: 0,
       failed: 1,
     });
+  });
+
+  it("passes server-validated answers to the post-sync callback", async () => {
+    const queue = [{
+      data: {
+        operationId: "answer-operation",
+        userId: "student-1",
+        type: "objective_answer",
+        payload: {
+          lessonId: "lesson-1",
+          sessionId: "session-1",
+          exerciseId: "exercise-1",
+          studentId: "student-1",
+        },
+        status: "pending",
+        attempts: 0,
+        createdAt: "2026-10-09T10:01:00.000Z",
+      },
+    }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, _id, data) => {
+      queue[0] = { data };
+    });
+    const result = { passed: 1, score: 1, max_score: 1 };
+    const onOperationSynced = vi.fn();
+
+    await syncAcademyOperations(
+      "student-1",
+      { objective_answer: async () => result },
+      { onOperationSynced },
+    );
+
+    expect(onOperationSynced).toHaveBeenCalledWith(
+      expect.objectContaining({ operationId: "answer-operation" }),
+      "student-1",
+      result,
+    );
   });
 
   it("does not replay a later C++ week while an earlier submission is retrying", async () => {
@@ -224,7 +264,6 @@ describe("offline operation synchronization", () => {
         record.data.operationId === id ? { data } : record,
       );
     });
-
     await syncAcademyOperations("student-1", {
       lesson_complete: async () => {
         throw new Error("Temporary network failure.");
@@ -244,6 +283,164 @@ describe("offline operation synchronization", () => {
 
     expect(retryHandler).toHaveBeenCalledOnce();
     expect(queue[0].data.status).toBe("synced");
+  });
+
+  it("waits for lesson operations in order and leaves dependents pending", async () => {
+    const queue = [
+      {
+        data: {
+          operationId: "start",
+          type: "lesson_start",
+          payload: { lessonId: "lesson-1", studentId: "student-1" },
+          status: "pending",
+          attempts: 0,
+          createdAt: "2026-10-09T10:01:00.000Z",
+        },
+      },
+      {
+        data: {
+          operationId: "answer",
+          type: "objective_answer",
+          payload: { lessonId: "lesson-1", studentId: "student-1" },
+          status: "pending",
+          attempts: 0,
+          createdAt: "2026-10-09T10:02:00.000Z",
+        },
+      },
+      {
+        data: {
+          operationId: "complete",
+          type: "lesson_complete",
+          payload: { lessonId: "lesson-1", studentId: "student-1" },
+          status: "pending",
+          attempts: 0,
+          createdAt: "2026-10-09T10:03:00.000Z",
+        },
+      },
+    ];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      const record = queue.find((item) => item.data.operationId === id);
+      if (record) record.data = data;
+    });
+    const replayOrder = [];
+    const handlers = {
+      lesson_start: vi.fn(async () => {
+        replayOrder.push("start");
+        throw Object.assign(new Error("Service unavailable"), { status: 503 });
+      }),
+      objective_answer: vi.fn(async () => replayOrder.push("answer")),
+      lesson_complete: vi.fn(async () => replayOrder.push("complete")),
+    };
+
+    await syncAcademyOperations("student-1", handlers);
+    expect(replayOrder).toEqual(["start"]);
+    expect(queue.slice(1).map((record) => record.data.status)).toEqual([
+      "pending",
+      "pending",
+    ]);
+
+    queue[0].data.nextRetryAt = new Date(Date.now() - 1000).toISOString();
+    handlers.lesson_start.mockImplementationOnce(async () =>
+      replayOrder.push("start"),
+    );
+    await syncAcademyOperations("student-1", handlers);
+
+    expect(replayOrder).toEqual(["start", "start", "answer", "complete"]);
+    expect(queue.map((record) => record.data.status)).toEqual([
+      "synced",
+      "synced",
+      "synced",
+    ]);
+  });
+
+  it("does not replay a queued operation owned by another student", async () => {
+    const queue = [{
+      data: {
+        operationId: "other-student-operation",
+        type: "lesson_complete",
+        payload: { lessonId: "lesson-1", studentId: "student-2" },
+        status: "pending",
+        attempts: 0,
+        createdAt: "2026-10-09T10:01:00.000Z",
+      },
+    }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, _id, data) => {
+      queue[0] = { data };
+    });
+    const handler = vi.fn();
+
+    await syncAcademyOperations("student-1", { lesson_complete: handler });
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(queue[0].data).toMatchObject({
+      status: "failed",
+      permanent: true,
+      failureCategory: "authorization",
+    });
+  });
+
+  it("makes every 4xx failure permanent and surfaces replay rejections", async () => {
+    const queue = [{
+      data: {
+        operationId: "invalid-operation",
+        type: "lesson_complete",
+        payload: { lessonId: "lesson-1", studentId: "student-1" },
+        status: "pending",
+        attempts: 0,
+        createdAt: "2026-10-09T10:01:00.000Z",
+      },
+    }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, _id, data) => {
+      queue[0] = { data };
+    });
+    const rollback = vi.fn();
+    const states = [];
+    const unsubscribe = subscribeToAcademySync((state) => states.push(state));
+
+    await syncAcademyOperations(
+      "student-1",
+      {
+        lesson_complete: async () => {
+          throw Object.assign(new Error("Lesson cannot be completed"), {
+            status: 409,
+          });
+        },
+      },
+      { onPermanentFailure: rollback },
+    );
+    unsubscribe();
+
+    expect(classifyAcademySyncFailure({ status: 409 })).toMatchObject({
+      permanent: true,
+    });
+    expect(classifyAcademySyncFailure({ status: 408 })).toMatchObject({
+      permanent: false,
+    });
+    expect(classifyAcademySyncFailure({ status: 429 })).toMatchObject({
+      permanent: false,
+    });
+    expect(rollback).toHaveBeenCalledOnce();
+    expect(queue[0].data).toMatchObject({
+      status: "failed",
+      permanent: true,
+      failureCategory: "invalid",
+      lastError: "Lesson cannot be completed",
+    });
+    expect(states.at(-1)).toMatchObject({ status: "failed", failed: 1 });
+    expect(await retryFailedAcademyOperations("student-1")).toBe(0);
+  });
+
+  it("replays queued work again when the window reconnects", () => {
+    const onRetry = vi.fn();
+    const stop = startAcademySync(onRetry);
+
+    window.dispatchEvent(new Event("online"));
+
+    expect(onRetry).toHaveBeenCalledOnce();
+    stop();
   });
 
   it("keeps later assignment submissions queued while an earlier one backs off", async () => {
@@ -569,6 +766,34 @@ describe("offline operation synchronization", () => {
     });
   });
 
+  it("allows a manual retry after automatic transient retries are exhausted", async () => {
+    const queue = [{
+      data: {
+        operationId: "retry-limit-operation",
+        type: "lesson_complete",
+        status: "failed",
+        permanent: true,
+        failureCategory: "retry-limit",
+        attempts: 5,
+        payload: { lessonId: "lesson-1" },
+        lastError: "Repeated timeout.",
+      },
+    }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, _id, data) => {
+      queue[0] = { data };
+    });
+
+    expect(await retryFailedAcademyOperations("student-1")).toBe(1);
+    expect(queue[0].data).toMatchObject({
+      status: "pending",
+      permanent: false,
+      failureCategory: "retry-limit",
+      attempts: 0,
+      lastError: null,
+    });
+  });
+
   it("coalesces duplicate sync requests for the same user", async () => {
     const queue = [{
       data: {
@@ -599,5 +824,65 @@ describe("offline operation synchronization", () => {
     await Promise.all([first, second]);
 
     expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it("rechecks the queue when new work arrives during an active replay", async () => {
+    const queue = [{
+      data: {
+        operationId: "first-operation",
+        type: "lesson_complete",
+        payload: { lessonId: "lesson-1", studentId: "student-1" },
+        status: "pending",
+        createdAt: "2026-10-09T10:01:00.000Z",
+      },
+    }];
+    getOfflineRecords.mockImplementation(async () => queue);
+    putOfflineRecord.mockImplementation(async (_store, _userId, id, data) => {
+      const record = queue.find((item) => item.data.operationId === id);
+      if (record) record.data = data;
+    });
+    let releaseFirst;
+    let markStarted;
+    const started = new Promise((resolve) => {
+      markStarted = resolve;
+    });
+    const gate = new Promise((resolve) => {
+      releaseFirst = resolve;
+    });
+    const handler = vi.fn(async (_payload, operation) => {
+      if (operation.operationId === "first-operation") {
+        markStarted();
+        await gate;
+      }
+    });
+
+    const firstSync = syncAcademyOperations("student-1", {
+      lesson_complete: handler,
+    });
+    await started;
+    queue.push({
+      data: {
+        operationId: "second-operation",
+        type: "lesson_complete",
+        payload: { lessonId: "lesson-2", studentId: "student-1" },
+        status: "pending",
+        createdAt: "2026-10-09T10:02:00.000Z",
+      },
+    });
+    const secondSync = syncAcademyOperations("student-1", {
+      lesson_complete: handler,
+    });
+
+    releaseFirst();
+    await Promise.all([firstSync, secondSync]);
+
+    expect(handler.mock.calls.map((call) => call[1].operationId)).toEqual([
+      "first-operation",
+      "second-operation",
+    ]);
+    expect(queue.map((record) => record.data.status)).toEqual([
+      "synced",
+      "synced",
+    ]);
   });
 });

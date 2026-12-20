@@ -43,6 +43,12 @@ vi.mock("../lib/academyOffline", () => ({
   getAcademyLessonPack: vi.fn(async (userId, lessonId) =>
     offlineState.lessonPacks[`${userId}:${lessonId}`] ?? null,
   ),
+  getOfflineNextLesson: vi.fn(async () => ({
+    lesson: null,
+    found: false,
+    unlocked: false,
+  })),
+  saveOptimisticAcademyLessonProgress: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../lib/offlineStore", () => ({
@@ -56,7 +62,12 @@ vi.mock("../lib/offlineStore", () => ({
 }));
 
 vi.mock("../lib/academySync", () => ({
+  classifyAcademySyncFailure: (error) => ({
+    permanent: Number(error?.status) >= 400 && Number(error?.status) < 500,
+  }),
+  createAcademyOperationId: vi.fn(() => "lesson-complete-operation"),
   enqueueAcademyOperation: vi.fn(),
+  requestAcademyOperationSync: vi.fn(async () => ({ status: "synced" })),
 }));
 
 vi.mock("../lib/utils", () => ({
@@ -223,14 +234,17 @@ describe("AcademyPractice saved session", () => {
   it("uses an idempotency key and clears the busy state on grading errors", async () => {
     api.submitObjectiveAnswer.mockResolvedValueOnce({
       data: null,
-      error: new Error("Grading service is temporarily unavailable."),
+      error: Object.assign(
+        new Error("Grading service rejected the answer."),
+        { status: 422 },
+      ),
     });
     renderPractice();
     fireEvent.click(await screen.findByRole("radio", { name: "true" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Submit answer" })[0]);
 
     expect(
-      await screen.findByText("Grading service is temporarily unavailable."),
+      await screen.findByText("Grading service rejected the answer."),
     ).toBeInTheDocument();
     expect(api.submitObjectiveAnswer).toHaveBeenCalledWith(
       "quiz-1",
@@ -238,6 +252,29 @@ describe("AcademyPractice saved session", () => {
       expect.any(String),
     );
     expect(screen.getAllByRole("button", { name: "Submit answer" })[0]).toBeEnabled();
+  });
+
+  it("queues transient online grading failures with the original idempotency key", async () => {
+    api.submitObjectiveAnswer.mockResolvedValueOnce({
+      data: null,
+      error: Object.assign(new Error("Service unavailable"), { status: 503 }),
+    });
+    renderPractice();
+    fireEvent.click(await screen.findByRole("radio", { name: "true" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Submit answer" })[0]);
+
+    expect(await screen.findByText(/Provisional result/)).toBeInTheDocument();
+    const [userId, operation] = enqueueAcademyOperation.mock.calls.at(-1);
+    expect(userId).toBe("student-1");
+    expect(operation).toMatchObject({
+      type: "objective_answer",
+      operationId: expect.any(String),
+      payload: {
+        lessonId: "lesson-1",
+        exerciseId: "quiz-1",
+        clientOperationId: operation.operationId,
+      },
+    });
   });
 
   it("creates a fresh session without loading hub-only counts when practice opens without a session id", async () => {
@@ -288,11 +325,37 @@ describe("AcademyPractice saved session", () => {
         operationId: expect.any(String),
         type: "objective_answer",
         payload: expect.objectContaining({
+          sessionId: SESSION_ID,
           exerciseId: "quiz-1",
           answer: "true",
         }),
       }),
     );
+
+    offlineState.records[`student-1:practice:lesson-1:${SESSION_ID}`] = {
+      id: `practice:lesson-1:${SESSION_ID}`,
+      data: {
+        answers: { "quiz-1": "true" },
+        results: {
+          "quiz-1": { passed: 1, score: 1, max_score: 1 },
+        },
+      },
+    };
+    window.dispatchEvent(
+      new CustomEvent("academy-operation-synced", {
+        detail: {
+          userId: "student-1",
+          type: "objective_answer",
+          lessonId: "lesson-1",
+          sessionId: SESSION_ID,
+        },
+      }),
+    );
+
+    expect(await screen.findByText(/Correct/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Provisional result:/i),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a clear message when the pack has no cached practice set", async () => {

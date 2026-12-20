@@ -19,7 +19,16 @@ import {
   syncAcademyOperations,
   retryFailedAcademyOperations,
 } from "../../lib/academySync";
-import { pruneSyncedOfflineRecords, OFFLINE_STORES } from "../../lib/offlineStore";
+import {
+  getOfflineRecord,
+  OFFLINE_STORES,
+  pruneSyncedOfflineRecords,
+  putOfflineRecord,
+} from "../../lib/offlineStore";
+import {
+  confirmOptimisticAcademyLessonProgress,
+  rollbackOptimisticAcademyLessonProgress,
+} from "../../lib/academyOffline";
 
 export default function OfflineStatus() {
   const { user } = useAcademyAuth();
@@ -69,12 +78,13 @@ export default function OfflineStatus() {
         if (error) throw error;
       },
       objective_answer: async ({ exerciseId, answer, clientOperationId }) => {
-        const { error } = await submitObjectiveAnswer(
+        const { data, error } = await submitObjectiveAnswer(
           exerciseId,
           answer,
           clientOperationId,
         );
         if (error) throw error;
+        return data;
       },
       lesson_complete: async ({ lessonId, studentId }) => {
         const { error } = await markLessonComplete(lessonId, studentId);
@@ -119,6 +129,95 @@ export default function OfflineStatus() {
               });
             if (deletionError) throw deletionError;
             return blocking !== true;
+          },
+          onOperationSynced: async (operation, expectedUserId, result) => {
+            if (
+              ["lesson_start", "lesson_complete"].includes(operation.type) &&
+              operation.payload?.lessonId
+            ) {
+              await confirmOptimisticAcademyLessonProgress(
+                expectedUserId,
+                operation.payload.lessonId,
+                operation.operationId,
+              );
+            }
+            if (
+              operation.type === "objective_answer" &&
+              operation.payload?.lessonId &&
+              operation.payload?.sessionId
+            ) {
+              const { lessonId, sessionId, exerciseId, answer } =
+                operation.payload;
+              const draftId = `practice:${lessonId}:${sessionId}`;
+              const draft =
+                (await getOfflineRecord(
+                  OFFLINE_STORES.drafts,
+                  expectedUserId,
+                  draftId,
+                )) ?? {};
+              await putOfflineRecord(
+                OFFLINE_STORES.drafts,
+                expectedUserId,
+                draftId,
+                {
+                  ...draft,
+                  answers: { ...(draft.answers ?? {}), [exerciseId]: answer },
+                  operationIds: {
+                    ...(draft.operationIds ?? {}),
+                    [exerciseId]: operation.operationId,
+                  },
+                  results: {
+                    ...(draft.results ?? {}),
+                    [exerciseId]: result,
+                  },
+                },
+              );
+            }
+          },
+          onPermanentFailure: async (operation, error, expectedUserId) => {
+            if (
+              ["lesson_start", "lesson_complete"].includes(operation.type) &&
+              operation.payload?.lessonId
+            ) {
+              await rollbackOptimisticAcademyLessonProgress(
+                expectedUserId,
+                operation.payload.lessonId,
+                operation.operationId,
+                error?.message || "The server rejected this lesson progress update.",
+              );
+            }
+            if (
+              operation.type === "objective_answer" &&
+              operation.payload?.lessonId &&
+              operation.payload?.sessionId
+            ) {
+              const { lessonId, sessionId, exerciseId, answer } =
+                operation.payload;
+              const draftId = `practice:${lessonId}:${sessionId}`;
+              const draft =
+                (await getOfflineRecord(
+                  OFFLINE_STORES.drafts,
+                  expectedUserId,
+                  draftId,
+                )) ?? {};
+              await putOfflineRecord(
+                OFFLINE_STORES.drafts,
+                expectedUserId,
+                draftId,
+                {
+                  ...draft,
+                  answers: { ...(draft.answers ?? {}), [exerciseId]: answer },
+                  results: {
+                    ...(draft.results ?? {}),
+                    [exerciseId]: {
+                      error:
+                        error?.message ||
+                        "The server rejected this saved practice answer.",
+                    },
+                  },
+                },
+              );
+            }
           },
         }).catch((error) => {
           setState((current) => ({
@@ -206,15 +305,21 @@ export default function OfflineStatus() {
               : "Online"}
       </span>
       <span className="hidden sm:inline">{label}</span>
-      {state.recoverableFailed > 0 && navigator.onLine && (
+      {(state.recoverableFailed > 0 || state.pending > 0) &&
+        navigator.onLine && (
         <button
           type="button"
           onClick={() => void retryFailures()}
           className="min-h-8 rounded-full px-2 text-[0.68rem] font-bold text-red-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:text-red-300"
-          aria-label="Retry failed Academy operations"
+          aria-label="Retry Academy operations"
         >
           Retry
         </button>
+      )}
+      {state.failed > 0 && (
+        <span className="max-w-64 truncate text-[0.68rem] font-medium text-red-700 dark:text-red-300">
+          {state.lastError || "An Academy operation needs attention."}
+        </span>
       )}
     </div>
   );
