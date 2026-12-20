@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   getNextAcademyLesson: vi.fn(),
   submitObjectiveAnswer: vi.fn(),
 }));
-const offlineState = vi.hoisted(() => ({ records: {} }));
+const offlineState = vi.hoisted(() => ({ records: {}, lessonPacks: {} }));
 const SESSION_ID = "d6487ba2-aaf0-4dc7-a9ad-8cb6c663bfac";
 
 vi.mock("../hooks/useAcademyAuth", () => ({
@@ -28,10 +28,21 @@ vi.mock("../hooks/useNetworkStatus", () => ({
 vi.mock("../lib/academy", () => api);
 
 vi.mock("../lib/academyOffline", () => ({
-  fetchWithOfflineFallback: async ({ fetcher }) => ({
-    ...(await fetcher()),
-    offline: false,
-  }),
+  fetchWithOfflineFallback: async ({ userId, id, fetcher }) => {
+    if (navigator.onLine) return { ...(await fetcher()), offline: false };
+    const data = offlineState.records[`${userId}:${id}`]?.data ?? null;
+    return data
+      ? { data, error: null, configured: true, offline: true }
+      : {
+          data: null,
+          error: new Error("This content has not been downloaded for offline use."),
+          configured: true,
+          offline: true,
+        };
+  },
+  getAcademyLessonPack: vi.fn(async (userId, lessonId) =>
+    offlineState.lessonPacks[`${userId}:${lessonId}`] ?? null,
+  ),
 }));
 
 vi.mock("../lib/offlineStore", () => ({
@@ -82,6 +93,7 @@ vi.mock("../components/academy/CppEditor", () => ({
 }));
 
 import AcademyPractice from "../pages/AcademyPractice";
+import { enqueueAcademyOperation } from "../lib/academySync";
 
 const EXERCISES = [
   {
@@ -125,6 +137,7 @@ describe("AcademyPractice saved session", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     offlineState.records = {};
+    offlineState.lessonPacks = {};
     Object.defineProperty(navigator, "onLine", {
       configurable: true,
       value: true,
@@ -236,6 +249,72 @@ describe("AcademyPractice saved session", () => {
       expect.any(String),
     );
     expect(api.getAcademyPracticeQuestionCounts).not.toHaveBeenCalled();
+  });
+
+  it("uses the downloaded practice session offline and queues a provisional answer", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    offlineState.lessonPacks["student-1:lesson-1"] = {
+      id: "lesson-1",
+      unlockedAtDownload: true,
+      practiceSessionId: SESSION_ID,
+      academy_weeks: {
+        academy_courses: { language: "python" },
+      },
+    };
+    offlineState.records[`student-1:practice:lesson-1:${SESSION_ID}`] = {
+      id: `practice:lesson-1:${SESSION_ID}`,
+      data: [EXERCISES[0]],
+    };
+
+    renderPractice("/academy/practice?lesson=lesson-1");
+
+    fireEvent.click(await screen.findByRole("radio", { name: "true" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Submit answer" })).toBeEnabled(),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Submit answer" }));
+
+    expect(
+      await screen.findByText(/Provisional result: your answer is saved on this device/i),
+    ).toBeInTheDocument();
+    expect(api.generateAcademyPracticeSession).not.toHaveBeenCalled();
+    expect(api.submitObjectiveAnswer).not.toHaveBeenCalled();
+    expect(enqueueAcademyOperation).toHaveBeenCalledWith(
+      "student-1",
+      expect.objectContaining({
+        operationId: expect.any(String),
+        type: "objective_answer",
+        payload: expect.objectContaining({
+          exerciseId: "quiz-1",
+          answer: "true",
+        }),
+      }),
+    );
+  });
+
+  it("shows a clear message when the pack has no cached practice set", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    offlineState.lessonPacks["student-1:lesson-1"] = {
+      id: "lesson-1",
+      unlockedAtDownload: true,
+      practiceSessionId: SESSION_ID,
+      academy_weeks: {
+        academy_courses: { language: "python" },
+      },
+    };
+
+    renderPractice();
+
+    expect(
+      await screen.findByText(/No cached practice set is available for this session/i),
+    ).toBeInTheDocument();
+    expect(api.generateAcademyPracticeSession).not.toHaveBeenCalled();
   });
 
   it("automatically mixes practice difficulty without showing a level chooser", async () => {

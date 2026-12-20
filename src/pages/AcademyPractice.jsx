@@ -15,7 +15,10 @@ import CppEditor from "../components/academy/CppEditor";
 import PythonEditor from "../components/academy/PythonEditor";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import { friendlyError } from "../lib/utils";
-import { fetchWithOfflineFallback } from "../lib/academyOffline";
+import {
+  fetchWithOfflineFallback,
+  getAcademyLessonPack,
+} from "../lib/academyOffline";
 import {
   getOfflineRecord,
   OFFLINE_STORES,
@@ -49,6 +52,8 @@ const DIFFICULTY_LABELS = {
 export default function AcademyPractice() {
   const { user } = useAcademyAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const searchParamsSetter = useRef(setSearchParams);
+  searchParamsSetter.current = setSearchParams;
   const navigate = useNavigate();
   const selectedLessonId = searchParams.get("lesson");
   const practiceSessionId = searchParams.get("session");
@@ -175,6 +180,7 @@ export default function AcademyPractice() {
 
   useEffect(() => {
     if (!selectedLessonId) return;
+    if (!navigator.onLine) return;
     if (practiceSessionId && !searchParams.has("level")) return;
     setSearchParams(
       (current) => {
@@ -193,6 +199,7 @@ export default function AcademyPractice() {
     setState("loading");
     async function loadPractice() {
       setPracticeCourseLanguage(null);
+      setOffline(!navigator.onLine);
       if (!selectedLessonId) {
         setExercises([]);
         setAnswers({});
@@ -205,41 +212,87 @@ export default function AcademyPractice() {
         setLoadedDraftKey(draftKey);
         return;
       }
-      if (selectedLessonId && !practiceSessionId) return;
+      if (selectedLessonId && !practiceSessionId && navigator.onLine) return;
       try {
-        const { data: lessons, error: lessonsError, configured } =
-          await getAcademyLessons(user.id);
-        if (cancelled) return;
-        if (!configured) {
-          setState("unconfigured");
-          return;
-        }
-        const selectedLesson = (lessons ?? []).find(
-          (lesson) => lesson.id === selectedLessonId,
-        );
-        if (!selectedLesson && !lessonsError) {
-          setPracticeCourseLanguage(null);
-          setExercises([]);
-          setLoadError(null);
-          setState("course-mismatch");
-          return;
+        let selectedLesson;
+        let lessonPack = null;
+        if (!navigator.onLine) {
+          lessonPack = await getAcademyLessonPack(user.id, selectedLessonId);
+          if (cancelled) return;
+          if (!lessonPack) {
+            setExercises([]);
+            setLoadError(
+              new Error("This lesson has no downloaded pack for offline practice."),
+            );
+            setState("error");
+            setLoadedDraftKey(draftKey);
+            return;
+          }
+          if (!lessonPack.unlockedAtDownload) {
+            setExercises([]);
+            setLoadError(null);
+            setState("locked-offline");
+            setLoadedDraftKey(draftKey);
+            return;
+          }
+          selectedLesson = lessonPack;
+        } else {
+          const { data: lessons, error: lessonsError, configured } =
+            await getAcademyLessons(user.id);
+          if (cancelled) return;
+          if (!configured) {
+            setState("unconfigured");
+            return;
+          }
+          selectedLesson = (lessons ?? []).find(
+            (lesson) => lesson.id === selectedLessonId,
+          );
+          if (!selectedLesson && !lessonsError) {
+            setPracticeCourseLanguage(null);
+            setExercises([]);
+            setLoadError(null);
+            setState("course-mismatch");
+            return;
+          }
         }
         if (selectedLesson) {
           setPracticeCourseLanguage(
             selectedLesson.academy_weeks?.academy_courses?.language ?? null,
           );
         }
+        const sessionId =
+          practiceSessionId || lessonPack?.practiceSessionId || null;
+        if (sessionId && !practiceSessionId) {
+          searchParamsSetter.current(
+            (current) => {
+              const next = new URLSearchParams(current);
+              next.set("session", sessionId);
+              return next;
+            },
+            { replace: true },
+          );
+          return;
+        }
+        if (!sessionId) {
+          setExercises([]);
+          setLoadError(
+            new Error(
+              "No cached practice set is available for this lesson. Reconnect and prepare practice before going offline.",
+            ),
+          );
+          setState("error");
+          setLoadedDraftKey(draftKey);
+          return;
+        }
         const result = await fetchWithOfflineFallback({
           userId: user.id,
           store: OFFLINE_STORES.exercises,
-          id: selectedLessonId
-            ? `practice:${selectedLessonId}:${practiceSessionId}`
-            : undefined,
+          id: `practice:${selectedLessonId}:${sessionId}`,
           allowEmpty: false,
           fetcher: async () => {
             const session = await generateAcademyPracticeSession(
               selectedLessonId,
-              practiceSessionId,
+              sessionId,
             );
             if (session.error) {
               return { data: null, error: session.error, configured: true };
@@ -279,7 +332,13 @@ export default function AcademyPractice() {
         if (cancelled) return;
         setOffline(Boolean(result.offline));
         setExercises(result.data ?? []);
-        setLoadError(result.error ?? null);
+        setLoadError(
+          result.error && !navigator.onLine
+            ? new Error(
+                "No cached practice set is available for this session. Reconnect and prepare it before going offline.",
+              )
+            : result.error ?? null,
+        );
         setAnswers(draft?.answers ?? {});
         setCodeDrafts(draft?.codeDrafts ?? {});
         setOperationIds(draft?.operationIds ?? {});
@@ -732,6 +791,15 @@ export default function AcademyPractice() {
           </Link>
         </section>
       )}
+      {state === "locked-offline" && (
+        <p
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+        >
+          This lesson was locked when the offline pack was downloaded. Reconnect
+          and sync progress before opening its practice.
+        </p>
+      )}
       {advanceNotice && (
         <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           {advanceNotice}
@@ -872,7 +940,8 @@ export default function AcademyPractice() {
               </button>
                {results[exercise.id]?.pending && (
                  <p role="status" className="text-sm text-amber-700">
-                   Answer saved on this device. Official checking is waiting for a connection.
+                   Provisional result: your answer is saved on this device.
+                   Official checking is waiting for a connection.
                  </p>
                )}
                {results[exercise.id]?.error && (
