@@ -54,6 +54,10 @@ const AcademyResetPassword = lazy(() => import("./pages/AcademyResetPassword"));
 const AcademyForgotPassword = lazy(
   () => import("./pages/AcademyForgotPassword"),
 );
+const AcademyDeleteAccount = lazy(
+  () => import("./pages/AcademyDeleteAccount"),
+);
+const AcademyPrivacy = lazy(() => import("./pages/AcademyPrivacy"));
 const AcademyFaq = lazy(() => import("./pages/AcademyFaq"));
 const AcademyDashboard = lazy(() => import("./pages/AcademyDashboard"));
 const AcademyCourses = lazy(() => import("./pages/AcademyCourses"));
@@ -279,6 +283,14 @@ function AppShell() {
                         />
                         <Route path="/admin" element={<Admin />} />
                         <Route path="/academy" element={<AcademyHome />} />
+                        <Route
+                          path="/academy/delete-account"
+                          element={<AcademyDeleteAccount />}
+                        />
+                        <Route
+                          path="/academy/privacy"
+                          element={<AcademyPrivacy />}
+                        />
                         <Route
                           path="/academy/login"
                           element={<AcademyLogin />}
@@ -607,7 +619,11 @@ function AppShell() {
   );
 }
 
-const PUBLIC_ACADEMY_ROUTES = new Set(["/academy/faq"]);
+const PUBLIC_ACADEMY_ROUTES = new Set([
+  "/academy/faq",
+  "/academy/delete-account",
+  "/academy/privacy",
+]);
 
 const isPublicAcademyPage = (pathname) =>
   PUBLIC_ACADEMY_ROUTES.has(pathname.replace(/\/+$/, "") || "/academy");
