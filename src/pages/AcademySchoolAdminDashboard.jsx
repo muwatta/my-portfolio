@@ -18,6 +18,7 @@ import { friendlyError } from "../lib/utils";
 import AcademyStudentSignupRequests from "../components/academy/AcademyStudentSignupRequests";
 import AcademyLeaderboardAudit from "../components/academy/AcademyLeaderboardAudit";
 import AcademyChildSafetyControls from "../components/academy/AcademyChildSafetyControls";
+import AcademyBulkChildSafetyReview from "../components/academy/AcademyBulkChildSafetyReview";
 
 const formatActivity = (value) => {
   if (!value) return "No activity recorded";
@@ -423,6 +424,12 @@ export default function AcademySchoolAdminDashboard() {
               heading="Review student signups"
               scopeLabel="Your school"
               onReviewed={() => load(true)}
+            />
+            <AcademyBulkChildSafetyReview
+              schoolId={data?.school?.id}
+              students={students}
+              courses={courses}
+              onApplied={() => load(true)}
             />
             <section aria-labelledby="school-students-heading" className="space-y-4">
               <div>

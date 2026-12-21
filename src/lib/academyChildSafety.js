@@ -49,3 +49,32 @@ export async function updateAcademyChildSocialSettings(studentId, settings) {
   );
   return { data, error };
 }
+
+export async function getAcademySchoolChildSafetyUnreviewedCount(schoolId) {
+  if (!supabase) return unavailable();
+  if (!schoolId) {
+    return { data: null, error: new Error("Choose a school.") };
+  }
+  const { data, error } = await supabase.rpc(
+    "academy_school_child_safety_unreviewed_count",
+    { target_school_id: schoolId },
+  );
+  return { data, error };
+}
+
+export async function bulkReviewAcademyChildSocialSettings(
+  schoolId,
+  studentIds,
+  ageStatus,
+) {
+  if (!supabase) return unavailable();
+  const { data, error } = await supabase.rpc(
+    "academy_bulk_review_child_social_settings",
+    {
+      target_school_id: schoolId,
+      target_student_ids: studentIds,
+      target_age_status: ageStatus,
+    },
+  );
+  return { data, error };
+}
