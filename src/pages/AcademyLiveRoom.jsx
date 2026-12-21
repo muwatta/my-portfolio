@@ -11,10 +11,15 @@ import VoiceNoteRecorder from "../components/academy/VoiceNoteRecorder";
 import LiveChat from "../components/academy/LiveChat";
 import { supabase } from "../lib/supabase";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
+import { useAcademyChildSafety } from "../hooks/useAcademyChildSafety";
+import AcademySocialSafetyNotice from "../components/academy/AcademySocialSafetyNotice";
 import { friendlyError } from "../lib/utils";
 
 export default function AcademyLiveRoom() {
   const { user, isAdmin } = useAcademyAuth();
+  const safety = useAcademyChildSafety();
+  const canUseLiveRooms = safety.status?.can_use_live_rooms === true;
+  const canUseVoiceNotes = safety.status?.can_use_voice_notes === true;
   const [rooms, setRooms] = useState([]);
   const [roomId, setRoomId] = useState("");
   const [messages, setMessages] = useState([]);
@@ -39,11 +44,26 @@ export default function AcademyLiveRoom() {
   const localStreamRef = useRef(null);
   const remoteAudioRef = useRef(null);
   useEffect(() => {
+    if (safety.loading) return;
+    if (!canUseLiveRooms) {
+      setRooms([]);
+      setRoomId("");
+      setMessages([]);
+      setMediaState("off");
+      setMuted(false);
+      setState("ready");
+      return;
+    }
+    let cancelled = false;
     getAcademyLiveRooms().then(({ data, error, configured }) => {
+      if (cancelled) return;
       setRooms(data ?? []);
       setState(error ? "error" : configured ? "ready" : "unconfigured");
     });
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [canUseLiveRooms, safety.loading]);
   const loadMessages = useCallback(() => {
     if (!roomId) return Promise.resolve();
     return getAcademyLiveMessages(roomId).then(({ data }) =>
@@ -52,12 +72,12 @@ export default function AcademyLiveRoom() {
   }, [roomId]);
 
   useEffect(() => {
-    if (!roomId) return undefined;
+    if (!roomId || !canUseLiveRooms) return undefined;
     loadMessages();
     joinAcademyLiveRoom(roomId, user.id);
     if (!supabase) return undefined;
     const channel = supabase
-      .channel(`academy-room-${roomId}`)
+      .channel(`academy-room-${roomId}`, { config: { private: true } })
       .on("presence", { event: "sync" }, () => {
         const state = channel.presenceState();
         const ids = Object.values(state)
@@ -121,7 +141,7 @@ export default function AcademyLiveRoom() {
     };
     // The signaling callbacks intentionally close over the room's user identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId, user.id]);
+  }, [canUseLiveRooms, roomId, user.id]);
 
   useEffect(() => {
     const stream = localStreamRef.current;
@@ -214,6 +234,10 @@ export default function AcademyLiveRoom() {
 
   async function enableMicrophone() {
     setMediaError("");
+    if (!canUseLiveRooms) {
+      setMediaError("Live classroom participation is not enabled for this account.");
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       setMediaError("This browser does not provide microphone access.");
       return;
@@ -252,6 +276,7 @@ export default function AcademyLiveRoom() {
           Join an active room for attendance and moderated text chat.
         </p>
        </header>
+       <AcademySocialSafetyNotice feature="live_rooms" safety={safety} />
        {offline && (
          <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
            Live classroom requires an internet connection. Downloaded lesson materials remain available offline.
@@ -266,7 +291,7 @@ export default function AcademyLiveRoom() {
           Live rooms could not be loaded.
         </p>
       )}
-      {state === "ready" && rooms.length === 0 && (
+      {state === "ready" && canUseLiveRooms && rooms.length === 0 && (
         <p className="rounded-xl border border-dashed border-slate-300 p-8 text-sm dark:border-slate-700">
           No live classrooms are scheduled.
         </p>
@@ -353,11 +378,17 @@ export default function AcademyLiveRoom() {
                     disabled={offline}
                   />
                 </div>
-                <VoiceNoteRecorder
-                  roomId={roomId}
-                  disabled={offline}
-                  onPosted={loadMessages}
-                />
+                {canUseVoiceNotes ? (
+                  <VoiceNoteRecorder
+                    roomId={roomId}
+                    disabled={offline}
+                    onPosted={loadMessages}
+                  />
+                ) : (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    Voice notes are turned off by your school administrator.
+                  </p>
+                )}
                 {offline ? (
                   <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
                     Reconnect to record. The room is not available offline.

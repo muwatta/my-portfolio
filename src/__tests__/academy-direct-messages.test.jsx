@@ -16,8 +16,23 @@ const directMessageMocks = vi.hoisted(() => ({
   },
 }));
 
+const childSafetyMocks = vi.hoisted(() => ({
+  status: {
+    age_status: "13_or_older",
+    can_use_direct_messages: true,
+  },
+  loading: false,
+  acknowledging: false,
+  error: "",
+  acknowledge: vi.fn(),
+}));
+
 vi.mock("../hooks/useAcademyAuth", () => ({
   useAcademyAuth: () => directMessageMocks.auth,
+}));
+
+vi.mock("../hooks/useAcademyChildSafety", () => ({
+  useAcademyChildSafety: () => childSafetyMocks,
 }));
 
 vi.mock("../lib/academyDirectMessages", () => ({
@@ -46,6 +61,12 @@ const superadmin = {
 describe("student direct messages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    childSafetyMocks.status = {
+      age_status: "13_or_older",
+      can_use_direct_messages: true,
+    };
+    childSafetyMocks.loading = false;
+    childSafetyMocks.error = "";
     directMessageMocks.auth = {
       user: { id: "student-1" },
       isStudent: true,
@@ -152,6 +173,25 @@ describe("student direct messages", () => {
       await screen.findByRole("button", { name: /Academy Superadmin/ }),
     ).toBeInTheDocument();
     expect(screen.queryByText("My School Admin")).not.toBeInTheDocument();
+  });
+
+  it("does not fetch or expose contacts until safety settings allow messaging", async () => {
+    childSafetyMocks.status = {
+      age_status: "unreviewed",
+      can_use_direct_messages: false,
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/academy/messages"]}>
+        <AcademyDirectMessages />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText(/unavailable until your school administrator reviews/i),
+    ).toBeInTheDocument();
+    expect(directMessageMocks.getContacts).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Academy Superadmin/ })).not.toBeInTheDocument();
   });
 
   it("sends messages only to a contact supplied by the authorized inbox", async () => {

@@ -65,6 +65,13 @@ export default function AcademyPrivacy() {
               attempts, submitted code and files, scores, and feedback.
             </li>
             <li>
+              For student safety, an administrator-reviewed age group,
+              guardian-consent verification status, the administrator account
+              that recorded it, and a timestamp confirming that the learner saw
+              the classroom communication reminder. The Academy does not ask
+              this feature to store a birth date or identity documents.
+            </li>
+            <li>
               If you use these features, Academy messages, class attendance,
               notifications, and voice notes.
             </li>
@@ -92,6 +99,13 @@ export default function AcademyPrivacy() {
             device. Queued work is sent to the Academy when you reconnect.
             Account deletion removes server-side account records and requests
             removal of the associated local account data.
+          </p>
+          <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
+            School administrators review external guardian-consent records for
+            under-13 accounts. Direct messages, live classroom participation,
+            and voice notes remain disabled until that review is recorded and
+            each feature is enabled. Account age classifications and consent
+            verification records are removed when the account is deleted.
           </p>
         </section>
 

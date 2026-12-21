@@ -5,6 +5,7 @@ import {
   adminUpdateAcademyUser,
   getAcademyStudentProfile,
 } from "../lib/academy";
+import AcademyChildSafetyControls from "../components/academy/AcademyChildSafetyControls";
 import { friendlyError } from "../lib/utils";
 
 export default function AcademyAdminStudentProfile() {
@@ -167,6 +168,16 @@ export default function AcademyAdminStudentProfile() {
                 </button>
               </div>
             )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+            <h2 className="text-xl font-bold">Child safety and social features</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              Review the account age group and the guardian-consent process
+              completed outside the Academy. Features for under-13 accounts
+              remain restricted until reviewed and individually enabled.
+            </p>
+            <AcademyChildSafetyControls studentId={studentId} />
           </section>
 
           {deleteOpen && (
