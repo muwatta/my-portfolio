@@ -23,14 +23,14 @@ export default function AcademySocialSafetyNotice({
   if (status.age_status === "unreviewed") {
     return (
       <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-        Social features are unavailable until your school administrator reviews your account safety settings.
+        Social features are unavailable until your school administrator reviews your account safety settings. Contact your school administrator if you have questions.
       </p>
     );
   }
   if (!status.guardian_consent_verified) {
     return (
       <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-        Social features are unavailable until your school administrator verifies guardian consent.
+        Social features are unavailable until your school administrator verifies guardian consent. Contact your school administrator if you have questions.
       </p>
     );
   }
@@ -43,7 +43,7 @@ export default function AcademySocialSafetyNotice({
   if (!featureEnabled) {
     return (
       <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-        This feature is turned off by your school administrator.
+        This feature is turned off by your school administrator. Contact your school administrator if you have questions.
       </p>
     );
   }
