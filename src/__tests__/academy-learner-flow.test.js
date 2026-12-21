@@ -204,7 +204,8 @@ describe("the learner pages use the server answer", () => {
       "src/components/academy/OfflineStatus.jsx",
       "utf8",
     );
-    expect(lesson).toMatch(/type: "lesson_start"/);
+    expect(lesson).toMatch(/queueLessonProgress\(\s*"lesson_start"/);
+    expect(lesson).toMatch(/type,\s*payload: \{ lessonId: id, studentId: user\.id \}/);
     expect(lesson).toMatch(/sequenceKey: `lesson:\$\{id\}`/);
     expect(syncHandlers).toMatch(/lesson_start: async/);
     expect(syncHandlers).toMatch(/markLessonStarted\(lessonId, studentId\)/);

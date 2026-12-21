@@ -8,20 +8,29 @@ import {
   getNextAcademyLesson,
   generateAcademyPracticeSession,
   getLatestIncompleteAcademyPracticeSession,
-  markLessonComplete,
   submitObjectiveAnswer,
 } from "../lib/academy";
 import CppEditor from "../components/academy/CppEditor";
 import PythonEditor from "../components/academy/PythonEditor";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
 import { friendlyError } from "../lib/utils";
-import { fetchWithOfflineFallback } from "../lib/academyOffline";
+import {
+  fetchWithOfflineFallback,
+  getAcademyLessonPack,
+  getOfflineNextLesson,
+  saveOptimisticAcademyLessonProgress,
+} from "../lib/academyOffline";
 import {
   getOfflineRecord,
   OFFLINE_STORES,
   putOfflineRecord,
 } from "../lib/offlineStore";
-import { enqueueAcademyOperation } from "../lib/academySync";
+import {
+  classifyAcademySyncFailure,
+  createAcademyOperationId,
+  enqueueAcademyOperation,
+  requestAcademyOperationSync,
+} from "../lib/academySync";
 import AcademyConnectionState from "../components/academy/AcademyConnectionState";
 import ProtectedContent from "../components/academy/ProtectedContent";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
@@ -49,6 +58,8 @@ const DIFFICULTY_LABELS = {
 export default function AcademyPractice() {
   const { user } = useAcademyAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const searchParamsSetter = useRef(setSearchParams);
+  searchParamsSetter.current = setSearchParams;
   const navigate = useNavigate();
   const selectedLessonId = searchParams.get("lesson");
   const practiceSessionId = searchParams.get("session");
@@ -175,6 +186,7 @@ export default function AcademyPractice() {
 
   useEffect(() => {
     if (!selectedLessonId) return;
+    if (!navigator.onLine) return;
     if (practiceSessionId && !searchParams.has("level")) return;
     setSearchParams(
       (current) => {
@@ -193,6 +205,7 @@ export default function AcademyPractice() {
     setState("loading");
     async function loadPractice() {
       setPracticeCourseLanguage(null);
+      setOffline(!navigator.onLine);
       if (!selectedLessonId) {
         setExercises([]);
         setAnswers({});
@@ -205,41 +218,87 @@ export default function AcademyPractice() {
         setLoadedDraftKey(draftKey);
         return;
       }
-      if (selectedLessonId && !practiceSessionId) return;
+      if (selectedLessonId && !practiceSessionId && navigator.onLine) return;
       try {
-        const { data: lessons, error: lessonsError, configured } =
-          await getAcademyLessons(user.id);
-        if (cancelled) return;
-        if (!configured) {
-          setState("unconfigured");
-          return;
-        }
-        const selectedLesson = (lessons ?? []).find(
-          (lesson) => lesson.id === selectedLessonId,
-        );
-        if (!selectedLesson && !lessonsError) {
-          setPracticeCourseLanguage(null);
-          setExercises([]);
-          setLoadError(null);
-          setState("course-mismatch");
-          return;
+        let selectedLesson;
+        let lessonPack = null;
+        if (!navigator.onLine) {
+          lessonPack = await getAcademyLessonPack(user.id, selectedLessonId);
+          if (cancelled) return;
+          if (!lessonPack) {
+            setExercises([]);
+            setLoadError(
+              new Error("This lesson has no downloaded pack for offline practice."),
+            );
+            setState("error");
+            setLoadedDraftKey(draftKey);
+            return;
+          }
+          if (!lessonPack.unlockedAtDownload) {
+            setExercises([]);
+            setLoadError(null);
+            setState("locked-offline");
+            setLoadedDraftKey(draftKey);
+            return;
+          }
+          selectedLesson = lessonPack;
+        } else {
+          const { data: lessons, error: lessonsError, configured } =
+            await getAcademyLessons(user.id);
+          if (cancelled) return;
+          if (!configured) {
+            setState("unconfigured");
+            return;
+          }
+          selectedLesson = (lessons ?? []).find(
+            (lesson) => lesson.id === selectedLessonId,
+          );
+          if (!selectedLesson && !lessonsError) {
+            setPracticeCourseLanguage(null);
+            setExercises([]);
+            setLoadError(null);
+            setState("course-mismatch");
+            return;
+          }
         }
         if (selectedLesson) {
           setPracticeCourseLanguage(
             selectedLesson.academy_weeks?.academy_courses?.language ?? null,
           );
         }
+        const sessionId =
+          practiceSessionId || lessonPack?.practiceSessionId || null;
+        if (sessionId && !practiceSessionId) {
+          searchParamsSetter.current(
+            (current) => {
+              const next = new URLSearchParams(current);
+              next.set("session", sessionId);
+              return next;
+            },
+            { replace: true },
+          );
+          return;
+        }
+        if (!sessionId) {
+          setExercises([]);
+          setLoadError(
+            new Error(
+              "No cached practice set is available for this lesson. Reconnect and prepare practice before going offline.",
+            ),
+          );
+          setState("error");
+          setLoadedDraftKey(draftKey);
+          return;
+        }
         const result = await fetchWithOfflineFallback({
           userId: user.id,
           store: OFFLINE_STORES.exercises,
-          id: selectedLessonId
-            ? `practice:${selectedLessonId}:${practiceSessionId}`
-            : undefined,
+          id: `practice:${selectedLessonId}:${sessionId}`,
           allowEmpty: false,
           fetcher: async () => {
             const session = await generateAcademyPracticeSession(
               selectedLessonId,
-              practiceSessionId,
+              sessionId,
             );
             if (session.error) {
               return { data: null, error: session.error, configured: true };
@@ -279,7 +338,13 @@ export default function AcademyPractice() {
         if (cancelled) return;
         setOffline(Boolean(result.offline));
         setExercises(result.data ?? []);
-        setLoadError(result.error ?? null);
+        setLoadError(
+          result.error && !navigator.onLine
+            ? new Error(
+                "No cached practice set is available for this session. Reconnect and prepare it before going offline.",
+              )
+            : result.error ?? null,
+        );
         setAnswers(draft?.answers ?? {});
         setCodeDrafts(draft?.codeDrafts ?? {});
         setOperationIds(draft?.operationIds ?? {});
@@ -305,6 +370,40 @@ export default function AcademyPractice() {
     selectedLessonId,
     user.id,
   ]);
+
+  useEffect(() => {
+    const handleUpdatedOperation = (event) => {
+      const operation = event.detail;
+      if (
+        operation?.userId !== user.id ||
+        operation.type !== "objective_answer" ||
+        operation.lessonId !== selectedLessonId ||
+        operation.sessionId !== practiceSessionId
+      ) {
+        return;
+      }
+      void getOfflineRecord(OFFLINE_STORES.drafts, user.id, draftKey)
+        .then((draft) => {
+          if (!draft) return;
+          setAnswers(draft.answers ?? {});
+          setResults(draft.results ?? {});
+        })
+        .catch(() => setDraftSaveState("error"));
+    };
+    window.addEventListener("academy-operation-synced", handleUpdatedOperation);
+    window.addEventListener("academy-operation-failed", handleUpdatedOperation);
+    return () =>
+      {
+        window.removeEventListener(
+          "academy-operation-synced",
+          handleUpdatedOperation,
+        );
+        window.removeEventListener(
+          "academy-operation-failed",
+          handleUpdatedOperation,
+        );
+      };
+  }, [draftKey, practiceSessionId, selectedLessonId, user.id]);
 
   useEffect(() => {
     if (!selectedLessonId || loadedDraftKey !== draftKey) return undefined;
@@ -357,21 +456,31 @@ export default function AcademyPractice() {
       }));
     }
     setSubmitting(exerciseId);
+    let queueAttempted = false;
+    const queueProvisionalAnswer = async () => {
+      queueAttempted = true;
+      await enqueueAcademyOperation(user.id, {
+        operationId: clientOperationId,
+        type: "objective_answer",
+        payload: {
+          lessonId: selectedLessonId,
+          sessionId: practiceSessionId,
+          exerciseId,
+          answer,
+          clientOperationId,
+        },
+      });
+      setResults((current) => ({
+        ...current,
+        [exerciseId]: { pending: true },
+      }));
+      if (navigator.onLine) {
+        void requestAcademyOperationSync(user.id, clientOperationId);
+      }
+    };
     try {
       if (!navigator.onLine) {
-        await enqueueAcademyOperation(user.id, {
-          operationId: clientOperationId,
-          type: "objective_answer",
-          payload: {
-            exerciseId,
-            answer,
-            clientOperationId,
-          },
-        });
-        setResults((current) => ({
-          ...current,
-          [exerciseId]: { pending: true },
-        }));
+        await queueProvisionalAnswer();
         return;
       }
       const { data, error } = await submitObjectiveAnswer(
@@ -380,6 +489,10 @@ export default function AcademyPractice() {
         clientOperationId,
       );
       if (error) {
+        if (!classifyAcademySyncFailure(error).permanent) {
+          await queueProvisionalAnswer();
+          return;
+        }
         setResults((current) => ({
           ...current,
           [exerciseId]: {
@@ -401,12 +514,38 @@ export default function AcademyPractice() {
         },
       }));
     } catch (error) {
-      setResults((current) => ({
-        ...current,
-        [exerciseId]: {
-          error: friendlyError(error, "Your answer could not be checked."),
-        },
-      }));
+      if (queueAttempted) {
+        setResults((current) => ({
+          ...current,
+          [exerciseId]: {
+            error: friendlyError(
+              error,
+              "Your answer could not be saved for retry.",
+            ),
+          },
+        }));
+      } else if (!classifyAcademySyncFailure(error).permanent) {
+        try {
+          await queueProvisionalAnswer();
+        } catch (queueError) {
+          setResults((current) => ({
+            ...current,
+            [exerciseId]: {
+              error: friendlyError(
+                queueError,
+                "Your answer could not be saved for retry.",
+              ),
+            },
+          }));
+        }
+      } else {
+        setResults((current) => ({
+          ...current,
+          [exerciseId]: {
+            error: friendlyError(error, "Your answer could not be checked."),
+          },
+        }));
+      }
     } finally {
       setSubmitting(null);
     }
@@ -435,7 +574,9 @@ export default function AcademyPractice() {
     let cancelled = false;
 
     async function advanceToNextPhase() {
-      const lessonResult = await getAcademyLesson(selectedLessonId, user.id);
+      const lessonResult = !navigator.onLine
+        ? { data: await getAcademyLessonPack(user.id, selectedLessonId) }
+        : await getAcademyLesson(selectedLessonId, user.id);
       if (cancelled) return;
       if (lessonResult.error || !lessonResult.data) {
         setAdvanceNotice(
@@ -454,14 +595,55 @@ export default function AcademyPractice() {
         return;
       }
 
-      const { error } = await markLessonComplete(selectedLessonId, user.id);
-      if (cancelled) return;
-      if (error) {
+      const operationId = createAcademyOperationId();
+      const completedAt =
+        lessonResult.data.progress?.completed_at || new Date().toISOString();
+      try {
+        await saveOptimisticAcademyLessonProgress(
+          user.id,
+          selectedLessonId,
+          operationId,
+          { completed_at: completedAt },
+          lessonResult.data.progress,
+        );
+        await enqueueAcademyOperation(user.id, {
+          operationId,
+          type: "lesson_complete",
+          payload: { lessonId: selectedLessonId, studentId: user.id },
+          sequenceKey: `lesson:${selectedLessonId}`,
+        });
+      } catch (error) {
         setAdvanceNotice(
           friendlyError(
             error,
-            "Practice passed, but the lesson could not be completed yet.",
+            "Practice passed, but lesson completion could not be saved.",
           ),
+        );
+        return;
+      }
+      const sync = requestAcademyOperationSync(user.id, operationId);
+      if (!navigator.onLine) {
+        setAdvanceNotice(
+          "Lesson completion is saved on this device and will sync later.",
+        );
+        const next = await getOfflineNextLesson(user.id, lessonResult.data);
+        if (cancelled) return;
+        if (!next.found) return;
+        if (!next.unlocked) {
+          setAdvanceNotice("Next lesson unlocks after sync.");
+          return;
+        }
+        navigate(`/academy/lessons/${encodeURIComponent(next.lesson.id)}`, {
+          replace: true,
+        });
+        return;
+      }
+      const syncResult = await sync;
+      if (cancelled) return;
+      if (syncResult.status !== "synced") {
+        setAdvanceNotice(
+          syncResult.error ||
+            "Lesson completion is saved and waiting for the server before advancing.",
         );
         return;
       }
@@ -732,6 +914,15 @@ export default function AcademyPractice() {
           </Link>
         </section>
       )}
+      {state === "locked-offline" && (
+        <p
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+        >
+          This lesson was locked when the offline pack was downloaded. Reconnect
+          and sync progress before opening its practice.
+        </p>
+      )}
       {advanceNotice && (
         <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           {advanceNotice}
@@ -872,7 +1063,8 @@ export default function AcademyPractice() {
               </button>
                {results[exercise.id]?.pending && (
                  <p role="status" className="text-sm text-amber-700">
-                   Answer saved on this device. Official checking is waiting for a connection.
+                   Provisional result: your answer is saved on this device.
+                   Official checking will finish when the service is available.
                  </p>
                )}
                {results[exercise.id]?.error && (

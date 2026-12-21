@@ -1,14 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   getAcademyLesson,
   getNextAcademyLesson,
   isAcademyLessonUnlocked,
-  markLessonComplete,
-  markLessonStarted,
 } from "../lib/academy";
-import { fetchWithOfflineFallback } from "../lib/academyOffline";
-import { enqueueAcademyOperation } from "../lib/academySync";
+import {
+  cacheAcademySnapshot,
+  getAcademyLessonProgress,
+  getAcademyLessonPack,
+  getOfflineNextLesson,
+  isAcademyNetworkError,
+  saveOptimisticAcademyLessonProgress,
+  rollbackOptimisticAcademyLessonProgress,
+} from "../lib/academyOffline";
+import {
+  createAcademyOperationId,
+  enqueueAcademyOperation,
+  requestAcademyOperationSync,
+} from "../lib/academySync";
 import {
   getOfflineRecord,
   OFFLINE_STORES,
@@ -37,11 +47,46 @@ export default function AcademyLesson() {
   const [stepReady, setStepReady] = useState(false);
   const [codeDrafts, setCodeDrafts] = useState({});
   const [notice, setNotice] = useState("");
+  const [servedFromPack, setServedFromPack] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const automaticCompletionStarted = useRef(false);
   const requestedStep = searchParams.get("step");
   const autoCompleteAfterTask = searchParams.get("autoComplete") === "1";
   const network = useNetworkStatus();
+
+  const queueLessonProgress = useCallback(
+    async (type, patch, initialProgress = null) => {
+      const operationId = createAcademyOperationId();
+      try {
+        await saveOptimisticAcademyLessonProgress(
+          user.id,
+          id,
+          operationId,
+          patch,
+          initialProgress,
+        );
+        await enqueueAcademyOperation(user.id, {
+          operationId,
+          type,
+          payload: { lessonId: id, studentId: user.id },
+          sequenceKey: `lesson:${id}`,
+        });
+      } catch (error) {
+        await rollbackOptimisticAcademyLessonProgress(
+          user.id,
+          id,
+          operationId,
+          error?.message || "Lesson progress could not be queued.",
+        );
+        throw error;
+      }
+      return {
+        operationId,
+        sync: requestAcademyOperationSync(user.id, operationId),
+      };
+    },
+    [id, user.id],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -51,55 +96,106 @@ export default function AcademyLesson() {
     // this used to do, meant a locked lesson still displayed its content and the
     // refusal was invisible.
     (async () => {
-      const { data: available, error: checkError } = await isAcademyLessonUnlocked(
-        id,
-        user.id,
-      );
-      if (cancelled) return;
-      // Only an explicit "no" locks the lesson. If the question could not be
-      // asked, showing a locked screen would strand a student on a network blip,
-      // and it would be a lie about their progress. The server still refuses a
-      // locked lesson when it is actually started, so the worst case here is a
-      // page whose actions then fail, which is the lesser of the two.
-      if (!checkError && available === false) {
-        setLocked(true);
-        setState("ready");
-        return;
-      }
-      setLocked(false);
-      const queueLessonStart = async () => {
-        try {
-          await enqueueAcademyOperation(user.id, {
-            type: "lesson_start",
-            payload: { lessonId: id, studentId: user.id },
-            sequenceKey: `lesson:${id}`,
-          });
-          if (!cancelled) {
-            setNotice("Lesson progress is saved on this device and will sync when connected.");
+      let lessonResult;
+      let offlinePack = false;
+      if (!navigator.onLine) {
+        const pack = await getAcademyLessonPack(user.id, id);
+        if (cancelled) return;
+        if (!pack) {
+          setLesson(null);
+          setLocked(false);
+          setServedFromPack(false);
+          setState("error");
+          setStepReady(true);
+          return;
+        }
+        if (!pack.unlockedAtDownload) {
+          setLocked(true);
+          setState("ready");
+          setStepReady(true);
+          return;
+        }
+        lessonResult = { data: pack, error: null, configured: true };
+        offlinePack = true;
+      } else {
+        const { data: available, error: checkError } =
+          await isAcademyLessonUnlocked(id, user.id);
+        if (cancelled) return;
+        if (!checkError && available === false) {
+          setLocked(true);
+          setState("ready");
+          return;
+        }
+        const fetched = await getAcademyLesson(id, user.id);
+        if (cancelled) return;
+        if (fetched.error && isAcademyNetworkError(fetched.error)) {
+          const pack = await getAcademyLessonPack(user.id, id);
+          if (cancelled) return;
+          if (!pack) {
+            lessonResult = {
+              data: null,
+              error: fetched.error,
+              configured: fetched.configured,
+            };
+          } else if (!pack.unlockedAtDownload) {
+            setLocked(true);
+            setState("ready");
+            setStepReady(true);
+            return;
+          } else {
+            lessonResult = {
+              data: pack,
+              error: null,
+              configured: true,
+            };
+            offlinePack = true;
           }
-        } catch {
-          if (!cancelled) {
-            setNotice("Lesson progress could not be saved. Check your connection and reopen this lesson.");
+        } else {
+          lessonResult = fetched;
+          if (!fetched.error && fetched.data) {
+            try {
+              await cacheAcademySnapshot(
+                user.id,
+                OFFLINE_STORES.lessons,
+                id,
+                fetched.data,
+              );
+            } catch {
+              setNotice("The lesson loaded, but its latest content could not be cached on this device.");
+            }
           }
         }
-      };
-      if (navigator.onLine) {
-        void markLessonStarted(id, user.id)
-          .then(({ error: startError }) => {
-            if (startError) return queueLessonStart();
-          })
-          .catch(queueLessonStart);
-      } else {
-        void queueLessonStart();
       }
-      const result = await fetchWithOfflineFallback({
-        userId: user.id,
-        store: OFFLINE_STORES.lessons,
-        id,
-        fetcher: () => getAcademyLesson(id, user.id),
-      });
-      if (cancelled) return;
-      const { data, error, configured, offline } = result;
+      setLocked(false);
+      setServedFromPack(offlinePack);
+      const progressPatch = {
+        started_at:
+          lessonResult.data?.progress?.started_at || new Date().toISOString(),
+      };
+      void queueLessonProgress(
+        "lesson_start",
+        progressPatch,
+        lessonResult.data?.progress,
+      )
+        .then(({ sync }) => {
+          if (!navigator.onLine && !cancelled) {
+            setNotice("Lesson progress is saved on this device and will sync when connected.");
+          }
+          return sync.then((result) => {
+            if (result.status === "failed" && !cancelled) {
+              setNotice(result.error || "The server rejected this lesson start.");
+            }
+          });
+        })
+        .catch((error) => {
+          if (!cancelled) {
+            setNotice(
+              error?.message ||
+                "Lesson progress could not be saved. Check your connection and reopen this lesson.",
+            );
+          }
+        });
+      const { data, error, configured } = lessonResult;
       let savedStep = null;
       let savedCode = null;
       try {
@@ -119,10 +215,14 @@ export default function AcademyLesson() {
         setNotice("Some saved lesson work could not be restored on this device.");
       }
       if (cancelled) return;
-      setLesson(data);
-      setCompleted(Boolean(data?.progress?.completed_at));
+      const savedProgress = await getAcademyLessonProgress(user.id, id);
+      if (cancelled) return;
+      const lessonData = data
+        ? { ...data, progress: savedProgress.progress ?? data.progress }
+        : data;
+      setLesson(lessonData);
+      setCompleted(Boolean(lessonData?.progress?.completed_at));
       setState(error ? "error" : configured ? "ready" : "unconfigured");
-      if (offline) setCompleted(Boolean(data?.progress?.completed_at));
       const availableSteps = [
         "learn",
         ...(data?.exercises?.length ||
@@ -144,7 +244,7 @@ export default function AcademyLesson() {
     return () => {
       cancelled = true;
     };
-  }, [id, requestedStep, user.id, reloadToken]);
+  }, [id, queueLessonProgress, requestedStep, user.id, reloadToken]);
 
   useEffect(() => {
     if (!stepReady || !lesson) return undefined;
@@ -175,36 +275,44 @@ export default function AcademyLesson() {
   }, [codeDrafts, id, lesson, stepReady, user.id]);
 
   async function completeLesson() {
-    if (!navigator.onLine) {
-      await enqueueAcademyOperation(user.id, {
-        type: "lesson_complete",
-        payload: { lessonId: id, studentId: user.id },
-      });
+    const completedAt =
+      lesson?.progress?.completed_at || new Date().toISOString();
+    try {
+      const { sync } = await queueLessonProgress(
+        "lesson_complete",
+        { completed_at: completedAt },
+        lesson?.progress,
+      );
       setCompleted(true);
-      setNotice("Lesson completion saved on this device and will sync later.");
-      return;
-    }
-    const { error } = await markLessonComplete(id, user.id);
-    if (error) {
+      setLesson((current) => ({
+        ...current,
+        progress: { ...(current?.progress ?? {}), completed_at: completedAt },
+      }));
       if (!navigator.onLine) {
-        await enqueueAcademyOperation(user.id, {
-          type: "lesson_complete",
-          payload: { lessonId: id, studentId: user.id },
-        });
-        setCompleted(true);
-        setNotice("The connection dropped. Your lesson completion is waiting to sync.");
+        setNotice("Lesson completion saved on this device and will sync later.");
         return;
       }
+      const result = await sync;
+      if (result.status === "failed") {
+        const progress = await getAcademyLessonProgress(user.id, id);
+        setLesson((current) => ({ ...current, progress: progress.progress }));
+        setCompleted(Boolean(progress.progress?.completed_at));
+        setNotice(result.error || "The server rejected this lesson completion.");
+      } else {
+        setNotice(
+          result.status === "pending"
+            ? "Lesson completion is saved and waiting to sync."
+            : "",
+        );
+      }
+    } catch (error) {
       setNotice(
         friendlyError(
           error,
-          "The server could not complete this lesson yet. Please try again.",
+          "Lesson completion could not be saved. Please try again.",
         ),
       );
-      return;
     }
-    setNotice("");
-    setCompleted(true);
   }
 
   const lessonScoredExercises = (lesson?.exercises ?? []).filter(
@@ -251,32 +359,78 @@ export default function AcademyLesson() {
     automaticCompletionStarted.current = true;
     let cancelled = false;
     async function completeAndAdvance() {
-      const { error } = await markLessonComplete(id, user.id);
-      if (cancelled) return;
-      if (error) {
-        setNotice(
-          friendlyError(
-            error,
-            "Your work was submitted, but the lesson could not be completed automatically.",
-          ),
+      const completedAt =
+        lesson.progress?.completed_at || new Date().toISOString();
+      try {
+        const { sync } = await queueLessonProgress(
+          "lesson_complete",
+          { completed_at: completedAt },
+          lesson.progress,
         );
-        return;
-      }
-      setCompleted(true);
-      const nextLesson = await getNextAcademyLesson(user.id, id);
-      if (cancelled) return;
-      if (nextLesson.error) {
-        setNotice(
-          "Your lesson is complete, but the next lesson could not be loaded. Open the lessons list to continue.",
+        if (cancelled) return;
+        setCompleted(true);
+        setLesson((current) => ({
+          ...current,
+          progress: { ...(current?.progress ?? {}), completed_at: completedAt },
+        }));
+        if (!navigator.onLine) {
+          const next = await getOfflineNextLesson(user.id, lesson);
+          if (cancelled) return;
+          if (!next.found) {
+            setNotice("Lesson completion is saved. Reconnect to check what unlocks next.");
+            return;
+          }
+          if (!next.unlocked) {
+            setNotice("Next lesson unlocks after sync.");
+            return;
+          }
+          navigate(
+            `/academy/lessons/${encodeURIComponent(next.lesson.id)}`,
+            { replace: true },
+          );
+          return;
+        }
+        const syncResult = await sync;
+        if (cancelled) return;
+        if (syncResult.status !== "synced") {
+          setNotice(
+            syncResult.error ||
+              "Lesson completion is saved and waiting for the server before advancing.",
+          );
+          if (syncResult.status === "failed") {
+            const progress = await getAcademyLessonProgress(user.id, id);
+            setLesson((current) => ({
+              ...current,
+              progress: progress.progress,
+            }));
+            setCompleted(Boolean(progress.progress?.completed_at));
+          }
+          return;
+        }
+        const nextLesson = await getNextAcademyLesson(user.id, id);
+        if (cancelled) return;
+        if (nextLesson.error) {
+          setNotice(
+            "Your lesson is complete, but the next lesson could not be loaded. Open the lessons list to continue.",
+          );
+          return;
+        }
+        navigate(
+          nextLesson.data
+            ? `/academy/lessons/${encodeURIComponent(nextLesson.data.id)}`
+            : "/academy/lessons",
+          { replace: true },
         );
-        return;
+      } catch (error) {
+        if (!cancelled) {
+          setNotice(
+            friendlyError(
+              error,
+              "Your work was submitted, but the lesson could not be completed automatically.",
+            ),
+          );
+        }
       }
-      navigate(
-        nextLesson.data
-          ? `/academy/lessons/${encodeURIComponent(nextLesson.data.id)}`
-          : "/academy/lessons",
-        { replace: true },
-      );
     }
 
     void completeAndAdvance();
@@ -287,6 +441,7 @@ export default function AcademyLesson() {
     autoCompleteAfterTask,
     completed,
     id,
+    queueLessonProgress,
     lessonPracticeDone,
     lesson,
     lessonTasksDone,
@@ -329,7 +484,7 @@ export default function AcademyLesson() {
         description={
           network.online
             ? "It may still be a draft, or it may have moved. Open the lesson list to see what is published."
-            : "Reconnect once to open this lesson, then download the course to keep it available offline."
+            : "This lesson has no downloaded pack. Reconnect and download the course to keep it available offline."
         }
         onRetry={
           network.online
@@ -391,6 +546,15 @@ export default function AcademyLesson() {
         </h1>
       </header>
 
+      {servedFromPack && (
+        <p
+          role="status"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+        >
+          Offline lesson pack in use. Progress and practice results will sync
+          when you reconnect.
+        </p>
+      )}
       <TopicStepper
         current={step}
         learnDone={completed}
@@ -411,6 +575,32 @@ export default function AcademyLesson() {
         </ul>
       </section>
       <LessonContent content={content} />
+      {lesson.subtopics?.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-xl font-bold">Subtopics</h2>
+          {lesson.subtopics.map((subtopic) => (
+            <article
+              key={subtopic.id}
+              className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
+            >
+              <h3 className="font-semibold">{subtopic.title}</h3>
+              {subtopic.concept && (
+                <p className="text-sm font-medium">{subtopic.concept}</p>
+              )}
+              {subtopic.explanation && (
+                <p className="whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
+                  {subtopic.explanation}
+                </p>
+              )}
+              {subtopic.example && (
+                <pre className="overflow-x-auto rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-950">
+                  {subtopic.example}
+                </pre>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
       {isCppCourse && content.starter_code && (
         <section className="space-y-3">
           <div>
@@ -556,6 +746,11 @@ export default function AcademyLesson() {
                       {task.dueAt ? ` · due ${new Date(task.dueAt).toLocaleString()}` : ""}
                     </span>
                   </div>
+                  {task.instructions && (
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
+                      {task.instructions}
+                    </p>
+                  )}
 
                   {submission ? (
                     <div className="mt-2 space-y-1 text-sm">

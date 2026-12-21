@@ -1,5 +1,5 @@
 const DB_NAME = "muwatta-academy-offline";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 export const OFFLINE_CONTENT_CACHE = "muwatta-academy-content-v4";
 export const OFFLINE_MATERIAL_CACHE = "muwatta-academy-materials-v1";
 export const SYNCED_QUEUE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;

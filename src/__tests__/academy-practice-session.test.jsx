@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   getNextAcademyLesson: vi.fn(),
   submitObjectiveAnswer: vi.fn(),
 }));
-const offlineState = vi.hoisted(() => ({ records: {} }));
+const offlineState = vi.hoisted(() => ({ records: {}, lessonPacks: {} }));
 const SESSION_ID = "d6487ba2-aaf0-4dc7-a9ad-8cb6c663bfac";
 
 vi.mock("../hooks/useAcademyAuth", () => ({
@@ -28,10 +28,27 @@ vi.mock("../hooks/useNetworkStatus", () => ({
 vi.mock("../lib/academy", () => api);
 
 vi.mock("../lib/academyOffline", () => ({
-  fetchWithOfflineFallback: async ({ fetcher }) => ({
-    ...(await fetcher()),
-    offline: false,
-  }),
+  fetchWithOfflineFallback: async ({ userId, id, fetcher }) => {
+    if (navigator.onLine) return { ...(await fetcher()), offline: false };
+    const data = offlineState.records[`${userId}:${id}`]?.data ?? null;
+    return data
+      ? { data, error: null, configured: true, offline: true }
+      : {
+          data: null,
+          error: new Error("This content has not been downloaded for offline use."),
+          configured: true,
+          offline: true,
+        };
+  },
+  getAcademyLessonPack: vi.fn(async (userId, lessonId) =>
+    offlineState.lessonPacks[`${userId}:${lessonId}`] ?? null,
+  ),
+  getOfflineNextLesson: vi.fn(async () => ({
+    lesson: null,
+    found: false,
+    unlocked: false,
+  })),
+  saveOptimisticAcademyLessonProgress: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../lib/offlineStore", () => ({
@@ -45,7 +62,12 @@ vi.mock("../lib/offlineStore", () => ({
 }));
 
 vi.mock("../lib/academySync", () => ({
+  classifyAcademySyncFailure: (error) => ({
+    permanent: Number(error?.status) >= 400 && Number(error?.status) < 500,
+  }),
+  createAcademyOperationId: vi.fn(() => "lesson-complete-operation"),
   enqueueAcademyOperation: vi.fn(),
+  requestAcademyOperationSync: vi.fn(async () => ({ status: "synced" })),
 }));
 
 vi.mock("../lib/utils", () => ({
@@ -82,6 +104,7 @@ vi.mock("../components/academy/CppEditor", () => ({
 }));
 
 import AcademyPractice from "../pages/AcademyPractice";
+import { enqueueAcademyOperation } from "../lib/academySync";
 
 const EXERCISES = [
   {
@@ -125,6 +148,7 @@ describe("AcademyPractice saved session", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     offlineState.records = {};
+    offlineState.lessonPacks = {};
     Object.defineProperty(navigator, "onLine", {
       configurable: true,
       value: true,
@@ -210,14 +234,17 @@ describe("AcademyPractice saved session", () => {
   it("uses an idempotency key and clears the busy state on grading errors", async () => {
     api.submitObjectiveAnswer.mockResolvedValueOnce({
       data: null,
-      error: new Error("Grading service is temporarily unavailable."),
+      error: Object.assign(
+        new Error("Grading service rejected the answer."),
+        { status: 422 },
+      ),
     });
     renderPractice();
     fireEvent.click(await screen.findByRole("radio", { name: "true" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Submit answer" })[0]);
 
     expect(
-      await screen.findByText("Grading service is temporarily unavailable."),
+      await screen.findByText("Grading service rejected the answer."),
     ).toBeInTheDocument();
     expect(api.submitObjectiveAnswer).toHaveBeenCalledWith(
       "quiz-1",
@@ -225,6 +252,29 @@ describe("AcademyPractice saved session", () => {
       expect.any(String),
     );
     expect(screen.getAllByRole("button", { name: "Submit answer" })[0]).toBeEnabled();
+  });
+
+  it("queues transient online grading failures with the original idempotency key", async () => {
+    api.submitObjectiveAnswer.mockResolvedValueOnce({
+      data: null,
+      error: Object.assign(new Error("Service unavailable"), { status: 503 }),
+    });
+    renderPractice();
+    fireEvent.click(await screen.findByRole("radio", { name: "true" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Submit answer" })[0]);
+
+    expect(await screen.findByText(/Provisional result/)).toBeInTheDocument();
+    const [userId, operation] = enqueueAcademyOperation.mock.calls.at(-1);
+    expect(userId).toBe("student-1");
+    expect(operation).toMatchObject({
+      type: "objective_answer",
+      operationId: expect.any(String),
+      payload: {
+        lessonId: "lesson-1",
+        exerciseId: "quiz-1",
+        clientOperationId: operation.operationId,
+      },
+    });
   });
 
   it("creates a fresh session without loading hub-only counts when practice opens without a session id", async () => {
@@ -236,6 +286,98 @@ describe("AcademyPractice saved session", () => {
       expect.any(String),
     );
     expect(api.getAcademyPracticeQuestionCounts).not.toHaveBeenCalled();
+  });
+
+  it("uses the downloaded practice session offline and queues a provisional answer", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    offlineState.lessonPacks["student-1:lesson-1"] = {
+      id: "lesson-1",
+      unlockedAtDownload: true,
+      practiceSessionId: SESSION_ID,
+      academy_weeks: {
+        academy_courses: { language: "python" },
+      },
+    };
+    offlineState.records[`student-1:practice:lesson-1:${SESSION_ID}`] = {
+      id: `practice:lesson-1:${SESSION_ID}`,
+      data: [EXERCISES[0]],
+    };
+
+    renderPractice("/academy/practice?lesson=lesson-1");
+
+    fireEvent.click(await screen.findByRole("radio", { name: "true" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Submit answer" })).toBeEnabled(),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Submit answer" }));
+
+    expect(
+      await screen.findByText(/Provisional result: your answer is saved on this device/i),
+    ).toBeInTheDocument();
+    expect(api.generateAcademyPracticeSession).not.toHaveBeenCalled();
+    expect(api.submitObjectiveAnswer).not.toHaveBeenCalled();
+    expect(enqueueAcademyOperation).toHaveBeenCalledWith(
+      "student-1",
+      expect.objectContaining({
+        operationId: expect.any(String),
+        type: "objective_answer",
+        payload: expect.objectContaining({
+          sessionId: SESSION_ID,
+          exerciseId: "quiz-1",
+          answer: "true",
+        }),
+      }),
+    );
+
+    offlineState.records[`student-1:practice:lesson-1:${SESSION_ID}`] = {
+      id: `practice:lesson-1:${SESSION_ID}`,
+      data: {
+        answers: { "quiz-1": "true" },
+        results: {
+          "quiz-1": { passed: 1, score: 1, max_score: 1 },
+        },
+      },
+    };
+    window.dispatchEvent(
+      new CustomEvent("academy-operation-synced", {
+        detail: {
+          userId: "student-1",
+          type: "objective_answer",
+          lessonId: "lesson-1",
+          sessionId: SESSION_ID,
+        },
+      }),
+    );
+
+    expect(await screen.findByText(/Correct/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Provisional result:/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a clear message when the pack has no cached practice set", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    offlineState.lessonPacks["student-1:lesson-1"] = {
+      id: "lesson-1",
+      unlockedAtDownload: true,
+      practiceSessionId: SESSION_ID,
+      academy_weeks: {
+        academy_courses: { language: "python" },
+      },
+    };
+
+    renderPractice();
+
+    expect(
+      await screen.findByText(/No cached practice set is available for this session/i),
+    ).toBeInTheDocument();
+    expect(api.generateAcademyPracticeSession).not.toHaveBeenCalled();
   });
 
   it("automatically mixes practice difficulty without showing a level chooser", async () => {

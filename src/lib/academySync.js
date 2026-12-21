@@ -8,10 +8,16 @@ import {
 
 const listeners = new Set();
 const syncPromises = new Map();
+const syncReruns = new Map();
 const retryTimers = new Map();
 let started = false;
 let lastQueuedAt = 0;
 const MAX_SYNC_ATTEMPTS = 5;
+const LESSON_SEQUENCE_TYPES = new Set([
+  "lesson_start",
+  "lesson_complete",
+  "objective_answer",
+]);
 
 const emit = (state, userId = null) =>
   listeners.forEach(({ listener, userId: subscribedUserId }) => {
@@ -20,9 +26,18 @@ const emit = (state, userId = null) =>
   });
 const online = () =>
   typeof navigator === "undefined" || navigator.onLine !== false;
-const createOperationId = () =>
+export const createAcademyOperationId = () =>
   globalThis.crypto?.randomUUID?.() ||
   `academy-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const createOperationId = createAcademyOperationId;
+const getSequenceKey = (operation) =>
+  LESSON_SEQUENCE_TYPES.has(operation.type) && operation.payload?.lessonId
+    ? `lesson:${operation.payload.lessonId}`
+    : operation.sequenceKey ||
+      operation.payload?.assignmentSequenceKey ||
+      (operation.type === "assignment_submission"
+        ? `course:${operation.payload?.courseId || "unknown"}`
+        : operation.type);
 const nextQueuedAt = () => {
   lastQueuedAt = Math.max(Date.now(), lastQueuedAt + 1);
   return new Date(lastQueuedAt).toISOString();
@@ -33,6 +48,13 @@ export function classifyAcademySyncFailure(error) {
   const code = String(error?.code ?? "").toUpperCase();
   const message = String(error?.message ?? error ?? "").toLowerCase();
 
+  if (status === 408 || status === 429) {
+    return {
+      permanent: false,
+      category: "transient",
+      resolution: "Retry when the connection and server are available.",
+    };
+  }
   if (
     error?.permanent === true ||
     status === 403 ||
@@ -55,8 +77,7 @@ export function classifyAcademySyncFailure(error) {
     };
   }
   if (
-    status === 400 ||
-    status === 422 ||
+    (status >= 400 && status < 500) ||
     code === "PGRST116" ||
     /invalid payload|invalid input|required field|malformed|missing required/.test(message)
   ) {
@@ -67,8 +88,6 @@ export function classifyAcademySyncFailure(error) {
     };
   }
   if (
-    status === 408 ||
-    status === 429 ||
     status >= 500 ||
     !status ||
     /network|timeout|timed out|failed to fetch|connection|temporarily unavailable|service unavailable/.test(message)
@@ -132,6 +151,37 @@ export function subscribeToAcademySync(listener, userId = null) {
   return () => listeners.delete(subscription);
 }
 
+export function requestAcademyOperationSync(
+  userId,
+  operationId,
+  timeoutMs = 15000,
+) {
+  if (!online() || typeof window === "undefined") {
+    return Promise.resolve({ status: "pending" });
+  }
+  return new Promise((resolve) => {
+    let timer;
+    const finish = (result) => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(result);
+    };
+    const unsubscribe = subscribeToAcademySync((state) => {
+      if (state.operationId !== operationId) return;
+      if (state.operationStatus === "synced") {
+        finish({ status: "synced" });
+      } else if (state.operationStatus === "failed") {
+        finish({ status: "failed", error: state.lastError });
+      }
+    }, userId);
+    timer = setTimeout(
+      () => finish({ status: "pending" }),
+      timeoutMs,
+    );
+    window.dispatchEvent(new Event("academy-retry-failed"));
+  });
+}
+
 export function startAcademySync(onRetry = null) {
   if (typeof window === "undefined") return () => undefined;
   if (started) return () => undefined;
@@ -162,12 +212,7 @@ export function startAcademySync(onRetry = null) {
 export async function enqueueAcademyOperation(userId, operation) {
   if (!userId) throw new Error("An authenticated student is required.");
   const operationId = operation.operationId || createOperationId();
-  const sequenceKey =
-    operation.sequenceKey ||
-    operation.payload?.assignmentSequenceKey ||
-    (operation.type === "assignment_submission"
-      ? `course:${operation.payload?.courseId || "unknown"}`
-      : operation.type);
+  const sequenceKey = getSequenceKey(operation);
   const record = {
     operationId,
     userId,
@@ -203,7 +248,7 @@ export async function retryFailedAcademyOperations(userId) {
     const operation = record.data;
     if (operation.status !== "failed") continue;
     if (
-      operation.permanent ||
+      (operation.permanent && operation.failureCategory !== "retry-limit") ||
       operation.failureCategory === "authorization" ||
       operation.failureCategory === "missing" ||
       operation.failureCategory === "invalid"
@@ -211,7 +256,10 @@ export async function retryFailedAcademyOperations(userId) {
       resolutionCount += 1;
       continue;
     }
-    if ((operation.attempts || 0) >= 5) {
+    if (
+      (operation.attempts || 0) >= 5 &&
+      operation.failureCategory !== "retry-limit"
+    ) {
       resolutionCount += 1;
       continue;
     }
@@ -271,11 +319,24 @@ export async function getPendingAcademyOperations(userId) {
 export async function syncAcademyOperations(
   userId,
   handlers = {},
-  { isSessionCurrent } = {},
+  { isSessionCurrent, onOperationSynced, onPermanentFailure } = {},
 ) {
   if (!userId || !online()) return;
   const inFlight = syncPromises.get(userId);
-  if (inFlight) return inFlight;
+  if (inFlight) {
+    syncReruns.set(userId, {
+      handlers,
+      options: { isSessionCurrent, onOperationSynced, onPermanentFailure },
+    });
+    await inFlight;
+    const rerun = syncReruns.get(userId);
+    if (!rerun) return;
+    syncReruns.delete(userId);
+    while (syncPromises.get(userId) === inFlight) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    return syncAcademyOperations(userId, rerun.handlers, rerun.options);
+  }
 
   const syncPromise = (async () => {
     const operations = await getPendingAcademyOperations(userId);
@@ -283,12 +344,14 @@ export async function syncAcademyOperations(
       OFFLINE_STORES.syncQueue,
       userId,
     );
+    const lessonSequenceHeads = new Map();
     const assignmentSequenceHeads = new Map();
     queuedRecords
       .map((record) => record.data)
       .filter(
         (operation) =>
-          operation.type === "assignment_submission" &&
+          (LESSON_SEQUENCE_TYPES.has(operation.type) ||
+            operation.type === "assignment_submission") &&
           operation.status !== "synced",
       )
       .sort(
@@ -297,14 +360,14 @@ export async function syncAcademyOperations(
           String(left.operationId).localeCompare(String(right.operationId)),
       )
       .forEach((operation) => {
-        const sequenceKey =
-          operation.sequenceKey ||
-          operation.payload?.assignmentSequenceKey ||
-          "assignment";
-        const sequence =
-          assignmentSequenceHeads.get(sequenceKey) || [];
+        const sequenceKey = getSequenceKey(operation);
+        const sequences =
+          operation.type === "assignment_submission"
+            ? assignmentSequenceHeads
+            : lessonSequenceHeads;
+        const sequence = sequences.get(sequenceKey) || [];
         sequence.push(operation.operationId);
-        assignmentSequenceHeads.set(sequenceKey, sequence);
+        sequences.set(sequenceKey, sequence);
       });
     const reportQueueState = async () => {
       const records = await getOfflineRecords(OFFLINE_STORES.syncQueue, userId);
@@ -318,9 +381,10 @@ export async function syncAcademyOperations(
       const recoverableFailed = remaining.filter(
         (operation) =>
           operation.status === "failed" &&
-          !operation.permanent &&
-          operation.failureCategory !== "retry-limit" &&
-          (operation.attempts || 0) < MAX_SYNC_ATTEMPTS,
+          ((operation.failureCategory === "retry-limit" &&
+            (operation.attempts || 0) >= MAX_SYNC_ATTEMPTS) ||
+            (!operation.permanent &&
+              (operation.attempts || 0) < MAX_SYNC_ATTEMPTS)),
       );
       const lastError = failed
         .map((operation) => operation.lastError)
@@ -363,7 +427,7 @@ export async function syncAcademyOperations(
         userId,
         retryAt === undefined ? null : retryAt - now,
         handlers,
-        { isSessionCurrent },
+        { isSessionCurrent, onOperationSynced, onPermanentFailure },
       );
       emit({
         online: online(),
@@ -377,7 +441,7 @@ export async function syncAcademyOperations(
         pending: pending.length,
         failed: failed.length,
         recoverableFailed: recoverableFailed.length,
-        lastError: resolution || lastError,
+        lastError: lastError || resolution,
       }, userId);
     };
     if (!operations.length) {
@@ -387,11 +451,16 @@ export async function syncAcademyOperations(
     emit({ online: true, status: "syncing", pending: operations.length }, userId);
     for (const operation of operations) {
       if (!online()) break;
+      const sequenceKey = getSequenceKey(operation);
+      if (
+        LESSON_SEQUENCE_TYPES.has(operation.type) &&
+        lessonSequenceHeads.get(sequenceKey)?.[0] !== operation.operationId
+      ) {
+        continue;
+      }
       if (
         operation.type === "assignment_submission" &&
-        assignmentSequenceHeads
-            .get(operation.sequenceKey || "assignment")?.[0] !==
-            operation.operationId
+        assignmentSequenceHeads.get(sequenceKey)?.[0] !== operation.operationId
       ) {
         continue;
       }
@@ -403,6 +472,33 @@ export async function syncAcademyOperations(
         ownerId,
       );
       if (!claimed) continue;
+      if (
+        (claimed.userId && claimed.userId !== userId) ||
+        (claimed.payload?.studentId && claimed.payload.studentId !== userId)
+      ) {
+        await putOfflineRecord(
+          OFFLINE_STORES.syncQueue,
+          userId,
+          operation.operationId,
+          {
+            ...claimed,
+            status: "failed",
+            permanent: true,
+            failureCategory: "authorization",
+            resolution: "This operation belongs to a different signed-in account.",
+            lastError: "The queued Academy operation owner does not match the current account.",
+            syncOwner: null,
+            syncLeaseUntil: null,
+          },
+        );
+        emit({
+          online: online(),
+          operationId: operation.operationId,
+          operationStatus: "failed",
+          lastError: "The queued Academy operation owner does not match the current account.",
+        }, userId);
+        continue;
+      }
       if (!online()) {
         await putOfflineRecord(
           OFFLINE_STORES.syncQueue,
@@ -471,7 +567,8 @@ export async function syncAcademyOperations(
             break;
           }
         }
-        await handler(claimed.payload, claimed);
+        const operationResult = await handler(claimed.payload, claimed);
+        await onOperationSynced?.(claimed, userId, operationResult);
         await putOfflineRecord(OFFLINE_STORES.syncQueue, userId, operation.operationId, {
           ...claimed,
           status: "synced",
@@ -482,13 +579,16 @@ export async function syncAcademyOperations(
           syncOwner: null,
           syncLeaseUntil: null,
         });
+        if (LESSON_SEQUENCE_TYPES.has(operation.type)) {
+          const sequence = lessonSequenceHeads.get(sequenceKey) || [];
+          sequence.shift();
+          if (sequence.length) lessonSequenceHeads.set(sequenceKey, sequence);
+          else lessonSequenceHeads.delete(sequenceKey);
+        }
         if (
           operation.type === "assignment_submission" &&
-          assignmentSequenceHeads
-            .get(operation.sequenceKey || "assignment")?.[0] ===
-            operation.operationId
+          assignmentSequenceHeads.get(sequenceKey)?.[0] === operation.operationId
         ) {
-          const sequenceKey = operation.sequenceKey || "assignment";
           const sequence = assignmentSequenceHeads.get(sequenceKey) || [];
           sequence.shift();
           if (sequence.length) {
@@ -496,6 +596,25 @@ export async function syncAcademyOperations(
           } else {
             assignmentSequenceHeads.delete(sequenceKey);
           }
+        }
+        emit({
+          online: online(),
+          operationId: operation.operationId,
+          operationStatus: "synced",
+        }, userId);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("academy-operation-synced", {
+              detail: {
+                userId,
+                operationId: operation.operationId,
+                type: operation.type,
+                lessonId: claimed.payload?.lessonId,
+                sessionId: claimed.payload?.sessionId,
+                exerciseId: claimed.payload?.exerciseId,
+              },
+            }),
+          );
         }
       } catch (error) {
         const attempts = (claimed.attempts || 0) + 1;
@@ -509,6 +628,16 @@ export async function syncAcademyOperations(
         const resolution = retryLimitReached
           ? "Automatic retries stopped after repeated failures. Review the saved operation before retrying."
           : classification.resolution;
+        let lastError = error?.message || "Sync failed.";
+        if (permanent) {
+          try {
+            await onPermanentFailure?.(claimed, error, userId);
+          } catch (rollbackError) {
+            lastError = `${lastError} Local progress rollback failed: ${
+              rollbackError?.message || "unknown local storage error"
+            }`;
+          }
+        }
         await putOfflineRecord(OFFLINE_STORES.syncQueue, userId, operation.operationId, {
           ...claimed,
           attempts,
@@ -516,13 +645,33 @@ export async function syncAcademyOperations(
           permanent,
           failureCategory,
           resolution,
-          lastError: error?.message || "Sync failed.",
+          lastError,
           nextRetryAt: permanent
             ? null
             : new Date(Date.now() + Math.min(300000, 1000 * 2 ** attempts)).toISOString(),
           syncOwner: null,
           syncLeaseUntil: null,
         });
+        emit({
+          online: online(),
+          operationId: operation.operationId,
+          operationStatus: permanent ? "failed" : "retrying",
+          lastError,
+        }, userId);
+        if (permanent && typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("academy-operation-failed", {
+              detail: {
+                userId,
+                operationId: operation.operationId,
+                type: operation.type,
+                lessonId: claimed.payload?.lessonId,
+                sessionId: claimed.payload?.sessionId,
+                exerciseId: claimed.payload?.exerciseId,
+              },
+            }),
+          );
+        }
       }
     }
     await reportQueueState();

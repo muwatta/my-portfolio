@@ -5,11 +5,21 @@ import {
   getAcademyAssignments,
   getAcademyCourseMaterials,
   getAcademyExercises,
+  getAcademyLesson,
   getAcademyLessons,
   getAcademyStudentOverview,
+  isAcademyLessonUnlocked,
 } from "../../lib/academy";
-import { cacheAcademySnapshot } from "../../lib/academyOffline";
-import { OFFLINE_STORES } from "../../lib/offlineStore";
+import {
+  ACADEMY_LESSON_PACK_VERSION,
+  cacheAcademyLessonPack,
+  cacheAcademySnapshot,
+  getAcademyLessonPack,
+} from "../../lib/academyOffline";
+import {
+  getOfflineRecord,
+  OFFLINE_STORES,
+} from "../../lib/offlineStore";
 
 const formatBytes = (bytes) => {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -30,6 +40,7 @@ export default function DownloadedCourseManager({ course, week }) {
   const [notice, setNotice] = useState("");
   const [progress, setProgress] = useState(0);
   const [size, setSize] = useState("");
+  const [lessonResults, setLessonResults] = useState([]);
   const label = week ? `Download Week ${week.week_number}` : "Download for Offline Use";
   const approximateSize = week
     ? `${Math.max(1, Math.ceil((week.lessons?.length || 1) * 0.02))} MB estimated before download.`
@@ -39,8 +50,12 @@ export default function DownloadedCourseManager({ course, week }) {
     if (!course?.id || !user?.id) return;
     setStatus("downloading");
     setProgress(5);
+    setLessonResults([]);
     setNotice("Connecting to Academy and preparing your offline pack...");
     try {
+      if (!navigator.onLine) {
+        throw new Error("Connect to the internet before preparing an offline pack.");
+      }
       setProgress(20);
       const [lessonsOutcome, exercisesOutcome, assignmentsOutcome, overviewOutcome, materialsOutcome] =
         await Promise.allSettled([
@@ -68,9 +83,155 @@ export default function DownloadedCourseManager({ course, week }) {
         materialsOutcome.status === "fulfilled" ? materialsOutcome.value : { data: [] };
       const lessons = week
         ? (lessonsResult.data ?? []).filter(
-            (lesson) => lesson.academy_weeks?.week_number === week.week_number,
+            (lesson) =>
+              lesson.academy_weeks?.academy_courses?.id === course.id &&
+              lesson.academy_weeks?.week_number === week.week_number,
           )
-        : lessonsResult.data ?? [];
+        : (lessonsResult.data ?? []).filter(
+            (lesson) => lesson.academy_weeks?.academy_courses?.id === course.id,
+          );
+      if (!lessons.length) {
+        throw new Error("No published lessons were found for this download.");
+      }
+      const id = week
+        ? `week:${course.id}:${week.week_number}`
+        : `course:${course.id}`;
+      const metadataId = `download:${id}`;
+      const previousMetadata = await getOfflineRecord(
+        OFFLINE_STORES.metadata,
+        user.id,
+        metadataId,
+      );
+      const retryIds =
+        previousMetadata?.status === "partial"
+          ? new Set(previousMetadata.failedLessonIds ?? [])
+          : null;
+      const lessonsToDownload = retryIds
+        ? lessons.filter((lesson) => retryIds.has(lesson.id))
+        : lessons;
+      const completedLessonIds = new Set(
+        retryIds ? previousMetadata.completedLessonIds ?? [] : [],
+      );
+      const unlockedByLesson = new Map();
+      if (retryIds) {
+        await Promise.all(
+          [...completedLessonIds].map(async (lessonId) => {
+            const pack = await getAcademyLessonPack(user.id, lessonId);
+            if (pack) {
+              unlockedByLesson.set(
+                lessonId,
+                pack.unlockedAtDownload === true,
+              );
+            }
+          }),
+        );
+      }
+      const results = retryIds
+        ? lessons
+            .filter((lesson) => completedLessonIds.has(lesson.id))
+            .map((lesson) => ({
+              lessonId: lesson.id,
+              title: lesson.title,
+              status: "success",
+            }))
+        : [];
+      setLessonResults(results);
+      const downloadedAt = new Date().toISOString();
+      const sizeBytes = bytesFor({ course, week: week ?? null, lessons });
+      setSize(`${formatBytes(sizeBytes)} of learning content`);
+
+      for (let index = 0; index < lessonsToDownload.length; index += 1) {
+        const lesson = lessonsToDownload[index];
+        try {
+          const [detailResult, unlockResult] = await Promise.all([
+            getAcademyLesson(lesson.id, user.id),
+            isAcademyLessonUnlocked(lesson.id, user.id),
+          ]);
+          if (detailResult.error || !detailResult.data) {
+            throw detailResult.error ?? new Error("Lesson details could not be loaded.");
+          }
+          if (unlockResult.error || unlockResult.data === null) {
+            throw unlockResult.error ?? new Error("Lesson access could not be verified.");
+          }
+          await cacheAcademyLessonPack(user.id, lesson.id, {
+            ...detailResult.data,
+            packVersion: ACADEMY_LESSON_PACK_VERSION,
+            downloadedAt,
+            unlockedAtDownload: unlockResult.data === true,
+          });
+          unlockedByLesson.set(lesson.id, unlockResult.data === true);
+          completedLessonIds.add(lesson.id);
+          results.push({ lessonId: lesson.id, title: lesson.title, status: "success" });
+        } catch (error) {
+          results.push({
+            lessonId: lesson.id,
+            title: lesson.title,
+            status: "failed",
+            error: error?.message || "Lesson pack could not be saved.",
+          });
+        }
+        setLessonResults((current) => [...current, results[results.length - 1]]);
+        setProgress(
+          45 +
+            Math.round(((index + 1) / lessonsToDownload.length) * 35),
+        );
+        await cacheAcademySnapshot(user.id, OFFLINE_STORES.metadata, metadataId, {
+          status: results.some((result) => result.status === "failed")
+            ? "partial"
+            : "downloading",
+          scope: week ? "week" : "course",
+          sizeBytes,
+          completedLessonIds: [...completedLessonIds],
+          unlockedLessonIds: [...unlockedByLesson]
+            .filter(([, unlocked]) => unlocked)
+            .map(([lessonId]) => lessonId),
+          lockedLessonIds: [...unlockedByLesson]
+            .filter(([, unlocked]) => !unlocked)
+            .map(([lessonId]) => lessonId),
+          failedLessonIds: [
+            ...(retryIds
+              ? previousMetadata.failedLessonIds.filter(
+                  (failedId) => !completedLessonIds.has(failedId),
+                )
+              : []),
+            ...results
+              .filter((result) => result.status === "failed")
+              .map((result) => result.lessonId),
+          ],
+        });
+      }
+
+      const failedLessonIds = [
+        ...(retryIds
+          ? previousMetadata.failedLessonIds.filter(
+              (failedId) => !completedLessonIds.has(failedId),
+            )
+          : []),
+        ...results
+          .filter((result) => result.status === "failed")
+          .map((result) => result.lessonId),
+      ];
+      if (failedLessonIds.length) {
+        await cacheAcademySnapshot(user.id, OFFLINE_STORES.metadata, metadataId, {
+          status: "partial",
+          scope: week ? "week" : "course",
+          sizeBytes,
+          completedLessonIds: [...completedLessonIds],
+          unlockedLessonIds: [...unlockedByLesson]
+            .filter(([, unlocked]) => unlocked)
+            .map(([lessonId]) => lessonId),
+          lockedLessonIds: [...unlockedByLesson]
+            .filter(([, unlocked]) => !unlocked)
+            .map(([lessonId]) => lessonId),
+          failedLessonIds: [...new Set(failedLessonIds)],
+        });
+        setProgress(100);
+        setStatus("partial");
+        setNotice(
+          `${failedLessonIds.length} lesson pack${failedLessonIds.length === 1 ? "" : "s"} failed. Successful lessons are saved; retry to download only the failed lessons.`,
+        );
+        return;
+      }
       const assignmentDetails = await Promise.allSettled(
         (assignmentsResult.data ?? []).map((assignment) =>
           getAcademyAssignment(assignment.id, user.id),
@@ -87,56 +248,71 @@ export default function DownloadedCourseManager({ course, week }) {
       const payload = {
         course,
         week: week ?? null,
-        lessons,
+        lessons: lessons.map((lesson) => ({
+          ...lesson,
+          status: lesson.status === "completed"
+            ? "completed"
+            : lesson.status === "in-progress"
+              ? "in-progress"
+              : unlockedByLesson.get(lesson.id)
+                ? "available"
+                : "locked",
+        })),
         exercises: exercisesResult.data ?? [],
         assignments,
         materials: materialsResult.data ?? [],
-        downloadedAt: new Date().toISOString(),
+        downloadedAt,
       };
-       const id = week ? `week:${course.id}:${week.week_number}` : `course:${course.id}`;
-       const sizeBytes = bytesFor(payload);
-       setSize(`${formatBytes(sizeBytes)} of learning content`);
-       await cacheAcademySnapshot(
-         userIdForDownload,
-         OFFLINE_STORES.metadata,
-         `download:${id}`,
-         { status: "preparing", sizeBytes, scope: week ? "week" : "course" },
-       );
-       setProgress(75);
-       await Promise.all([
-         cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.courses, id, payload),
-         cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.courses, "list:courses", [course]),
-        cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.progress, "overview", overviewResult.data ?? null),
-        cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.lessons, "list:lessons", lessonsResult.data ?? []),
-        cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.exercises, "list:exercises", exercisesResult.data ?? []),
+      setSize(`${formatBytes(bytesFor(payload))} of learning content`);
+      setProgress(85);
+      await Promise.all([
+        cacheAcademySnapshot(user.id, OFFLINE_STORES.courses, id, payload),
+        cacheAcademySnapshot(user.id, OFFLINE_STORES.courses, "list:courses", [course]),
+        cacheAcademySnapshot(user.id, OFFLINE_STORES.progress, "overview", overviewResult.data ?? null),
         cacheAcademySnapshot(
-          userIdForDownload,
-          OFFLINE_STORES.assignments,
-          `course:${course.id}`,
-          assignments,
+          user.id,
+          OFFLINE_STORES.lessons,
+          "list:lessons",
+          lessonsResult.data?.map((lesson) => ({
+            ...lesson,
+            status: lesson.status === "completed"
+              ? "completed"
+              : lesson.status === "in-progress"
+                ? "in-progress"
+                : unlockedByLesson.get(lesson.id)
+                  ? "available"
+                  : "locked",
+          })) ?? [],
         ),
-        cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.materials, "list:materials", materialsResult.data ?? []),
-        ...payload.lessons.map((lesson) =>
-          cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.lessons, lesson.id, lesson),
-        ),
+        cacheAcademySnapshot(user.id, OFFLINE_STORES.exercises, "list:exercises", exercisesResult.data ?? []),
+        cacheAcademySnapshot(user.id, OFFLINE_STORES.assignments, `course:${course.id}`, assignments),
+        cacheAcademySnapshot(user.id, OFFLINE_STORES.materials, "list:materials", materialsResult.data ?? []),
         ...payload.exercises.map((exercise) =>
-          cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.exercises, exercise.id, exercise),
+          cacheAcademySnapshot(user.id, OFFLINE_STORES.exercises, exercise.id, exercise),
         ),
         ...payload.assignments.map((assignment) =>
           cacheAcademySnapshot(
-            userIdForDownload,
+            user.id,
             OFFLINE_STORES.assignments,
             `course:${course.id}:${assignment.id}`,
             assignment,
           ),
         ),
-        cacheAcademySnapshot(userIdForDownload, OFFLINE_STORES.metadata, `download:${id}`, {
-           sizeBytes: bytesFor(payload),
-           downloadedAt: payload.downloadedAt,
-           scope: week ? "week" : "course",
-           status: "ready",
-        }),
       ]);
+      await cacheAcademySnapshot(user.id, OFFLINE_STORES.metadata, metadataId, {
+        sizeBytes: bytesFor(payload),
+        downloadedAt,
+        scope: week ? "week" : "course",
+        status: "ready",
+        completedLessonIds: [...completedLessonIds],
+        unlockedLessonIds: [...unlockedByLesson]
+          .filter(([, unlocked]) => unlocked)
+          .map(([lessonId]) => lessonId),
+        lockedLessonIds: [...unlockedByLesson]
+          .filter(([, unlocked]) => !unlocked)
+          .map(([lessonId]) => lessonId),
+        failedLessonIds: [],
+      });
       setProgress(100);
       setStatus("ready");
       setNotice("Download complete. This content is now available offline on this device.");
@@ -164,6 +340,8 @@ export default function DownloadedCourseManager({ course, week }) {
       >
         {status === "downloading"
           ? `Preparing download... ${progress}%`
+          : status === "partial"
+            ? "Retry failed lessons"
           : status === "error"
             ? "Try download again"
             : status === "ready"
@@ -203,6 +381,23 @@ export default function DownloadedCourseManager({ course, week }) {
         >
           {notice}
         </p>
+      )}
+      {lessonResults.length > 0 && (
+        <ul className="space-y-1 text-xs" aria-label="Lesson pack download results">
+          {lessonResults.map((result) => (
+            <li
+              key={result.lessonId}
+              className={
+                result.status === "success"
+                  ? "text-emerald-700 dark:text-emerald-300"
+                  : "text-red-700 dark:text-red-300"
+              }
+            >
+              {result.title}:{" "}
+              {result.status === "success" ? "saved" : result.error}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
