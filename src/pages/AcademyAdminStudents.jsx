@@ -495,16 +495,16 @@ export default function AcademyAdminStudents() {
             Search student details or narrow the list by location, school, or course.
           </p>
         </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input
-              className="field"
+              className="field min-w-0 w-full"
               aria-label="Search students"
               placeholder="Search by name, email, registration number, or school..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
             <select
-              className="field"
+              className="field min-w-0 w-full"
               aria-label="Filter by state"
               value={stateFilter}
               onChange={(event) => setStateFilter(event.target.value)}
@@ -515,7 +515,7 @@ export default function AcademyAdminStudents() {
               ))}
             </select>
             <select
-              className="field"
+              className="field min-w-0 w-full"
               aria-label="Filter by school"
               value={schoolFilter}
               onChange={(event) => setSchoolFilter(event.target.value)}
@@ -528,7 +528,7 @@ export default function AcademyAdminStudents() {
               ))}
             </select>
             <select
-              className="field"
+              className="field min-w-0 w-full"
               aria-label="Filter by current course"
               value={courseFilter}
               onChange={(event) => setCourseFilter(event.target.value)}
@@ -564,9 +564,9 @@ export default function AcademyAdminStudents() {
                 key={student.id}
                 className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-semibold">
+                <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="break-words font-semibold">
                       {student.display_name || "Unnamed student"}
                     </h2>
                     {student.awaitingClassAssignment && (
@@ -582,26 +582,28 @@ export default function AcademyAdminStudents() {
                     <p className="mt-1 break-all text-xs text-slate-500">
                       {student.email || "No email on file"}
                     </p>
-                    <p className="mt-1 text-sm font-medium text-cyan-700 dark:text-cyan-300">
+                    <p className="mt-1 break-all text-sm font-medium text-cyan-700 dark:text-cyan-300">
                       {student.academy_registration_codes?.registration_number || "Registration not assigned"}
                     </p>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-1 break-words text-sm text-slate-500">
                       {student.academy_schools?.name || "Other"} ·{" "}
                       {student.state || "Not set"}
                     </p>
                   </div>
-                  <Link
-                    className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold text-blue-600"
-                    to={`/academy/admin/students/${student.id}`}
-                  >
-                    Profile
-                  </Link>
-                  <Link
-                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-cyan-700 dark:text-cyan-300"
-                    to={`/academy/admin/registrations?student=${student.id}`}
-                  >
-                    Assign registration
-                  </Link>
+                  <div className="flex shrink-0 flex-col items-end">
+                    <Link
+                      className="inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-blue-600"
+                      to={`/academy/admin/students/${student.id}`}
+                    >
+                      Profile
+                    </Link>
+                    <Link
+                      className="inline-flex min-h-10 max-w-32 items-center rounded-lg px-2 text-right text-xs font-semibold text-cyan-700 dark:text-cyan-300 sm:text-sm"
+                      to={`/academy/admin/registrations?student=${student.id}`}
+                    >
+                      Assign registration
+                    </Link>
+                  </div>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <label className="label text-xs">

@@ -102,6 +102,28 @@ describe("AcademyAdminStudents", () => {
     expect(screen.getAllByText("Example School").length).toBeGreaterThan(0);
   });
 
+  it("keeps student actions in a narrow-screen-safe column", async () => {
+    getAcademyTeacherStudents.mockResolvedValue({
+      data: { students: [student()], levels: [] },
+      error: null,
+      configured: true,
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <AcademyAdminStudents />
+      </MemoryRouter>,
+    );
+
+    const profileLink = await screen.findByRole("link", { name: "Profile" });
+    const actions = profileLink.parentElement;
+    const studentName = container.querySelector("article h2");
+
+    expect(actions.className).toContain("flex-col");
+    expect(actions.className).toContain("shrink-0");
+    expect(studentName.className).toContain("break-words");
+  });
+
   it("deduplicates the school filter when several students share a school", async () => {
     getAcademyTeacherStudents.mockResolvedValue({
       data: {

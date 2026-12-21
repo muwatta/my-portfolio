@@ -18,6 +18,9 @@ export default function AcademyDirectMessages() {
   const [contacts, setContacts] = useState([]);
   const [selectedId, setSelectedId] = useState(searchParams.get("with") || "");
   const [messages, setMessages] = useState([]);
+  const [mobileContactsOpen, setMobileContactsOpen] = useState(
+    () => !searchParams.get("with"),
+  );
   const [draft, setDraft] = useState("");
   const [state, setState] = useState("loading");
   const [threadState, setThreadState] = useState("idle");
@@ -183,6 +186,7 @@ export default function AcademyDirectMessages() {
 
   function selectContact(contactId) {
     setSelectedId(contactId);
+    setMobileContactsOpen(false);
     setSearchParams({ with: contactId });
   }
 
@@ -244,8 +248,10 @@ export default function AcademyDirectMessages() {
         </p>
       )}
 
-      <div className="grid min-h-[28rem] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+      <div className="grid min-h-[28rem] min-w-0 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside
+          className={`${mobileContactsOpen ? "block" : "hidden"} min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 lg:block`}
+        >
           <h2 className="px-2 py-2 text-sm font-bold">Conversations</h2>
           {state === "loading" ? (
             <p className="p-2 text-sm text-slate-500">Loading contacts...</p>
@@ -289,20 +295,32 @@ export default function AcademyDirectMessages() {
           )}
         </aside>
 
-        <section className="flex min-h-[28rem] flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <section
+          className={`${mobileContactsOpen ? "hidden" : "flex"} min-h-[28rem] min-w-0 flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex`}
+        >
           {selectedContact ? (
             <>
-              <header className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                <h2 className="font-bold">
-                  {selectedContact.display_name || selectedContact.email || "Academy member"}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {selectedContact.is_superadmin
-                    ? "Superadmin"
-                    : selectedContact.school_name || "School administrator"}
-                </p>
+              <header className="flex min-w-0 items-center gap-3 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
+                <button
+                  type="button"
+                  aria-label="Back to conversations"
+                  className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-cyan-700 hover:bg-cyan-50 lg:hidden dark:text-cyan-300 dark:hover:bg-slate-800"
+                  onClick={() => setMobileContactsOpen(true)}
+                >
+                  Back
+                </button>
+                <div className="min-w-0">
+                  <h2 className="break-words font-bold">
+                    {selectedContact.display_name || selectedContact.email || "Academy member"}
+                  </h2>
+                  <p className="break-words text-xs text-slate-500 dark:text-slate-400">
+                    {selectedContact.is_superadmin
+                      ? "Superadmin"
+                      : selectedContact.school_name || "School administrator"}
+                  </p>
+                </div>
               </header>
-              <div className="min-h-40 flex-1 space-y-3 overflow-y-auto p-4">
+              <div className="min-h-40 min-w-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
                 {threadState === "loading" ? (
                   <p className="text-sm text-slate-500">Loading messages...</p>
                 ) : threadState === "error" ? null : messages.length === 0 ? (
@@ -313,11 +331,11 @@ export default function AcademyDirectMessages() {
                   messages.map((message) => (
                     <article
                       key={message.id}
-                      className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${message.sender_id === user.id ? "ml-auto bg-cyan-600 text-white" : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100"}`}
+                      className={`max-w-[85%] break-words rounded-2xl px-3 py-2 text-sm ${message.sender_id === user.id ? "ml-auto bg-cyan-600 text-white" : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100"}`}
                     >
-                      <p className="whitespace-pre-wrap break-words">{message.body}</p>
+                      <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>
                       <time
-                        className={`mt-1 block text-[11px] ${message.sender_id === user.id ? "text-cyan-100" : "text-slate-500 dark:text-slate-400"}`}
+                        className={`mt-1 block break-words text-[11px] ${message.sender_id === user.id ? "text-cyan-100" : "text-slate-500 dark:text-slate-400"}`}
                         dateTime={message.created_at}
                       >
                         {new Date(message.created_at).toLocaleString()}
@@ -328,10 +346,10 @@ export default function AcademyDirectMessages() {
                 <div ref={endRef} />
               </div>
               <form
-                className="flex items-end gap-2 border-t border-slate-200 p-3 dark:border-slate-800"
+                className="flex min-w-0 items-end gap-2 border-t border-slate-200 p-3 dark:border-slate-800"
                 onSubmit={send}
               >
-                <label className="flex-1">
+                <label className="min-w-0 flex-1">
                   <span className="sr-only">Message</span>
                   <textarea
                     className="field min-h-11 resize-y"

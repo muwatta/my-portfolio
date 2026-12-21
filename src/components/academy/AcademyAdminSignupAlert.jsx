@@ -43,7 +43,7 @@ export default function AcademyAdminSignupAlert() {
   return (
     <aside
       role="status"
-      className="fixed right-4 top-20 z-50 w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-cyan-300 bg-white p-4 shadow-xl dark:border-cyan-800 dark:bg-slate-900"
+      className="mx-auto my-3 w-[calc(100%-2rem)] max-w-7xl rounded-xl border border-cyan-300 bg-white p-4 shadow-sm dark:border-cyan-800 dark:bg-slate-900"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
