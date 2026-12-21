@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
+import { useAcademyChildSafety } from "../hooks/useAcademyChildSafety";
+import AcademySocialSafetyNotice from "../components/academy/AcademySocialSafetyNotice";
 import {
   getAcademyDirectMessageContacts,
   getAcademyDirectMessages,
@@ -14,6 +16,9 @@ const MAX_BODY = 2000;
 
 export default function AcademyDirectMessages() {
   const { user, isAdmin, isSchoolAdmin, isStudent } = useAcademyAuth();
+  const safety = useAcademyChildSafety();
+  const canUseDirectMessages =
+    safety.status?.can_use_direct_messages === true;
   const [searchParams, setSearchParams] = useSearchParams();
   const [contacts, setContacts] = useState([]);
   const [selectedId, setSelectedId] = useState(searchParams.get("with") || "");
@@ -44,6 +49,14 @@ export default function AcademyDirectMessages() {
 
   useEffect(() => {
     let cancelled = false;
+    if (safety.loading) return undefined;
+    if (!canUseDirectMessages) {
+      setContacts([]);
+      setState("ready");
+      setSelectedId("");
+      setError("");
+      return undefined;
+    }
     setState("loading");
     setError("");
     getAcademyDirectMessageContacts().then((result) => {
@@ -69,9 +82,14 @@ export default function AcademyDirectMessages() {
     return () => {
       cancelled = true;
     };
-  }, [user?.id, searchParams]);
+  }, [canUseDirectMessages, safety.loading, user?.id, searchParams]);
 
   useEffect(() => {
+    if (!canUseDirectMessages) {
+      setMessages([]);
+      setThreadState("idle");
+      return undefined;
+    }
     if (!user?.id || !selectedId) {
       setMessages([]);
       setThreadState("idle");
@@ -120,10 +138,10 @@ export default function AcademyDirectMessages() {
     return () => {
       cancelled = true;
     };
-  }, [user?.id, selectedId]);
+  }, [canUseDirectMessages, user?.id, selectedId]);
 
   useEffect(() => {
-    if (!supabase || !user?.id) return undefined;
+    if (!supabase || !user?.id || !canUseDirectMessages) return undefined;
     const channel = supabase
       .channel(`academy-direct-messages:${user.id}`)
       .on(
@@ -175,7 +193,7 @@ export default function AcademyDirectMessages() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [loadContacts, selectedId, user?.id]);
+  }, [canUseDirectMessages, loadContacts, selectedId, user?.id]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "nearest" });
@@ -188,6 +206,7 @@ export default function AcademyDirectMessages() {
 
   async function send(event) {
     event.preventDefault();
+    if (!canUseDirectMessages) return;
     const body = draft.trim();
     if (!body || !selectedContact || sending) return;
     if (body.length > MAX_BODY) {
@@ -235,7 +254,12 @@ export default function AcademyDirectMessages() {
         </p>
       </header>
 
-      {error && (
+      <AcademySocialSafetyNotice
+        feature="direct_messages"
+        safety={safety}
+      />
+
+      {error && canUseDirectMessages && (
         <p
           role="alert"
           className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
@@ -244,7 +268,8 @@ export default function AcademyDirectMessages() {
         </p>
       )}
 
-      <div className="grid min-h-[28rem] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      {canUseDirectMessages && (
+        <div className="grid min-h-[28rem] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="px-2 py-2 text-sm font-bold">Conversations</h2>
           {state === "loading" ? (
@@ -365,7 +390,8 @@ export default function AcademyDirectMessages() {
             </p>
           )}
         </section>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
