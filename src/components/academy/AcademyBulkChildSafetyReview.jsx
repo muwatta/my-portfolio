@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   bulkReviewAcademyChildSocialSettings,
-  getAcademySchoolChildSafetyUnreviewedCount,
+  getAcademySchoolChildSafetySummary,
 } from "../../lib/academyChildSafety";
 import { friendlyError } from "../../lib/utils";
 
@@ -20,51 +20,72 @@ export default function AcademyBulkChildSafetyReview({
   const [courseId, setCourseId] = useState("all");
   const [selectedIds, setSelectedIds] = useState([]);
   const [ageStatus, setAgeStatus] = useState("");
+  const [includeReviewedForRollback, setIncludeReviewedForRollback] =
+    useState(false);
   const [confirming, setConfirming] = useState(false);
   const [unreviewedCount, setUnreviewedCount] = useState(null);
-  const [loadingCount, setLoadingCount] = useState(true);
+  const [reviewStatusById, setReviewStatusById] = useState({});
+  const [loadingReviewStatuses, setLoadingReviewStatuses] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const refreshUnreviewedCount = useCallback(async () => {
+  const refreshReviewSummary = useCallback(async () => {
     if (!schoolId) {
       setUnreviewedCount(null);
-      setLoadingCount(false);
+      setReviewStatusById({});
+      setLoadingReviewStatuses(false);
       return;
     }
-    setLoadingCount(true);
+    setLoadingReviewStatuses(true);
     try {
-      const result =
-        await getAcademySchoolChildSafetyUnreviewedCount(schoolId);
+      const result = await getAcademySchoolChildSafetySummary(schoolId);
       if (result.error) {
         setError(
           friendlyError(
             result.error,
-            "The number of students awaiting review could not be loaded.",
+            "Student review statuses could not be loaded.",
           ),
         );
         setUnreviewedCount(null);
+        setReviewStatusById({});
       } else {
+        const statusRows = result.data?.students;
+        const nextCount = Number(result.data?.unreviewed_count);
+        if (
+          !Array.isArray(statusRows) ||
+          !Number.isInteger(nextCount)
+        ) {
+          throw new Error("Student review statuses were not returned.");
+        }
         setError("");
-        setUnreviewedCount(Number(result.data));
+        setUnreviewedCount(nextCount);
+        setReviewStatusById(
+          Object.fromEntries(
+            statusRows.map(({ student_id, age_status }) => [
+              student_id,
+              age_status,
+            ]),
+          ),
+        );
       }
     } catch (countError) {
       setError(
         friendlyError(
           countError,
-          "The number of students awaiting review could not be loaded.",
+          "Student review statuses could not be loaded.",
         ),
       );
       setUnreviewedCount(null);
+      setReviewStatusById({});
     } finally {
-      setLoadingCount(false);
+      setLoadingReviewStatuses(false);
     }
   }, [schoolId]);
 
   useEffect(() => {
-    refreshUnreviewedCount();
-  }, [refreshUnreviewedCount]);
+    refreshReviewSummary();
+  }, [refreshReviewSummary]);
 
   const filteredStudents = useMemo(
     () =>
@@ -80,13 +101,19 @@ export default function AcademyBulkChildSafetyReview({
     return students.filter((student) => selected.has(student.id));
   }, [selectedIds, students]);
   const filteredIds = filteredStudents.map((student) => student.id);
+  const filteredUnreviewedIds = filteredIds.filter(
+    (studentId) => reviewStatusById[studentId] === "unreviewed",
+  );
   const allFilteredSelected =
-    filteredIds.length > 0 &&
-    filteredIds.every((studentId) => selectedIds.includes(studentId));
+    filteredUnreviewedIds.length > 0 &&
+    filteredUnreviewedIds.every((studentId) =>
+      selectedIds.includes(studentId),
+    );
 
   function changeCourse(event) {
     setCourseId(event.target.value);
     setSelectedIds([]);
+    setIncludeReviewedForRollback(false);
     setConfirming(false);
     setMessage("");
     setError("");
@@ -103,9 +130,39 @@ export default function AcademyBulkChildSafetyReview({
   }
 
   function toggleFilteredStudents() {
-    setSelectedIds(allFilteredSelected ? [] : filteredIds);
+    const filteredUnreviewed = new Set(filteredUnreviewedIds);
+    setSelectedIds((current) =>
+      allFilteredSelected
+        ? current.filter((studentId) => !filteredUnreviewed.has(studentId))
+        : [...new Set([...current, ...filteredUnreviewedIds])],
+    );
     setMessage("");
     setError("");
+  }
+
+  function changeAgeStatus(event) {
+    const nextAgeStatus = event.target.value;
+    setAgeStatus(nextAgeStatus);
+    if (nextAgeStatus !== "unreviewed") {
+      setIncludeReviewedForRollback(false);
+      setSelectedIds((current) =>
+        current.filter(
+          (studentId) => reviewStatusById[studentId] === "unreviewed",
+        ),
+      );
+    }
+  }
+
+  function toggleReviewedRollback(event) {
+    const enabled = event.target.checked;
+    setIncludeReviewedForRollback(enabled);
+    if (!enabled) {
+      setSelectedIds((current) =>
+        current.filter(
+          (studentId) => reviewStatusById[studentId] === "unreviewed",
+        ),
+      );
+    }
   }
 
   function beginConfirmation() {
@@ -145,7 +202,7 @@ export default function AcademyBulkChildSafetyReview({
       setSelectedIds([]);
       setAgeStatus("");
       setConfirming(false);
-      await refreshUnreviewedCount();
+      await refreshReviewSummary();
       await onApplied?.();
     } catch (reviewError) {
       setError(
@@ -175,10 +232,10 @@ export default function AcademyBulkChildSafetyReview({
           consent or grants new under-13 permissions.
         </p>
         <p role="status" className="mt-2 text-sm font-semibold">
-          {loadingCount
+          {loadingReviewStatuses
             ? "Checking students awaiting review..."
             : unreviewedCount === null
-              ? "The number of students awaiting review is unavailable."
+              ? "Student review statuses are unavailable."
               : `${unreviewedCount} student(s) remain unreviewed.`}
         </p>
       </div>
@@ -273,33 +330,66 @@ export default function AcademyBulkChildSafetyReview({
               type="checkbox"
               checked={allFilteredSelected}
               onChange={toggleFilteredStudents}
-              disabled={!filteredIds.length}
+              disabled={
+                loadingReviewStatuses || !filteredUnreviewedIds.length
+              }
             />
-            Select all {filteredStudents.length} student(s) in this filter
+            Select all {filteredUnreviewedIds.length} unreviewed student(s) in
+            this filter
           </label>
 
           <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
             {filteredStudents.length ? (
-              filteredStudents.map((student) => (
-                <label
-                  key={student.id}
-                  className="flex min-w-0 items-start gap-3 rounded-lg p-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(student.id)}
-                    onChange={() => toggleStudent(student.id)}
-                  />
-                  <span className="min-w-0 break-words">
-                    {student.display_name || "Unnamed student"}
-                    {student.course_title ? (
-                      <span className="block text-xs text-slate-500">
-                        {student.course_title}
-                      </span>
-                    ) : null}
-                  </span>
-                </label>
-              ))
+              filteredStudents.map((student) => {
+                const status = reviewStatusById[student.id];
+                const isReviewed =
+                  status !== undefined && status !== "unreviewed";
+                const canRollbackReviewed =
+                  ageStatus === "unreviewed" &&
+                  includeReviewedForRollback &&
+                  isReviewed;
+                const disabled =
+                  loadingReviewStatuses ||
+                  status === undefined ||
+                  (isReviewed && !canRollbackReviewed);
+                return (
+                  <label
+                    key={student.id}
+                    className="flex min-w-0 items-start gap-3 rounded-lg p-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(student.id)}
+                      onChange={() => toggleStudent(student.id)}
+                      disabled={disabled}
+                    />
+                    <span className="min-w-0 break-words">
+                      {student.display_name || "Unnamed student"}
+                      {student.course_title ? (
+                        <span className="block text-xs text-slate-500">
+                          {student.course_title}
+                        </span>
+                      ) : null}
+                      {loadingReviewStatuses ? (
+                        <span className="block text-xs text-slate-500">
+                          Checking review status
+                        </span>
+                      ) : isReviewed ? (
+                        <span className="block text-xs text-slate-500">
+                          Reviewed individually
+                          {canRollbackReviewed
+                            ? " — selecting will return this student to unreviewed"
+                            : ""}
+                        </span>
+                      ) : status === undefined ? (
+                        <span className="block text-xs text-amber-700">
+                          Review status unavailable
+                        </span>
+                      ) : null}
+                    </span>
+                  </label>
+                );
+              })
             ) : (
               <p className="text-sm text-slate-500">
                 No students match this course filter.
@@ -312,7 +402,7 @@ export default function AcademyBulkChildSafetyReview({
             <select
               className="field mt-1"
               value={ageStatus}
-              onChange={(event) => setAgeStatus(event.target.value)}
+              onChange={changeAgeStatus}
               required
             >
               <option value="">Choose age group</option>
@@ -323,6 +413,21 @@ export default function AcademyBulkChildSafetyReview({
               ))}
             </select>
           </label>
+          {ageStatus === "unreviewed" && (
+            <label className="flex items-start gap-3 text-sm leading-6">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={includeReviewedForRollback}
+                onChange={toggleReviewedRollback}
+              />
+              <span>
+                Allow selecting reviewed students to reset them to unreviewed.
+                Their previous consent and feature settings will be cleared and
+                saved in the audit record.
+              </span>
+            </label>
+          )}
           {ageStatus === "under_13" && (
             <p className="rounded-lg border border-amber-300 bg-amber-100 p-3 text-sm leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100">
               This review will not record guardian consent or grant new
@@ -358,10 +463,10 @@ export default function AcademyBulkChildSafetyReview({
             <button
               type="button"
               className="button-secondary mt-2"
-              onClick={refreshUnreviewedCount}
-              disabled={loadingCount}
+              onClick={refreshReviewSummary}
+              disabled={loadingReviewStatuses}
             >
-              Retry unreviewed count
+              Retry review status
             </button>
           )}
         </div>

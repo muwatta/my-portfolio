@@ -50,13 +50,13 @@ export async function updateAcademyChildSocialSettings(studentId, settings) {
   return { data, error };
 }
 
-export async function getAcademySchoolChildSafetyUnreviewedCount(schoolId) {
+export async function getAcademySchoolChildSafetySummary(schoolId) {
   if (!supabase) return unavailable();
   if (!schoolId) {
     return { data: null, error: new Error("Choose a school.") };
   }
   const { data, error } = await supabase.rpc(
-    "academy_school_child_safety_unreviewed_count",
+    "academy_school_child_safety_summary",
     { target_school_id: schoolId },
   );
   return { data, error };
