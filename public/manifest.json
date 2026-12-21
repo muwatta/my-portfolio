@@ -2,7 +2,7 @@
   "name": "Algorise Tech Explorers",
   "short_name": "Algorise Tech Explorers",
   "description": "An offline-ready learning space for Algorise Tech Explorers students.",
-  "id": "/academy/",
+  "id": "/academy",
   "start_url": "/academy/",
   "scope": "/",
   "display": "standalone",
