@@ -154,6 +154,36 @@ describe("student direct messages", () => {
     expect(screen.queryByText("My School Admin")).not.toBeInTheDocument();
   });
 
+  it("uses a separate contact list and thread view on small screens", async () => {
+    render(
+      <MemoryRouter initialEntries={["/academy/admin/messages"]}>
+        <AcademyDirectMessages />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("No messages yet. Start the conversation.");
+    const conversations = screen.getByRole("heading", {
+      name: "Conversations",
+    }).parentElement;
+    expect(conversations.className).toContain("block");
+    expect(conversations.className).toContain("lg:block");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Academy Superadmin/ }),
+    );
+    await waitFor(() =>
+      expect(directMessageMocks.getContacts).toHaveBeenCalledTimes(2),
+    );
+    expect(conversations.className).toContain("hidden");
+    const backButton = screen.getByRole("button", {
+      name: "Back to conversations",
+    });
+    expect(backButton.className).toContain("lg:hidden");
+
+    fireEvent.click(backButton);
+    expect(conversations.className).toContain("block");
+  });
+
   it("sends messages only to a contact supplied by the authorized inbox", async () => {
     render(
       <MemoryRouter initialEntries={["/academy/messages"]}>

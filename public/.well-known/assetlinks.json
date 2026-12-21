@@ -1,8 +1,14 @@
-[{
-  "relation": ["delegate_permission/common.handle_all_urls"],
-  "target": {
-    "namespace": "android_app",
-    "package_name": "ng.com.muwatta.academy",
-    "sha256_cert_fingerprints": ["REPLACE_WITH_SHA256"]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ng.com.muwatta.academy",
+      "sha256_cert_fingerprints": [
+        "PASTE_THE_VALUE_AFTER_SHA256_HERE"
+      ]
+    }
   }
-}]
+]

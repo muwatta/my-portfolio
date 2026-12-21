@@ -36,5 +36,6 @@ describe("new signups notify administrators", () => {
     expect(alert).toMatch(/row\?\.type === "registration"/);
     expect(alert).toMatch(/\/academy\/admin\/registrations/);
     expect(layout).toMatch(/workspace === "admin" && <AcademyAdminSignupAlert/);
+    expect(alert).not.toMatch(/className="fixed/);
   });
 });
