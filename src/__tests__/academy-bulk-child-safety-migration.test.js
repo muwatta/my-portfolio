@@ -42,9 +42,9 @@ describe("bulk child-safety review migration", () => {
     expect(bulkReview).toMatch(/'rejected_ids', to_jsonb\(rejected_ids\)/);
   });
 
-  it("audits the actor, time, school, student, chosen age group, and previous age group", () => {
+  it("audits the actor, time, student, selected age group, and previous settings", () => {
     expect(bulkMigration).toMatch(
-      /create table if not exists public\.academy_child_social_settings_audit[\s\S]*?changed_by uuid not null[\s\S]*?changed_at timestamptz not null default now\(\)[\s\S]*?previous_age_status text not null[\s\S]*?new_age_status text not null/,
+      /create table if not exists public\.academy_child_social_settings_audit[\s\S]*?changed_by uuid not null[\s\S]*?changed_at timestamptz not null default now\(\)[\s\S]*?previous_age_status text not null[\s\S]*?previous_guardian_consent_verified_at timestamptz[\s\S]*?previous_guardian_consent_verified_by uuid[\s\S]*?previous_direct_messages_enabled boolean not null[\s\S]*?previous_live_rooms_enabled boolean not null[\s\S]*?previous_voice_notes_enabled boolean not null[\s\S]*?previous_safety_reminder_acknowledged_at timestamptz[\s\S]*?new_age_status text not null/,
     );
     const bulkReview = functionDefinition(
       bulkMigration,
@@ -54,7 +54,14 @@ describe("bulk child-safety review migration", () => {
       /previous_age_status := coalesce\([\s\S]*?'unreviewed'\s*\)/,
     );
     expect(bulkReview).toMatch(
-      /insert into public\.academy_child_social_settings_audit[\s\S]*?auth\.uid\(\)[\s\S]*?previous_age_status[\s\S]*?target_age_status/,
+      /insert into public\.academy_child_social_settings_audit[\s\S]*?previous_guardian_consent_verified_at[\s\S]*?previous_guardian_consent_verified_by[\s\S]*?previous_direct_messages_enabled[\s\S]*?previous_live_rooms_enabled[\s\S]*?previous_voice_notes_enabled[\s\S]*?previous_safety_reminder_acknowledged_at[\s\S]*?target_age_status/,
+    );
+    expect(bulkReview).toMatch(/auth\.uid\(\),\s*previous_age_status/);
+    expect(bulkReview).toMatch(
+      /coalesce\(previous_settings\.guardian_consent_verified_at, null\)/,
+    );
+    expect(bulkReview).toMatch(
+      /coalesce\(previous_settings\.direct_messages_enabled, false\)/,
     );
   });
 
@@ -63,11 +70,12 @@ describe("bulk child-safety review migration", () => {
       bulkMigration,
       "academy_bulk_review_child_social_settings",
     );
-    expect(bulkReview).toMatch(/guardian_consent_verified_at,[\s\S]*?else null/);
-    expect(bulkReview).toMatch(/direct_messages_enabled,[\s\S]*?else false/);
-    expect(bulkReview).toMatch(/live_rooms_enabled,[\s\S]*?else false/);
-    expect(bulkReview).toMatch(/voice_notes_enabled,[\s\S]*?else false/);
-    expect(bulkReview).toMatch(/safety_reminder_acknowledged_at,[\s\S]*?else null/);
+    expect(bulkReview).toMatch(
+      /if target_age_status <> 'unreviewed'\s+and previous_age_status <> 'unreviewed'\s+then\s+rejected_ids := array_append/,
+    );
+    expect(bulkReview).toMatch(
+      /values \(\s*requested_student_id,\s*target_age_status,\s*null,\s*null,\s*false,\s*false,\s*false,\s*null,/,
+    );
 
     const featureCheck = functionDefinition(
       safetyMigration,
@@ -86,19 +94,28 @@ describe("bulk child-safety review migration", () => {
       /target_age_status not in \('unreviewed', 'under_13', '13_or_older'\)/,
     );
     expect(bulkReview).toMatch(/age_status = excluded\.age_status/);
-    expect(bulkReview).toMatch(/previous_age_status,\s*new_age_status/);
+    expect(bulkReview).toMatch(
+      /previous_age_status,\s*previous_guardian_consent_verified_at,\s*previous_guardian_consent_verified_by,\s*previous_direct_messages_enabled,\s*previous_live_rooms_enabled,\s*previous_voice_notes_enabled,\s*previous_safety_reminder_acknowledged_at,\s*new_age_status/,
+    );
+    expect(bulkReview).toMatch(
+      /if target_age_status <> 'unreviewed'\s+and previous_age_status <> 'unreviewed'\s+then\s+rejected_ids := array_append/,
+    );
   });
 
-  it("counts unreviewed students only within the authorized school", () => {
-    const countFunction = functionDefinition(
+  it("returns review status and unreviewed count only within the authorized school", () => {
+    const summaryFunction = functionDefinition(
       bulkMigration,
-      "academy_school_child_safety_unreviewed_count",
+      "academy_school_child_safety_summary",
     );
-    expect(countFunction).toMatch(/student\.school_id = target_school_id/);
-    expect(countFunction).toMatch(/student\.role = 'student'/);
-    expect(countFunction).toMatch(
+    expect(summaryFunction).toMatch(/student\.school_id = target_school_id/);
+    expect(summaryFunction).toMatch(/student\.role = 'student'/);
+    expect(summaryFunction).toMatch(
       /coalesce\(settings\.age_status, 'unreviewed'\) = 'unreviewed'/,
     );
-    expect(countFunction).toMatch(/school_admin\.school_id = target_school_id/);
+    expect(summaryFunction).toMatch(/'age_status', coalesce\(settings\.age_status, 'unreviewed'\)/);
+    expect(summaryFunction).toMatch(/school_admin\.school_id = target_school_id/);
+    expect(summaryFunction).toMatch(
+      /where student\.role = 'student'\s+and student\.school_id = target_school_id;/,
+    );
   });
 });

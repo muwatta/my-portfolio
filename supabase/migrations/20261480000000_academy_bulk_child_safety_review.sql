@@ -7,6 +7,12 @@ create table if not exists public.academy_child_social_settings_audit (
   changed_at timestamptz not null default now(),
   previous_age_status text not null
     check (previous_age_status in ('unreviewed', 'under_13', '13_or_older')),
+  previous_guardian_consent_verified_at timestamptz,
+  previous_guardian_consent_verified_by uuid,
+  previous_direct_messages_enabled boolean not null,
+  previous_live_rooms_enabled boolean not null,
+  previous_voice_notes_enabled boolean not null,
+  previous_safety_reminder_acknowledged_at timestamptz,
   new_age_status text not null
     check (new_age_status in ('unreviewed', 'under_13', '13_or_older'))
 );
@@ -19,17 +25,17 @@ create index if not exists academy_child_social_settings_audit_student_idx
 alter table public.academy_child_social_settings_audit enable row level security;
 revoke all on public.academy_child_social_settings_audit from anon, authenticated;
 
-create or replace function public.academy_school_child_safety_unreviewed_count(
+create or replace function public.academy_school_child_safety_summary(
   target_school_id uuid
 )
-returns integer
+returns jsonb
 language plpgsql
 stable
 security definer
 set search_path = pg_catalog, public, auth
 as $$
 declare
-  unreviewed_count integer;
+  review_summary jsonb;
 begin
   if auth.uid() is null
      or (
@@ -64,22 +70,37 @@ begin
       using errcode = '42501';
   end if;
 
-  select count(*)::integer
-    into unreviewed_count
+  select jsonb_build_object(
+    'unreviewed_count',
+    count(*) filter (
+      where coalesce(settings.age_status, 'unreviewed') = 'unreviewed'
+    )::integer,
+    'students',
+    coalesce(
+      jsonb_agg(
+        jsonb_build_object(
+          'student_id', student.id,
+          'age_status', coalesce(settings.age_status, 'unreviewed')
+        )
+        order by student.display_name, student.id
+      ),
+      '[]'::jsonb
+    )
+  )
+    into review_summary
     from public.academy_profiles student
     left join public.academy_child_social_settings settings
       on settings.student_id = student.id
    where student.role = 'student'
-     and student.school_id = target_school_id
-     and coalesce(settings.age_status, 'unreviewed') = 'unreviewed';
+     and student.school_id = target_school_id;
 
-  return unreviewed_count;
+  return review_summary;
 end;
 $$;
 
-revoke execute on function public.academy_school_child_safety_unreviewed_count(uuid)
+revoke execute on function public.academy_school_child_safety_summary(uuid)
   from public, anon;
-grant execute on function public.academy_school_child_safety_unreviewed_count(uuid)
+grant execute on function public.academy_school_child_safety_summary(uuid)
   to authenticated;
 
 create or replace function public.academy_bulk_review_child_social_settings(
@@ -101,7 +122,6 @@ declare
   previous_age_status text;
   rejected_ids uuid[] := '{}'::uuid[];
   updated_count integer := 0;
-  had_settings boolean;
 begin
   if auth.uid() is null
      or (
@@ -182,11 +202,17 @@ begin
       from public.academy_child_social_settings settings
      where settings.student_id = requested_student_id
      for update;
-    had_settings := found;
     previous_age_status := coalesce(
       previous_settings.age_status,
       'unreviewed'
     );
+
+    if target_age_status <> 'unreviewed'
+       and previous_age_status <> 'unreviewed'
+    then
+      rejected_ids := array_append(rejected_ids, requested_student_id);
+      continue;
+    end if;
 
     insert into public.academy_child_social_settings_audit (
       batch_id,
@@ -194,6 +220,12 @@ begin
       student_id,
       changed_by,
       previous_age_status,
+      previous_guardian_consent_verified_at,
+      previous_guardian_consent_verified_by,
+      previous_direct_messages_enabled,
+      previous_live_rooms_enabled,
+      previous_voice_notes_enabled,
+      previous_safety_reminder_acknowledged_at,
       new_age_status
     )
     values (
@@ -202,6 +234,12 @@ begin
       requested_student_id,
       auth.uid(),
       previous_age_status,
+      coalesce(previous_settings.guardian_consent_verified_at, null),
+      coalesce(previous_settings.guardian_consent_verified_by, null),
+      coalesce(previous_settings.direct_messages_enabled, false),
+      coalesce(previous_settings.live_rooms_enabled, false),
+      coalesce(previous_settings.voice_notes_enabled, false),
+      coalesce(previous_settings.safety_reminder_acknowledged_at, null),
       target_age_status
     );
 
@@ -219,48 +257,12 @@ begin
     values (
       requested_student_id,
       target_age_status,
-      case
-        when target_age_status = 'under_13'
-          and previous_age_status = 'under_13'
-          and had_settings
-        then previous_settings.guardian_consent_verified_at
-        else null
-      end,
-      case
-        when target_age_status = 'under_13'
-          and previous_age_status = 'under_13'
-          and had_settings
-        then previous_settings.guardian_consent_verified_by
-        else null
-      end,
-      case
-        when target_age_status = 'under_13'
-          and previous_age_status = 'under_13'
-          and had_settings
-        then previous_settings.direct_messages_enabled
-        else false
-      end,
-      case
-        when target_age_status = 'under_13'
-          and previous_age_status = 'under_13'
-          and had_settings
-        then previous_settings.live_rooms_enabled
-        else false
-      end,
-      case
-        when target_age_status = 'under_13'
-          and previous_age_status = 'under_13'
-          and had_settings
-        then previous_settings.voice_notes_enabled
-        else false
-      end,
-      case
-        when target_age_status = 'under_13'
-          and previous_age_status = 'under_13'
-          and had_settings
-        then previous_settings.safety_reminder_acknowledged_at
-        else null
-      end,
+      null,
+      null,
+      false,
+      false,
+      false,
+      null,
       now()
     )
     on conflict (student_id) do update
