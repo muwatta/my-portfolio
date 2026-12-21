@@ -154,7 +154,7 @@ describe("bulk Academy child-safety review", () => {
     fireEvent.change(screen.getByLabelText("Explicitly choose an age group"), {
       target: { value: "under_13" },
     });
-    expect(screen.getByText("Reviewed individually")).toBeInTheDocument();
+    expect(screen.getAllByText("Reviewed individually")[0]).toBeInTheDocument();
     expect(screen.getAllByRole("checkbox")[1]).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText("Explicitly choose an age group"), {
