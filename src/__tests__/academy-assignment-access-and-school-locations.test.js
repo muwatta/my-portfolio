@@ -72,12 +72,19 @@ describe("school locations", () => {
     expect(migration).toContain(`('${school}', '${school}', '${state}', '${city}')`);
   });
 
-  it("updates the profile location when a listed school is selected", () => {
-expect(profilePage).toContain("const selectSchool = (schoolId) =>");
-      // Null safe: a saved profile can carry a school_id that is no longer in
-      // the catalogue, and reading .state off the missing match would throw.
-      expect(profilePage).toContain("state: selectedSchool?.state");
-      expect(profilePage).toContain("city: selectedSchool?.city");
-    expect(profilePage).toContain("onChange={(event) => selectSchool(event.target.value)}");
+  it("shows school and location as read-only administrator-managed profile data", () => {
+expect(profilePage).not.toContain("selectSchool");
+expect(profilePage).toMatch(
+  /School[\s\S]*?value=\{profile\?\.academy_schools\?\.name/,
+);
+expect(profilePage).toMatch(
+  /State[\s\S]*?value=\{profile\?\.state[\s\S]*?readOnly/,
+);
+expect(profilePage).toMatch(
+  /City[\s\S]*?value=\{profile\?\.city[\s\S]*?readOnly/,
+);
+expect(profilePage).toContain(
+  "Ask your school administrator to change your school or location.",
+);
   });
 });
