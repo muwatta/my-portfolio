@@ -207,15 +207,20 @@ describe("the signup form no longer asks for a number", () => {
     expect(ctx).toMatch(/academy-registration-login/);
   });
 
-  it("limits profile schools and states to active, provisioned schools", () => {
+  it("keeps profile school details administrator-managed", () => {
     const profile = readFileSync("src/pages/AcademyProfile.jsx", "utf8");
     const layout = readFileSync(
       "src/components/academy/AcademyLayout.jsx",
       "utf8",
     );
     expect(page).toMatch(/required[\s\S]*?schools\.map/);
-    expect(profile).toMatch(/state: selectedSchool\?\.state/);
+    expect(profile).toMatch(
+      /School[\s\S]*?value=\{profile\?\.academy_schools\?\.name[\s\S]*?readOnly/,
+    );
     expect(profile).toMatch(/State[\s\S]*?readOnly/);
+    expect(profile).toContain(
+      "Ask your school administrator to change your school or location.",
+    );
     expect(layout).toMatch(/profileIncomplete/);
     expect(layout).toMatch(/animate-pulse/);
     expect(layout).toMatch(/Your profile needs attention/);

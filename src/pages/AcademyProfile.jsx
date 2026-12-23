@@ -10,7 +10,6 @@ import {
   FiUser,
 } from "react-icons/fi";
 import {
-  getAcademySchools,
   getAcademyStudentWeeklyPoints,
   updateAcademyStudentProfile,
   selfDeleteAcademyAccount,
@@ -31,22 +30,14 @@ export default function AcademyProfile() {
     profile?.email ||
     (user?.email?.endsWith("@staff.algorise.invalid") ? "" : user?.email) ||
     "";
-  const [schools, setSchools] = useState([]);
   const [form, setForm] = useState({
     displayName: "",
-    schoolId: "",
-    state: "",
-    city: "",
   });
   const [initialForm, setInitialForm] = useState({
     displayName: "",
-    schoolId: "",
-    state: "",
-    city: "",
   });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [schoolError, setSchoolError] = useState("");
   const [saving, setSaving] = useState(false);
   const [storage, setStorage] = useState(null);
   const [storageLoading, setStorageLoading] = useState(true);
@@ -66,37 +57,10 @@ export default function AcademyProfile() {
   useEffect(() => {
     const savedForm = {
       displayName: profile?.display_name || "",
-      schoolId: profile?.school_id || "",
-      state: profile?.state || "",
-      city: profile?.city || "",
     };
     setForm(savedForm);
     setInitialForm(savedForm);
   }, [profile]);
-
-  useEffect(() => {
-    let cancelled = false;
-    getAcademySchools()
-      .then(({ data, error: schoolsError }) => {
-        if (cancelled) return;
-        setSchools(data ?? []);
-        if (schoolsError) {
-          setSchoolError(
-            friendlyError(schoolsError, "School choices could not be loaded."),
-          );
-        }
-      })
-      .catch((schoolsError) => {
-        if (!cancelled) {
-          setSchoolError(
-            friendlyError(schoolsError, "School choices could not be loaded."),
-          );
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -180,9 +144,8 @@ export default function AcademyProfile() {
   const isDirty = Object.keys(form).some(
     (key) => form[key] !== initialForm[key],
   );
-  const selectedSchool = schools.find((school) => school.id === form.schoolId);
   const profileIncomplete =
-    !form.displayName.trim() || !form.schoolId || !form.state;
+    !form.displayName.trim() || !profile?.school_id || !profile?.state;
   const totalPoints = weeklyPoints.reduce(
     (total, week) => total + Number(week.points ?? 0),
     0,
@@ -197,18 +160,6 @@ export default function AcademyProfile() {
     setMessage("");
     setError("");
   };
-  const selectSchool = (schoolId) => {
-    const selectedSchool = schools.find((school) => school.id === schoolId);
-    setForm((current) => ({
-      ...current,
-      schoolId,
-      state: selectedSchool?.state ?? "",
-      city: selectedSchool?.city ?? "",
-    }));
-    setMessage("");
-    setError("");
-  };
-
   async function clearDownloads() {
     if (!user?.id || downloads.length === 0) return;
     const confirmed = window.confirm(
@@ -250,22 +201,11 @@ export default function AcademyProfile() {
     setSaving(true);
     const savedForm = {
       displayName: form.displayName.trim(),
-      schoolId: form.schoolId,
-      state: selectedSchool?.state ?? "",
-      city: selectedSchool?.city ?? "",
     };
-    if (!savedForm.schoolId || !savedForm.state) {
-      setError("Select a school from the available list before saving.");
-      setSaving(false);
-      return;
-    }
 
     try {
       const { data: updatedProfile, error: saveError } = await updateAcademyStudentProfile(user.id, {
         display_name: savedForm.displayName,
-        school_id: savedForm.schoolId || null,
-        state: savedForm.state,
-        city: savedForm.city,
       });
       if (saveError) {
         setError(friendlyError(saveError, "Profile could not be updated."));
@@ -489,14 +429,14 @@ export default function AcademyProfile() {
             </p>
             <h2 className="mt-1 text-xl font-bold">Keep your profile current</h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              School and state must match an option already available in Academy.
+              School, state, and city are managed by your school administrator.
             </p>
             {profileIncomplete && (
               <p
                 role="status"
                 className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
               >
-                Complete your name, school, and state to finish your profile.
+                Add your name or ask your school administrator to complete your school details.
               </p>
             )}
           </div>
@@ -522,36 +462,19 @@ export default function AcademyProfile() {
           </label>
           <label className="label">
             School
-            <select
+            <input
               className="field"
-              value={form.schoolId}
-              onChange={(event) => selectSchool(event.target.value)}
-              required
-            >
-              <option value="">Select your school</option>
-              {schools.map((school) => (
-                <option key={school.id} value={school.id}>
-                  {school.name}
-                  {school.city ? ` · ${school.city}` : ""}
-                </option>
-              ))}
-            </select>
+              value={profile?.academy_schools?.name ?? ""}
+              readOnly
+              aria-describedby="academy-profile-location-help"
+            />
           </label>
-          {schoolError && (
-            <p
-              role="alert"
-              className="text-sm text-red-700 sm:col-span-2 dark:text-red-300"
-            >
-              {schoolError} A school selection is required to save your profile.
-            </p>
-          )}
           <label className="label">
             State
             <input
               className="field"
-              value={form.state}
+              value={profile?.state ?? ""}
               readOnly
-              required
               aria-describedby="academy-profile-location-help"
             />
           </label>
@@ -559,7 +482,7 @@ export default function AcademyProfile() {
             City
             <input
               className="field"
-              value={form.city}
+              value={profile?.city ?? ""}
               readOnly
             />
           </label>
@@ -567,7 +490,7 @@ export default function AcademyProfile() {
             id="academy-profile-location-help"
             className="text-xs text-slate-500 sm:col-span-2 dark:text-slate-400"
           >
-            State and city are filled from the selected school.
+            Ask your school administrator to change your school or location.
           </p>
           {error && (
             <p
@@ -588,7 +511,7 @@ export default function AcademyProfile() {
           <button
             className="button-primary inline-flex w-full items-center justify-center gap-2 sm:w-auto"
             type="submit"
-            disabled={saving || !isDirty || schools.length === 0}
+            disabled={saving || !isDirty}
           >
             {saving ? "Saving..." : message ? <FiCheck aria-hidden="true" /> : null}
             {saving ? "Saving profile" : message ? "Saved" : "Save profile"}

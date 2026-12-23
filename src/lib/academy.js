@@ -912,9 +912,20 @@ export async function getAcademySchools() {
 export async function updateAcademyStudentProfile(studentId, updates) {
   if (!supabase)
     return { data: null, error: new Error("Academy is not configured.") };
+  const writableUpdates = Object.fromEntries(
+    Object.entries(updates ?? {}).filter(([column]) =>
+      ["display_name", "avatar_url"].includes(column),
+    ),
+  );
+  if (Object.keys(writableUpdates).length === 0) {
+    return {
+      data: null,
+      error: new Error("No editable profile fields were provided."),
+    };
+  }
   return supabase
     .from("academy_profiles")
-    .update(updates)
+    .update(writableUpdates)
     .eq("id", studentId)
     .select(
       "id, display_name, avatar_url, school_id, state, city, student_level, academy_schools!academy_profiles_school_id_fkey(id, name, code, state, city)",
