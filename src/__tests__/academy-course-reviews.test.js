@@ -49,11 +49,15 @@ describe("a review can only ever speak for yourself", () => {
     );
   });
 
-  it("does not hide reviews from other students", () => {
-    // Feedback is the point, so it is readable by anyone signed in.
-    expect(sql).toMatch(
-      /create policy academy_course_reviews_read[\s\S]*?for select to authenticated\s*using \(true\)/,
+  it("reads reviews through the same leaderboard scope helper", () => {
+    const scopedSql = readFileSync(
+      "supabase/migrations/20261482000000_academy_leaderboard_scoped_reads_and_admin.sql",
+      "utf8",
     );
+    expect(scopedSql).toMatch(
+      /create policy academy_course_reviews_read[\s\S]*?using \(public\.academy_leaderboard_student_is_visible\(user_id\)\)/,
+    );
+    expect(scopedSql).toMatch(/create or replace function public\.get_academy_course_reviews/);
   });
 });
 

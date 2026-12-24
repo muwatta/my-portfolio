@@ -3232,14 +3232,9 @@ export async function getAcademyCourseRatingSummaries() {
 
 export async function getAcademyCourseReviews(courseId) {
   if (!supabase) return { data: null, error: new Error("Academy is not configured.") };
-  const { data, error } = await supabase
-    .from("academy_course_reviews")
-    .select(
-      "id, course_id, user_id, rating, body, created_at, updated_at, academy_profiles!academy_course_reviews_user_id_fkey(display_name)",
-    )
-    .eq("course_id", courseId)
-    .order("updated_at", { ascending: false })
-    .limit(100);
+  const { data, error } = await supabase.rpc("get_academy_course_reviews", {
+    p_course_id: courseId,
+  });
   return { data: data ?? [], error };
 }
 

@@ -31,6 +31,7 @@ const ADMIN_LINKS = [
   { label: "Final projects", to: "/academy/admin/capstones" },
   { label: "Analytics", to: "/academy/admin/analytics" },
   { label: "Leaderboard", to: "/academy/admin/leaderboard" },
+  { label: "Leaderboard scope", to: "/academy/admin/leaderboard-settings" },
   { label: "Settings", to: "/academy/admin/settings" },
 ];
 

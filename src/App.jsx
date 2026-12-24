@@ -75,6 +75,9 @@ const AcademyAdminCapstones = lazy(
 );
 const AcademyProgress = lazy(() => import("./pages/AcademyProgress"));
 const AcademyLeaderboard = lazy(() => import("./pages/AcademyLeaderboard"));
+const AcademyLeaderboardSettings = lazy(
+  () => import("./pages/AcademyLeaderboardSettings"),
+);
 const AcademyNotifications = lazy(() => import("./pages/AcademyNotifications"));
 const AcademyDirectMessages = lazy(
   () => import("./pages/AcademyDirectMessages"),
@@ -589,6 +592,10 @@ function AppShell() {
                             <Route
                               path="/academy/admin/leaderboard"
                               element={<AcademyLeaderboard />}
+                            />
+                            <Route
+                              path="/academy/admin/leaderboard-settings"
+                              element={<AcademyLeaderboardSettings />}
                             />
                             <Route
                               path="/academy/admin/analytics"

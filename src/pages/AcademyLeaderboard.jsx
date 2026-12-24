@@ -1,16 +1,8 @@
-import { useEffect, useState } from "react";
-import {
-  getAcademyWeeklyLeaderboardAudit,
-  getAcademyWeeklyLeaderboard,
-  invalidateAcademyCache,
-} from "../lib/academy";
 import { motion, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { FiActivity, FiAward, FiBookOpen } from "react-icons/fi";
 import { useAcademyAuth } from "../hooks/useAcademyAuth";
-import { supabase } from "../lib/supabase";
-import { fetchWithOfflineFallback } from "../lib/academyOffline";
-import { OFFLINE_STORES } from "../lib/offlineStore";
+import { useLeaderboard } from "../lib/leaderboardScope";
 
 function formatLearningTime(seconds = 0) {
   const totalMinutes = Math.floor(Number(seconds || 0) / 60);
@@ -43,79 +35,22 @@ const PODIUM_STYLES = {
 };
 
 export default function AcademyLeaderboard() {
-  const [rows, setRows] = useState([]);
-  const [state, setState] = useState("loading");
-  const [offline, setOffline] = useState(false);
   const { user, isAdmin, isTeacher, isSchoolAdmin } = useAcademyAuth();
   const isStaff = Boolean(isAdmin || isTeacher || isSchoolAdmin);
+  const { rows, scope, offline, state } = useLeaderboard({
+    userId: user?.id,
+    isStaff,
+  });
   const reduceMotion = useReducedMotion();
-
-  useEffect(() => {
-    let mounted = true;
-    let refreshTimer;
-    let refreshInFlight = false;
-    const refresh = (delay = 0) => {
-      window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(async () => {
-        if (refreshInFlight) {
-          refresh(250);
-          return;
-        }
-        refreshInFlight = true;
-        invalidateAcademyCache("leaderboard:weekly", "leaderboard:audit");
-        const result = await fetchWithOfflineFallback({
-          userId: user?.id,
-          store: OFFLINE_STORES.leaderboard,
-          fetcher: () =>
-            isStaff
-              ? getAcademyWeeklyLeaderboardAudit(user?.id)
-              : getAcademyWeeklyLeaderboard(user?.id),
-        });
-        refreshInFlight = false;
-        if (!mounted) return;
-        setOffline(Boolean(result.offline));
-        setRows(
-          [...(result.data ?? [])]
-            .sort(
-              (left, right) =>
-                (left.rank ?? Number.MAX_SAFE_INTEGER) -
-                  (right.rank ?? Number.MAX_SAFE_INTEGER) ||
-                right.points - left.points,
-            )
-            .slice(0, isStaff ? result.data?.length : 10),
-        );
-        setState(result.error ? "error" : result.configured ? "ready" : "unconfigured");
-      }, delay);
-    };
-
-    refresh();
-    if (!supabase || !navigator.onLine) {
-      return () => {
-        mounted = false;
-        window.clearTimeout(refreshTimer);
-      };
-    }
-    const channel = supabase
-      .channel("academy-weekly-leaderboard")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "academy_leaderboard_standings" },
-        () => refresh(400),
-      )
-      .subscribe();
-    return () => {
-      mounted = false;
-      window.clearTimeout(refreshTimer);
-      void supabase.removeChannel(channel);
-    };
-  }, [isStaff, user?.id]);
   const currentUserRow = rows.find((row) => row.student_id === user?.id);
-  const rankedRows = [...rows].sort(
-    (left, right) =>
-      (left.rank ?? Number.MAX_SAFE_INTEGER) -
-        (right.rank ?? Number.MAX_SAFE_INTEGER) ||
-      right.points - left.points,
-  );
+  const rankedRows = [...rows]
+    .sort(
+      (left, right) =>
+        (left.rank ?? Number.MAX_SAFE_INTEGER) -
+          (right.rank ?? Number.MAX_SAFE_INTEGER) ||
+        (right.points ?? right.score ?? 0) - (left.points ?? left.score ?? 0),
+    )
+    .slice(0, isStaff ? rows.length : 10);
   const podium = rankedRows.filter(
     (row) => row.rank != null && row.rank <= 3,
   );
@@ -141,6 +76,11 @@ export default function AcademyLeaderboard() {
             <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
               Leaderboard
             </h1>
+            {scope && (
+              <p className="mt-2 inline-flex rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-bold text-cyan-900 dark:border-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-200">
+                {scope.label}: {scope.name}
+              </p>
+            )}
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
               {isStaff
                 ? "Review student points earned from completed lessons, first successful practice attempts, and released exam results."

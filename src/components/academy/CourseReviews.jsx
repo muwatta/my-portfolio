@@ -238,7 +238,7 @@ export default function CourseReviews({ courseId }) {
                 <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
                   {review.user_id === user?.id
                     ? "You"
-                    : review.academy_profiles?.display_name || "Student"}
+                    : review.display_name || "Student"}
                 </p>
                 <p className="text-sm text-amber-600 dark:text-amber-400">
                   {"\u2605".repeat(Number(review.rating))}
