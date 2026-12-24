@@ -59,7 +59,7 @@ declare
   caller_school_id uuid;
   cursor_score bigint;
   cursor_student_id uuid;
-  period_id uuid;
+  v_period_id uuid;
   safe_limit integer := least(greatest(coalesce(p_limit, 10), 1), 100);
 begin
   if p_period is not null and lower(p_period) not in ('weekly', 'week', 'all') then
@@ -81,7 +81,7 @@ begin
   caller_school_id := public.current_user_school_id();
   if lower(coalesce(p_period, 'weekly')) in ('weekly', 'week') then
     perform public.academy_ensure_active_week_period();
-    select period.id into period_id
+    select period.id into v_period_id
     from public.academy_leaderboard_periods period
     where period.status = 'active'
     order by period.starts_at desc limit 1;
@@ -104,7 +104,7 @@ begin
     left join public.academy_leaderboard_points points
       on points.student_id = eligible.student_id
      and points.verification_status = 'verified'
-     and (period_id is null or points.period_id = period_id)
+     and (v_period_id is null or points.period_id = v_period_id)
      and (
        p_course_id is null
        or (points.source_type = 'assignment'
@@ -239,7 +239,7 @@ $$;
 revoke execute on function public.get_academy_course_reviews(uuid) from public, anon;
 grant execute on function public.get_academy_course_reviews(uuid) to authenticated;
 
-create or replace function public.set_leaderboard_mode(scope_type text, school_id uuid, mode text)
+create or replace function public.set_leaderboard_mode(p_scope_type text, p_school_id uuid, p_mode text)
 returns bigint
 language plpgsql security definer
 set search_path = pg_catalog, public, auth, pg_temp
@@ -247,22 +247,22 @@ as $$
 declare setting_id bigint;
 begin
   if not public.is_superadmin() then raise exception 'Superadmin access required.' using errcode='42501'; end if;
-  if scope_type not in ('platform','school') then raise exception 'Scope type must be platform or school.' using errcode='22023'; end if;
-  if mode not in ('school','region','global') then raise exception 'Visibility mode must be school, region or global.' using errcode='22023'; end if;
-  if scope_type='platform' and school_id is not null then raise exception 'Platform mode cannot target a school.' using errcode='22023'; end if;
-  if scope_type='school' then
-    if school_id is null then raise exception 'A school is required for a school override.' using errcode='22023'; end if;
-    if not exists (select 1 from public.academy_schools school where school.id=set_leaderboard_mode.school_id and school.is_active)
+  if p_scope_type not in ('platform','school') then raise exception 'Scope type must be platform or school.' using errcode='22023'; end if;
+  if p_mode not in ('school','region','global') then raise exception 'Visibility mode must be school, region or global.' using errcode='22023'; end if;
+  if p_scope_type='platform' and p_school_id is not null then raise exception 'Platform mode cannot target a school.' using errcode='22023'; end if;
+  if p_scope_type='school' then
+    if p_school_id is null then raise exception 'A school is required for a school override.' using errcode='22023'; end if;
+    if not exists (select 1 from public.academy_schools school where school.id=p_school_id and school.is_active)
     then raise exception 'Unknown or inactive school.' using errcode='22023'; end if;
   end if;
-  if scope_type='platform' then
+  if p_scope_type='platform' then
     update public.academy_leaderboard_settings
-    set visibility_mode=mode, updated_by=auth.uid(), updated_at=now()
+    set visibility_mode=p_mode, updated_by=auth.uid(), updated_at=now()
     where scope_type='platform' and school_id is null
     returning id into setting_id;
   else
     insert into public.academy_leaderboard_settings(scope_type,school_id,visibility_mode,updated_by,updated_at)
-    values ('school',school_id,mode,auth.uid(),now())
+    values ('school',p_school_id,p_mode,auth.uid(),now())
     on conflict (school_id) where scope_type='school'
     do update set visibility_mode=excluded.visibility_mode, updated_by=excluded.updated_by, updated_at=excluded.updated_at
     returning id into setting_id;
